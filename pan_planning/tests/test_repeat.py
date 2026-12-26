@@ -275,10 +275,10 @@ class TestRepeat(PlanningCase):
             self.walls(shifts, "%m-%d"), ["01-31", "02-28", "03-31", "04-30", "05-31"]
         )
         self.assertEqual(shifts[3].note, "No keys")
-        shifts[3].write({"repeat_interval": 2, "repeat_number": 3})
+        shifts[3].write({"repeat_interval": 2, "repeat_number": 4})
         self.assertEqual(
             self.walls(self.of(shifts[3].repeat_id), "%m-%d"),
-            ["04-30", "06-30", "08-31"],
+            ["04-30", "06-30", "08-31", "10-31"],
         )
 
     def test_a_change_of_later_ones_keeps_the_time_the_clock_skipped(self):

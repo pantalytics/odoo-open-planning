@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="task_form" model="ir.ui.view">
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_form2" />
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_pan_shifts" type="object" class="oe_stat_button" icon="fa-calendar-check-o" invisible="not id or not project_id" groups="pan_planning.group_planner">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_value"><field name="pan_planned_hours" widget="float_time" /></span>
+                        <span class="o_stat_text">Planned</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+    <record id="project_form" model="ir.ui.view">
+        <field name="model">project.project</field>
+        <field name="inherit_id" ref="project.edit_project" />
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_pan_shifts" type="object" class="oe_stat_button" icon="fa-calendar-check-o" invisible="is_template" groups="pan_planning.group_planner">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_value"><field name="pan_planned_hours" widget="float_time" /></span>
+                        <span class="o_stat_text">Planned</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+    <record id="task_list" model="ir.ui.view">
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="hr_timesheet.view_task_tree2_inherited" />
+        <field name="arch" type="xml">
+            <field name="effective_hours" position="before">
+                <field name="pan_planned_hours" widget="float_time" optional="hide" groups="hr_timesheet.group_hr_timesheet_user" />
+            </field>
+        </field>
+    </record>
+</odoo>

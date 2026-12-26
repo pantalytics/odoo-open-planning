@@ -102,6 +102,12 @@ class PlanningShift(models.Model):
                 news[resource]["cancelled"].append((start, stop, role))
         return news
 
+    @api.model
+    def _get_mail_details(self, values):
+        """What a mail says of a shift, besides when and the note. ``values`` is a shift, or how it was. A module that
+        shows employees more adds it here."""
+        return [values["role_id"].name] if values["role_id"] else []
+
     def _publish_company(self, company, cancelled, note, include_open, period):
         now = fields.Datetime.now()
         news = self._get_news(cancelled)
@@ -219,41 +225,32 @@ class PlanningSending(models.Model):
             shift = shift.sudo().with_context(lang=lang)
             return {
                 "times": get_times(self.env, shift.start, shift.stop, tz, lang),
-                "role": shift.role_id.name,
+                "role": ", ".join(shift._get_mail_details(shift)),
                 "note": shift.note,
             }
 
         def changed_line(shift):
             """With what it was, of what is not the same."""
-            now, old = line(shift), items["told"][shift]
-            was = {
-                "times": get_times(self.env, old["start"], old["stop"], tz, lang),
-                "role": old["role_id"].with_context(lang=lang).name
-                or self.env._("No role"),
-                "note": old["note"] or self.env._("No note"),
-            }
-            if not now["role"]:
-                now["role"] = ""
-            differs = [
-                now["times"] != was["times"],
-                (shift.role_id.id or False) != (old["role_id"].id or False),
-                (shift.note or "") != (old["note"] or ""),
-            ]
-            parts = [
-                part
-                for part, is_other in zip(was.values(), differs, strict=True)
-                if is_other
-            ]
-            hours = [
-                round(value, 2)
-                for value in (old["allocated_hours"], shift.allocated_hours)
-            ]
-            if not differs[0] and hours[0] != hours[1]:
-                parts.append(self.env._("%s hours", format_duration(hours[0])))
-                now["times"] = (
-                    f"{now['times']} ({self.env._('%s hours', format_duration(hours[1]))})"
-                )
-            return {**now, "was": ", ".join(parts)}
+            now, old = line(shift), dict(items["told"][shift])
+            for name, value in old.items():
+                if isinstance(value, models.BaseModel):
+                    old[name] = value.with_context(lang=lang)
+            details = ", ".join(self.env["pan.planning.shift"]._get_mail_details(old))
+            was = []
+            if (old["start"], old["stop"]) != (shift.start, shift.stop):
+                was.append(get_times(self.env, old["start"], old["stop"], tz, lang))
+            elif round(old["allocated_hours"], 2) != round(shift.allocated_hours, 2):
+                hours = [
+                    self.env._("%s hours", format_duration(value))
+                    for value in (old["allocated_hours"], shift.allocated_hours)
+                ]
+                was.append(hours[0])
+                now["times"] += f" ({hours[1]})"
+            if details != now["role"]:
+                was.append(details or self.env._("No role"))
+            if (old["note"] or "") != (shift.note or ""):
+                was.append(old["note"] or self.env._("No note"))
+            return {**now, "was": ", ".join(was)}
 
         def cancelled_line(start, stop, role):
             return {

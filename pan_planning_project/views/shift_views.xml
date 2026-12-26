@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="shift_form" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_form" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" options="{'no_create': True}" groups="project.group_project_user" />
+                <field name="task_id" options="{'no_create': True}" groups="project.group_project_user" invisible="not project_id" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_list" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_list" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" optional="show" />
+                <field name="task_id" optional="hide" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_gantt" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_gantt" />
+        <field name="arch" type="xml">
+            <field name="allocated_hours" position="before">
+                <field name="project_id" />
+                <field name="task_id" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_search" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_search" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" groups="project.group_project_user" />
+                <field name="task_id" groups="project.group_project_user" />
+            </field>
+            <filter name="group_role" position="after">
+                <filter name="group_project" string="Project" context="{'group_by': 'project_id'}" />
+                <filter name="group_task" string="Task" context="{'group_by': 'task_id'}" />
+            </filter>
+        </field>
+    </record>
+</odoo>
