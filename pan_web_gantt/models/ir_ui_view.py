@@ -35,6 +35,7 @@ ATTRIBUTES = {
     "scales",
     "show_time",
     "string",
+    "week_start",
 }
 SCALES = {"day", "week", "month", "year"}
 
@@ -103,6 +104,21 @@ class IrUiView(models.Model):
                     ),
                     node,
                 )
+        for attribute in ("date_start", "date_stop"):
+            field = name_manager.model._fields.get(node.get(attribute))
+            if field and not field._description_sortable(self.env):
+                self._raise_view_error(
+                    _(
+                        "%(attribute)s: the field %(field)s is not stored in the database, so there is no timeline of it",
+                        attribute=attribute,
+                        field=field.name,
+                    ),
+                    node,
+                )
+        if node.get("week_start", "1") not in "1234567":
+            self._raise_view_error(
+                _("week_start is a day from 1, Monday, to 7, Sunday"), node
+            )
         scales = {scale.strip() for scale in (node.get("scales") or "week").split(",")}
         if not scales <= SCALES or node.get("default_scale", "week") not in SCALES:
             self._raise_view_error(

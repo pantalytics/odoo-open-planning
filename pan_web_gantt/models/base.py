@@ -41,6 +41,13 @@ class Base(models.AbstractModel):
                 raise ValidationError(
                     self.env._("%s is not a date of this model.", name)
                 )
+            if not self._fields[name]._description_sortable(self.env):
+                raise ValidationError(
+                    self.env._(
+                        "%s is not stored in the database, so there is no timeline of it.",
+                        name,
+                    )
+                )
         limit = min(limit or MAX_RECORDS, MAX_RECORDS)
         start, stop = (
             fields.Datetime.to_datetime(period[key]) for key in ("start", "stop")
@@ -127,7 +134,8 @@ class Base(models.AbstractModel):
     def _pan_gantt_row_info(self, field_name, values, start, stop):
         """What the view shows of a row besides its records: ``{id: {...}}`` with any of
 
-        * ``unavailable``: a list of ``(start, stop, reason)`` in UTC, drawn as closed; reason may be False
+        * ``unavailable``: a list of ``(start, stop, reason)`` in UTC, drawn as closed; reason may be False.
+          With True as a fourth value it is drawn lighter: closed perhaps, such as time off somebody asked for
         * ``capacity``: a number in the unit of the view's ``capacity`` field, what fits in the period
         * ``image``: the address of a picture
         * ``note``: a few words under the name

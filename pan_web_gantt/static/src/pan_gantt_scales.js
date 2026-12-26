@@ -22,16 +22,15 @@ export const SCALES = {
     year: { unit: "year", minWidth: 72, days: true },
 };
 
-function weekStart(date) {
-    const first = localization.weekStart || 1;
+function weekStart(date, first = localization.weekStart || 1) {
     const back = (date.weekday - first + 7) % 7;
     return date.startOf("day").minus({ days: back });
 }
 
-/** The period a scale shows around a date: start included, stop not. */
-export function getPeriod(scale, date) {
+/** The period a scale shows around a date: start included, stop not. A week starts as in the language, or on firstDay. */
+export function getPeriod(scale, date, firstDay) {
     if (scale === "week") {
-        const start = weekStart(date);
+        const start = weekStart(date, firstDay);
         return { start, stop: start.plus({ days: 7 }) };
     }
     const start = date.startOf(SCALES[scale].unit);

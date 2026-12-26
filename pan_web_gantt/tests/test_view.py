@@ -63,6 +63,17 @@ class TestView(TransactionCase):
         views = self.env["ir.cron"].get_views([(False, "pan_gantt")])["views"]
         self.assertIn("<pan_gantt", views["pan_gantt"]["arch"])
 
+    def test_a_date_that_is_not_stored(self):
+        """It has no column to search and sort on, also when the field can be searched."""
+        self.patch(self.env["ir.cron"]._fields["nextcall"], "store", False)
+        self.assertRefused(
+            "nextcall is not stored", f'{DATES} default_group_by="user_id"'
+        )
+        with self.assertRaisesRegex(ValidationError, "nextcall is not stored"):
+            self.env["ir.cron"].pan_gantt_load(
+                [], ["name"], "lastcall", "nextcall", [], {}
+            )
+
     def test_says_what_is_wrong(self):
         self.assertRefused("needs the attribute default_group_by", DATES)
         self.assertRefused(
@@ -79,6 +90,10 @@ class TestView(TransactionCase):
         self.assertRefused(
             "day, week, month and year",
             f'{DATES} default_group_by="user_id" scales="day,decade"',
+        )
+        self.assertRefused(
+            "from 1, Monday, to 7, Sunday",
+            f'{DATES} default_group_by="user_id" week_start="8"',
         )
         self.assertRefused(
             "not valid Python", f'{DATES} default_group_by="user_id" dashed="a b"'

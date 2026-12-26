@@ -112,7 +112,11 @@ export class PanGanttController extends Component {
     }
 
     get week() {
-        return this.model.scale === "week" ? getLocalYearAndWeek(this.model.period.start).week : null;
+        if (this.model.scale !== "week") {
+            return null;
+        }
+        const { start } = this.model.period;
+        return start.weekday === 1 ? start.weekNumber : getLocalYearAndWeek(start).week;
     }
 
     move(step) {
@@ -184,11 +188,12 @@ export class PanGanttController extends Component {
     async change(record, drop) {
         const { model } = this;
         const values = model.changes(record, drop);
-        if (!Object.keys(values).length) {
-            return model.load();
+        const extra = Object.keys(values).length && (await this.ask(record, _t("Change")));
+        if (extra) {
+            return model.save(record, values, extra);
         }
-        const extra = await this.ask(record, _t("Change"));
-        return extra ? model.save(record, values, extra) : model.load();
+        model.putBack(record);
+        return model.load();
     }
 
     async copy(record, drop) {

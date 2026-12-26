@@ -55,6 +55,7 @@ export class PanGanttArchParser {
             dayStop: parseFloat(attr("day_stop") || "17"),
             formViewId: parseInt(attr("form_view_id"), 10) || false,
             limit: parseInt(attr("limit"), 10) || undefined,
+            weekStart: parseInt(attr("week_start"), 10) || undefined,
             canCreate: exprToBoolean(attr("create"), true),
             canDelete: exprToBoolean(attr("delete"), true),
             canEdit: exprToBoolean(attr("edit"), true) && !readonlyDates,

@@ -13,6 +13,7 @@ const EDGE = 36; // pixels from the border where the view scrolls along
 /**
  * Drag with a mouse, a pen or a finger: a bar to another time or row, one of its ends, or an empty part of a row to
  * make something there. The bar itself stays where it is until the drop; a ghost shows what the drop will do.
+ * A drop outside the timeline does nothing, as Escape.
  *
  * @param {Object} params
  * @param {Object} params.scrollerRef the element that scrolls
@@ -36,6 +37,20 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
         const top = y - bodyRef.el.getBoundingClientRect().top;
         const row = model.rows.find((other) => top < other.top + other.height) || model.rows.at(-1);
         return { position, row };
+    };
+
+    /** Whether the pointer is over the part of the timeline that is on the screen; to move a bar, over its rows. */
+    const isInside = (x, y) => {
+        const scroller = scrollerRef.el;
+        const box = scroller.getBoundingClientRect();
+        const labels = scroller.querySelector(".o_pan_gantt_corner").getBoundingClientRect();
+        const foot = scroller.querySelector(".o_pan_gantt_foot");
+        const [left, right] = localization.direction === "rtl" ? [box.left, labels.left] : [labels.right, box.right];
+        let bottom = foot ? Math.min(box.bottom, foot.getBoundingClientRect().top) : box.bottom;
+        if (drag.mode === "move") {
+            bottom = Math.min(bottom, bodyRef.el.getBoundingClientRect().bottom);
+        }
+        return x >= left && x <= right && y >= labels.bottom && y <= bottom;
     };
 
     /** The times and the row a drop here gives. */
@@ -72,6 +87,8 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
 
     const draw = () => {
         const model = getModel();
+        drag.isInside = isInside(drag.x, drag.y);
+        drag.ghost.classList.toggle("d-none", !drag.isInside);
         const { row, start, stop } = (drag.target = target(drag.x, drag.y));
         const count = model.columns.length;
         let [left, right] = [toPosition(model.columns, start), toPosition(model.columns, stop)];
@@ -164,11 +181,14 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
                 ev.preventDefault();
                 Object.assign(drag, { x: ev.clientX, y: ev.clientY });
                 draw();
+                const { isInside } = drag;
                 const drop = { ...drag.target, mode, bar, isCopy: mode === "move" && isCopy };
                 ignoreClick = true;
                 browser.setTimeout(() => (ignoreClick = false));
                 stop();
-                onDrop(drop);
+                if (isInside) {
+                    onDrop(drop);
+                }
             } else {
                 stop();
             }

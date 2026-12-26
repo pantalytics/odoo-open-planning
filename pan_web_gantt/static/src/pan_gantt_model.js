@@ -65,7 +65,7 @@ export class PanGanttModel extends Model {
             .map((name) => name.split(":")[0])
             .filter((name) => fields[name] && !isDate(fields[name]));
         const groupBy = asked.length ? asked : this.meta.defaultGroupBy.filter((name) => fields[name]);
-        const period = getPeriod(scale, date);
+        const period = getPeriod(scale, date, this.meta.weekStart);
         const data = await this.keepLast.add(this.fetch(period, groupBy));
         Object.assign(this, { scale, date, period, groupBy, server: data });
         browser.localStorage.setItem(this.storageKey, scale);
@@ -320,8 +320,8 @@ export class PanGanttModel extends Model {
         row.image = info.image;
         row.note = info.note;
         row.isOver = row.capacity !== undefined && row.hours > row.capacity + 0.01;
-        row.unavailable = (info.unavailable || []).map(([start, stop, reason]) =>
-            this.closedPart(this.utc(start), this.utc(stop), reason)
+        row.unavailable = (info.unavailable || []).map(([start, stop, reason, isLight]) =>
+            this.closedPart(this.utc(start), this.utc(stop), reason, isLight)
         );
         row.unavailable = row.unavailable.filter(({ left, right }) => right > left);
     }
@@ -332,7 +332,7 @@ export class PanGanttModel extends Model {
     }
 
     /** Closed time on the grid. Where bars fill whole (half) days, only a whole one that is closed is drawn as such. */
-    closedPart(start, stop, reason) {
+    closedPart(start, stop, reason, isLight = false) {
         const { columns, scale } = this;
         const from = Math.max(start, columns[0].start);
         const to = Math.min(stop, columns[columns.length - 1].stop);
@@ -349,7 +349,7 @@ export class PanGanttModel extends Model {
         } else if (scale === "month") {
             [left, right] = [Math.ceil(left - 0.01), Math.floor(right + 0.01)];
         }
-        return { left, right, reason: reason || false };
+        return { left, right, reason: reason || false, isLight };
     }
 
     toggleRow(row) {
@@ -428,8 +428,21 @@ export class PanGanttModel extends Model {
             await this.saving.exec(() =>
                 this.orm.write(resModel, [record.id], { ...values, ...extra }, { context })
             );
-        } finally {
-            await this.load();
+        } catch (error) {
+            // Without a connection there is nothing to read again either.
+            this.putBack(record);
+            this.load().catch(() => {});
+            throw error;
+        }
+        await this.load();
+    }
+
+    /** Shows a record as it was before a change that is not saved. */
+    putBack(record) {
+        if (this.records.has(record.id)) {
+            this.records.set(record.id, record);
+            this.build();
+            this.notify();
         }
     }
 

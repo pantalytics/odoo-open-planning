@@ -204,6 +204,10 @@
     background: repeating-linear-gradient(135deg, rgba($gray-500, .16) 0 6px, rgba($gray-500, .34) 6px 12px);
 }
 
+.o_pan_gantt_closed_light {
+    background: repeating-linear-gradient(135deg, transparent 0 6px, rgba($gray-500, .16) 6px 12px);
+}
+
 .o_pan_gantt_bar {
     --o-pan-gantt-hue: #{nth($o-colors, 5)};
     position: absolute;

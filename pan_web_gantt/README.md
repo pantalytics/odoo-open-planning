@@ -27,8 +27,8 @@ LGPL-3. It has no menu of its own: another module makes a view with it.
 ```
 
 And `view_mode="pan_gantt,list,form"` on the action. The view type is checked
-when it is saved: an unknown attribute, a field of the wrong type or a missing
-date is an error, not an empty screen.
+when it is saved: an unknown attribute, a field of the wrong type, a date that is
+not stored or a missing date is an error, not an empty screen.
 
 ## Attributes
 
@@ -48,6 +48,7 @@ date is an error, not an empty screen.
 | `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
 | `create`, `edit`, `delete` | `0` takes it away; without it the user's rights decide | |
 | `form_view_id` | The form of the dialog | the default form |
+| `week_start` | The day a week starts on, from `1`, Monday, to `7`, Sunday | that of the user's language |
 | `limit` | How many records at most, never above 10,000. Above it the view says so | 10,000 |
 
 `<field>` lists what the details of a bar show; an `invisible="1"` field is only
@@ -67,7 +68,8 @@ of the reader. Two methods to override on the model:
   also without records, as `[{"id": ..., "name": ...}]`. By default it follows
   the field's `group_expand`. Asked when there is one level of rows.
 - `_pan_gantt_row_info(field_name, values, start, stop)`: per row
-  `unavailable` (`[(start, stop, reason)]`, drawn as closed), `capacity`,
+  `unavailable` (`[(start, stop, reason)]`, drawn as closed, and lighter with
+  `True` as a fourth value), `capacity`,
   `image` and `note`.
 
 Both, and what a search or a computed field does meanwhile, see
@@ -83,7 +85,7 @@ Both, and what a search or a computed field does meanwhile, see
 | Make | drag over empty time, or click | tap | Enter on a row |
 | Open | click | tap | Enter |
 | Delete | in the details | in the details | Delete |
-| Give up | Escape | | |
+| Give up | Escape, or drop outside | drop outside | |
 
 A step is a quarter of an hour in a day; in a week a move is by days and a
 resize by hours; in a month and a year it is days. A move by days keeps the

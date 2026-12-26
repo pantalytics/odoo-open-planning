@@ -108,7 +108,7 @@
                 </small>
             </div>
             <div class="o_pan_gantt_cells" role="gridcell" t-att-class="{ o_pan_gantt_cells_new: model.meta.canCreate }" t-if="!row.isGroup">
-                <div t-foreach="row.unavailable" t-as="closed" t-key="closed_index" class="o_pan_gantt_closed" t-att-class="{ o_pan_gantt_closed_reason: closed.reason }"
+                <div t-foreach="row.unavailable" t-as="closed" t-key="closed_index" class="o_pan_gantt_closed" t-att-class="{ o_pan_gantt_closed_reason: closed.reason, o_pan_gantt_closed_light: closed.isLight }"
                     t-att-style="spanStyle(closed)" t-att-title="closed.reason || undefined"/>
                 <t t-foreach="row.bars" t-as="bar" t-key="bar.key">
                     <t t-set="shown" t-value="look(bar)"/>

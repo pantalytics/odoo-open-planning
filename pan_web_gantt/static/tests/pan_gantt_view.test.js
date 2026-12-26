@@ -218,6 +218,28 @@ test("escape gives up a drag", async () => {
 });
 
 test.tags("desktop");
+test("a drop outside the timeline does nothing", async () => {
+    onRpc("shift", "write", () => expect.step("write"));
+    await mount(`capacity="hours"`);
+    for (const outside of [".o_pan_gantt_label:eq(3)", ".o_pan_gantt_head", ".o_pan_gantt_foot", ".o_control_panel"]) {
+        await dragTo(bar(1), at(1, 0.5), 3, 2.5);
+        expect(".o_pan_gantt_ghost").not.toHaveClass("d-none");
+        await hover(outside);
+        await animationFrame();
+        expect(".o_pan_gantt_ghost").toHaveClass("d-none");
+        await pointerUp(outside);
+        await animationFrame();
+        expect(".o_pan_gantt_ghost").toHaveCount(0);
+    }
+    await dragTo(cells(3), at(3, 0.5), 3, 1.5);
+    await pointerUp(".o_control_panel");
+    await animationFrame();
+    expect(".modal").toHaveCount(0);
+    expect.verifySteps([]);
+    expect(loads).toHaveLength(1);
+});
+
+test.tags("desktop");
 test("resize by hours", async () => {
     onRpc("shift", "write", ({ args }) => expect.step(args));
     await mount();
@@ -428,6 +450,43 @@ test("a server that refuses puts the bar back", async () => {
     await animationFrame();
     expect(`.o_pan_gantt_row:eq(1) ${bar(1)}`).toHaveCount(1);
     expect.verifyErrors([/no/]);
+});
+
+test.tags("desktop");
+test("without a connection the bar goes back", async () => {
+    expect.errors(1);
+    await mount();
+    const offline = () => {
+        throw new Error("offline");
+    };
+    onRpc("shift", "write", offline);
+    onRpc("pan_gantt_load", offline);
+    await dragTo(bar(1), at(1, 0.5), 3, 2.5);
+    await drop(3, 2.5);
+    await animationFrame();
+    await animationFrame();
+    expect(`.o_pan_gantt_row:eq(1) ${bar(1)}`).toHaveCount(1);
+    expect(".o_pan_gantt_bar").toHaveCount(4);
+    expect.verifyErrors([/offline/]);
+});
+
+test("a week starts on the day the view says, whatever the language", async () => {
+    defineParams({ lang_parameters: { week_start: 7 } });
+    await mount(`week_start="1"`);
+    expect(loads).toEqual(["2026-12-21 2026-12-27 worker_id"]);
+    expect(".o_pan_gantt_title").toHaveText(getMockEnv().isSmall ? "Dec 2026" : /December 2026.*52/s);
+});
+
+test("without that the week is the one of the language", async () => {
+    defineParams({ lang_parameters: { week_start: 7 } });
+    await mount();
+    expect(loads).toEqual(["2026-12-20 2026-12-26 worker_id"]);
+});
+
+test("time that is closed perhaps is drawn lighter", async () => {
+    extra.info[1].unavailable = [["2026-12-25 00:00:00", "2026-12-26 00:00:00", "Asked", true]];
+    await mount();
+    expect(".o_pan_gantt_closed_light").toHaveAttribute("title", "Asked");
 });
 
 test("says when there are more records than it shows", async () => {
