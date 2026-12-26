@@ -1,6 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from lxml import etree
 
@@ -149,6 +149,47 @@ class TestHolidaysTimeline(TransactionCase):
             },
             {"Ann": True, "Bob": False},
         )
+
+    def test_leave_over_the_change_of_the_clock(self):
+        """Friday to Monday is from 8:00 to 17:00 by the clock on both sides, on the bar and on the grey days."""
+        for friday, monday, start, stop, grey in (
+            (
+                "2030-03-29",
+                "2030-04-01",
+                "2030-03-29 07:00:00",
+                "2030-04-01 15:00:00",
+                ("2030-03-28 23:00:00", "2030-04-01 22:00:00"),
+            ),
+            (
+                "2030-10-25",
+                "2030-10-28",
+                "2030-10-25 06:00:00",
+                "2030-10-28 16:00:00",
+                ("2030-10-24 22:00:00", "2030-10-28 23:00:00"),
+            ),
+        ):
+            leave = self.env["hr.leave"].create(
+                {
+                    "employee_id": self.ann.id,
+                    "holiday_status_id": self.type.id,
+                    "request_date_from": friday,
+                    "request_date_to": monday,
+                }
+            )
+            leave.action_approve()
+            self.env.flush_all()
+            self.env.invalidate_all()
+            seen = self.env["hr.leave.report.calendar"].browse(leave.id)
+            self.assertEqual(
+                (str(seen.start_datetime), str(seen.stop_datetime)), (start, stop)
+            )
+            resource = self.ann.resource_id
+            period = [datetime.fromisoformat(moment) for moment in grey]
+            period[0] -= timedelta(days=3)
+            period[1] += timedelta(days=3)
+            info = resource._pan_get_row_info(*period)[resource.id]
+            away = [closed[:2] for closed in info["unavailable"] if closed[2]]
+            self.assertEqual([tuple(map(str, days)) for days in away], [grey])
 
     def test_nobody_from_another_company(self):
         company = self.env["res.company"].create({"name": "Other"})
