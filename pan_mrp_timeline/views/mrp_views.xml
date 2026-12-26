@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="mrp_workorder_gantt" model="ir.ui.view">
+        <field name="name">mrp.workorder.pan.gantt</field>
+        <field name="model">mrp.workorder</field>
+        <field name="arch" type="xml">
+            <pan_gantt string="Work Orders" date_start="date_start" date_stop="date_finished"
+                       default_group_by="workcenter_id" default_scale="week" scales="day,week,month"
+                       label_fields="production_id,name,product_id" show_time="1" progress="progress"
+                       capacity="pan_hours" depends_on="blocked_by_workorder_ids"
+                       danger="pan_conflict" warning="pan_is_late"
+                       readonly="state in ('progress', 'done', 'cancel')" create="0" delete="0">
+                <field name="pan_conflict"/>
+                <field name="production_id"/>
+                <field name="product_id"/>
+                <field name="state"/>
+                <field name="pan_hours" string="Expected Duration"/>
+            </pan_gantt>
+        </field>
+    </record>
+
+    <record id="mrp_production_gantt" model="ir.ui.view">
+        <field name="name">mrp.production.pan.gantt</field>
+        <field name="model">mrp.production</field>
+        <field name="arch" type="xml">
+            <pan_gantt string="Manufacturing Orders" date_start="date_start" date_stop="date_finished"
+                       default_group_by="product_id" default_scale="week" scales="day,week,month,year"
+                       label_fields="name,product_id" fixed_rows="1" dashed="state == 'draft'"
+                       danger="is_delayed" readonly="pan_is_fixed" fixed_length="pan_is_planned" delete="0">
+                <field name="product_id"/>
+                <field name="product_qty"/>
+                <field name="state"/>
+                <field name="date_deadline"/>
+            </pan_gantt>
+        </field>
+    </record>
+
+    <!-- In the view switcher after the calendar. Records of their own, so that they go with this module; the views
+         before it have one too, or the timeline would be the first. -->
+    <record id="mrp_workorder_todo_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="mrp.mrp_production_workorder_tree_view"/>
+        <field name="act_window_id" ref="mrp.mrp_workorder_todo"/>
+    </record>
+    <record id="mrp_workorder_todo_kanban" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">kanban</field>
+        <field name="act_window_id" ref="mrp.mrp_workorder_todo"/>
+    </record>
+    <record id="mrp_workorder_todo_form" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">form</field>
+        <field name="act_window_id" ref="mrp.mrp_workorder_todo"/>
+    </record>
+    <record id="mrp_workorder_todo_calendar" model="ir.actions.act_window.view">
+        <field name="sequence">4</field>
+        <field name="view_mode">calendar</field>
+        <field name="act_window_id" ref="mrp.mrp_workorder_todo"/>
+    </record>
+    <record id="mrp_workorder_todo_pan_gantt" model="ir.actions.act_window.view">
+        <field name="sequence">5</field>
+        <field name="view_mode">pan_gantt</field>
+        <field name="view_id" ref="mrp_workorder_gantt"/>
+        <field name="act_window_id" ref="mrp.mrp_workorder_todo"/>
+    </record>
+    <record id="mrp_workorder_workcenter_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_workcenter"/>
+    </record>
+    <record id="mrp_workorder_workcenter_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_workcenter"/>
+    </record>
+    <record id="mrp_workorder_workcenter_calendar" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">calendar</field>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_workcenter"/>
+    </record>
+    <record id="mrp_workorder_workcenter_pan_gantt" model="ir.actions.act_window.view">
+        <field name="sequence">4</field>
+        <field name="view_mode">pan_gantt</field>
+        <field name="view_id" ref="mrp_workorder_gantt"/>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_workcenter"/>
+    </record>
+    <record id="mrp_workorder_production_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_production"/>
+    </record>
+    <record id="mrp_workorder_production_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_production"/>
+    </record>
+    <record id="mrp_workorder_production_calendar" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">calendar</field>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_production"/>
+    </record>
+    <record id="mrp_workorder_production_pan_gantt" model="ir.actions.act_window.view">
+        <field name="sequence">4</field>
+        <field name="view_mode">pan_gantt</field>
+        <field name="view_id" ref="mrp_workorder_gantt"/>
+        <field name="act_window_id" ref="mrp.action_mrp_workorder_production"/>
+    </record>
+    <record id="mrp_production_action_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="act_window_id" ref="mrp.mrp_production_action"/>
+    </record>
+    <record id="mrp_production_action_kanban" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">kanban</field>
+        <field name="act_window_id" ref="mrp.mrp_production_action"/>
+    </record>
+    <record id="mrp_production_action_form" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">form</field>
+        <field name="act_window_id" ref="mrp.mrp_production_action"/>
+    </record>
+    <record id="mrp_production_action_calendar" model="ir.actions.act_window.view">
+        <field name="sequence">4</field>
+        <field name="view_mode">calendar</field>
+        <field name="act_window_id" ref="mrp.mrp_production_action"/>
+    </record>
+    <record id="mrp_production_action_pan_gantt" model="ir.actions.act_window.view">
+        <field name="sequence">5</field>
+        <field name="view_mode">pan_gantt</field>
+        <field name="view_id" ref="mrp_production_gantt"/>
+        <field name="act_window_id" ref="mrp.mrp_production_action"/>
+    </record>
+
+    <!-- Manufacturing > Planning -->
+    <record id="action_workorder_timeline" model="ir.actions.act_window">
+        <field name="name">Planning by Work Center</field>
+        <field name="res_model">mrp.workorder</field>
+        <field name="view_mode">pan_gantt,list,form</field>
+        <field name="search_view_id" ref="mrp.view_mrp_production_workorder_form_view_filter"/>
+        <field name="context">{'search_default_ready': True, 'search_default_blocked': True, 'search_default_progress': True}</field>
+    </record>
+    <record id="action_production_timeline" model="ir.actions.act_window">
+        <field name="name">Planning by Product</field>
+        <field name="res_model">mrp.production</field>
+        <field name="view_mode">pan_gantt,list,form</field>
+        <field name="search_view_id" ref="mrp.view_mrp_production_filter"/>
+        <field name="domain">[('picking_type_id.active', '=', True)]</field>
+        <field name="context">{'search_default_todo': True, 'default_company_id': allowed_company_ids[0]}</field>
+    </record>
+    <menuitem id="menu_workorder_timeline" parent="mrp.mrp_planning_menu_root" action="action_workorder_timeline"
+              groups="mrp.group_mrp_routings" sequence="10"/>
+    <menuitem id="menu_production_timeline" parent="mrp.mrp_planning_menu_root" action="action_production_timeline"
+              sequence="20"/>
+</odoo>

@@ -1,0 +1,237 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from datetime import datetime
+
+from odoo.exceptions import AccessError, UserError
+from odoo.fields import Command
+from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import mute_logger
+
+DATES = ("date_start", "date_finished")
+WEEK = {
+    "start": "2030-01-07 00:00:00",
+    "stop": "2030-01-14 00:00:00",
+    "first_day": "2030-01-07",
+    "last_day": "2030-01-13",
+    "scale": "week",
+}
+
+
+@tagged("post_install", "-at_install")
+class TestMrpTimeline(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env.user.tz = "UTC"
+        cls.env.user.group_ids |= cls.env.ref("mrp.group_mrp_routings")
+        cls.env.user.group_ids |= cls.env.ref("mrp.group_mrp_workorder_dependencies")
+        cls.user = new_test_user(cls.env, "timeline_mrp", groups="mrp.group_mrp_user")
+        calendar = cls.env["resource.calendar"].create(
+            {"name": "40 hours", "tz": "UTC"}
+        )
+        cls.saw, cls.paint = cls.env["mrp.workcenter"].create(
+            [
+                {
+                    "name": name,
+                    "resource_calendar_id": calendar.id,
+                    "time_start": 0,
+                    "time_stop": 0,
+                }
+                for name in ("Saw", "Paint")
+            ]
+        )
+        cls.product = cls.env["product.product"].create(
+            {"name": "Table", "is_storable": True}
+        )
+        cls.bom = cls.env["mrp.bom"].create(
+            {
+                "product_tmpl_id": cls.product.product_tmpl_id.id,
+                "allow_operation_dependencies": True,
+                "operation_ids": [
+                    Command.create(
+                        {
+                            "name": name,
+                            "workcenter_id": center.id,
+                            "time_mode": "manual",
+                            "time_cycle_manual": 120,
+                        }
+                    )
+                    for name, center in (("Cut", cls.saw), ("Coat", cls.paint))
+                ],
+            }
+        )
+        cut, coat = cls.bom.operation_ids
+        coat.blocked_by_operation_ids = cut
+
+    def order(self, start="2030-01-08 08:00:00", plan=True):
+        order = self.env["mrp.production"].create(
+            {
+                "product_id": self.product.id,
+                "bom_id": self.bom.id,
+                "product_qty": 1,
+                "date_start": start,
+            }
+        )
+        order.action_confirm()
+        if plan:
+            order.button_plan()
+        return order
+
+    def load(self, model="mrp.workorder", group_by="workcenter_id", user=None):
+        Model = self.env[model].with_user(user or self.env.user)
+        return Model.pan_gantt_load(
+            [],
+            ["display_name", "pan_conflict"] if model == "mrp.workorder" else ["name"],
+            *DATES,
+            [group_by],
+            WEEK,
+        )
+
+    # -------------------------------------------------------------------------------------------- work orders
+
+    def test_every_work_center_with_its_hours(self):
+        order = self.order()
+        result = self.load(user=self.user)
+        rows = [row["id"] for row in result["rows"]]
+        self.assertTrue({self.saw.id, self.paint.id} <= set(rows))
+        self.assertEqual(result["info"][self.saw.id]["capacity"], 40)
+        self.assertEqual(
+            result["info"][self.saw.id]["unavailable"],
+            [(datetime(2030, 1, 12), datetime(2030, 1, 14), False)],
+        )
+        ids = {record["id"] for record in result["records"]}
+        self.assertTrue(set(order.workorder_ids.ids) <= ids)
+        self.assertEqual(order.workorder_ids[0].pan_hours, 2)
+
+    def test_moving_a_work_order_keeps_the_plan_right(self):
+        order = self.order()
+        cut, coat = order.workorder_ids
+        self.assertEqual(cut.date_start, datetime(2030, 1, 8, 8))
+        self.assertEqual(coat.date_start, datetime(2030, 1, 8, 10))
+        self.assertFalse((cut | coat).filtered("pan_conflict"))
+        seen = {
+            "date_start": "2030-01-08 08:00:00",
+            "date_finished": "2030-01-08 10:00:00",
+            "workcenter_id": self.saw.id,
+        }
+        cut.with_user(self.user).pan_gantt_write(
+            {
+                "date_start": "2030-01-08 11:00:00",
+                "date_finished": "2030-01-08 13:00:00",
+            },
+            seen,
+        )
+        # The two hours go around the break, the work center is taken then, and the order starts then.
+        self.assertEqual(cut.date_start, datetime(2030, 1, 8, 11))
+        self.assertEqual(cut.date_finished, datetime(2030, 1, 8, 14))
+        self.assertEqual(cut.leave_id.date_from, cut.date_start)
+        self.assertEqual(cut.leave_id.date_to, cut.date_finished)
+        self.assertEqual(order.date_start, cut.date_start)
+        # What comes after it stays where it is, and says so.
+        self.assertEqual(coat.date_start, datetime(2030, 1, 8, 10))
+        self.assertIn("Scheduled before the previous work order", coat.pan_conflict)
+        self.assertFalse(cut.pan_conflict)
+        with self.assertRaisesRegex(UserError, "Somebody changed this"):
+            cut.pan_gantt_write({"date_start": "2030-01-08 09:00:00"}, seen)
+
+    def test_starts_before_the_previous_one_is_finished(self):
+        cut, coat = self.order().workorder_ids
+        coat.pan_gantt_write(
+            {
+                "date_start": "2030-01-08 09:00:00",
+                "date_finished": "2030-01-08 11:00:00",
+            },
+            {},
+        )
+        self.assertEqual(coat.pan_conflict, "Starts before Cut is finished")
+
+    def test_two_at_the_same_time_at_one_work_center(self):
+        first, second = self.order(), self.order()
+        one, other = first.workorder_ids[0], second.workorder_ids[0]
+        self.assertFalse(one.pan_conflict or other.pan_conflict)
+        other.pan_gantt_write(
+            {
+                "date_start": "2030-01-08 09:00:00",
+                "date_finished": "2030-01-08 11:00:00",
+            },
+            {},
+        )
+        self.env.invalidate_all()
+        self.assertIn("Planned at the same time", one.pan_conflict)
+        self.assertIn("Planned at the same time", other.pan_conflict)
+
+    def test_to_another_work_center(self):
+        cut = self.order().workorder_ids[0]
+        cut.pan_gantt_write({"workcenter_id": self.paint.id}, {})
+        self.assertEqual(cut.leave_id.resource_id, self.paint.resource_id)
+
+    # ----------------------------------------------------------------------------------- manufacturing orders
+
+    def test_moving_a_planned_order_plans_it_again(self):
+        order = self.order()
+        self.assertTrue(order.pan_is_planned)
+        order.with_user(self.user).pan_gantt_write(
+            {
+                "date_start": "2030-01-10 08:00:00",
+                "date_finished": "2030-01-10 12:00:00",
+            },
+            {"date_start": "2030-01-08 08:00:00"},
+        )
+        self.assertTrue(order.is_planned)
+        cut, coat = order.workorder_ids
+        self.assertEqual(cut.date_start, datetime(2030, 1, 10, 8))
+        self.assertEqual(coat.date_start, datetime(2030, 1, 10, 10))
+        self.assertEqual(order.date_finished, datetime(2030, 1, 10, 12))
+        # One without a plan does not get one.
+        loose = self.order(plan=False)
+        loose.pan_gantt_write({"date_start": "2030-01-10 08:00:00"}, {})
+        self.assertFalse(loose.is_planned or loose.pan_is_planned)
+
+    def test_an_order_that_has_started_stays(self):
+        order = self.order()
+        self.assertFalse(order.pan_is_fixed)
+        order.workorder_ids[0].button_start()
+        self.assertTrue(order.pan_is_fixed)
+
+    # ------------------------------------------------------------------------------------------ rights, views
+
+    @mute_logger("odoo.addons.base.models.ir_model", "odoo.addons.base.models.ir_rule")
+    def test_rights_are_those_of_odoo(self):
+        order = self.order()
+        employee = new_test_user(self.env, "timeline_nobody", groups="base.group_user")
+        company = self.env["res.company"].create({"name": "Other"})
+        other = new_test_user(
+            self.env,
+            "timeline_other",
+            groups="mrp.group_mrp_user",
+            company_id=company.id,
+            company_ids=[Command.set(company.ids)],
+        )
+        with self.assertRaises(AccessError):
+            self.load(user=employee)
+        for record in (order, order.workorder_ids[0]):
+            for user in (employee, other):
+                with self.assertRaises(AccessError):
+                    record.with_user(user).pan_gantt_write(
+                        {"date_start": "2030-01-09 08:00:00"}, {}
+                    )
+        self.assertFalse(
+            {record["id"] for record in self.load(user=other)["records"]}
+            & set(order.workorder_ids.ids)
+        )
+        rows = {row["id"] for row in self.load(user=other)["rows"]}
+        self.assertFalse(rows & {self.saw.id, self.paint.id})
+
+    def test_the_timeline_is_where_the_other_views_are(self):
+        for action, first in (
+            ("mrp.mrp_production_action", "list"),
+            ("mrp.mrp_workorder_todo", "list"),
+            ("mrp.action_mrp_workorder_workcenter", "list"),
+            ("mrp.action_mrp_workorder_production", "list"),
+        ):
+            views = self.env.ref(action).views
+            modes = [mode for __, mode in views]
+            self.assertEqual(modes[0], first)
+            self.assertEqual(modes.index("pan_gantt"), modes.index("calendar") + 1)
+        tree = self.env.ref("mrp.mrp_production_workorder_tree_view")
+        self.assertEqual(self.env.ref("mrp.mrp_workorder_todo").views[0][0], tree.id)
