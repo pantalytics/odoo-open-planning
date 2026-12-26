@@ -1,9 +1,5 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from datetime import timedelta
-
-import pytz
-
 from odoo import api, models
 from odoo.fields import Domain
 
@@ -93,19 +89,10 @@ class PlanningTimeline(models.AbstractModel):
             info.setdefault(resource.id, {})["note"] = self.env._(
                 "%s cancelled, not sent", count
             )
-        # A year is too far away to draw days off in. Who is away when is for planners.
-        if stop - start > timedelta(days=62) or not self.env.user.has_group(PLANNER):
-            return info
-        tz = pytz.timezone(self.env.user.tz or "UTC")
-        work, __ = resources._pan_get_work(start, stop)
-        leaves = resources._pan_get_leaves(start, stop)
-        capacity = resources._pan_get_capacity(start, stop, work, leaves)
-        closed = resources._pan_get_closed(start, stop, tz, work, leaves)
-        for resource in resources:
-            row = info.setdefault(resource.id, {})
-            row["unavailable"] = closed[resource.id]
-            if resource.id in capacity:
-                row["capacity"] = capacity[resource.id]
+        # Who is away when is for planners.
+        if self.env.user.has_group(PLANNER):
+            for id_, row in resources._pan_get_row_info(start, stop).items():
+                info.setdefault(id_, {}).update(row)
         return info
 
     @api.model

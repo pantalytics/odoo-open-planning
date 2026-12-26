@@ -1,6 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo import models
+from odoo.addons.pan_planning.tools import PLANNER
 
 
 class ResourceResource(models.Model):
@@ -11,6 +12,9 @@ class ResourceResource(models.Model):
 
     def _pan_get_closed(self, start, stop, tz, work, leaves):
         result = super()._pan_get_closed(start, stop, tz, work, leaves)
+        # The timelines of other apps ask too: what somebody asked for is between them and their planner.
+        if not self.env.user.has_group(PLANNER):
+            return result
         asked = (
             self.env["hr.leave"]
             .sudo()

@@ -1,8 +1,9 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from odoo import fields
 from odoo.addons.pan_planning.tests.common import PlanningCase
 from odoo.addons.pan_planning.tests.test_gantt import WEEK
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 
 @tagged("post_install", "-at_install")
@@ -81,3 +82,18 @@ class TestHolidays(PlanningCase):
             [], ["resource_id"], "start", "stop", ["resource_id"], WEEK
         )
         self.assertEqual(set(result["info"][self.ann.id]), {"image"})
+
+    def test_what_is_asked_is_for_planners(self):
+        """The timelines of other apps ask for the days off of a colleague too."""
+        self.ask()
+        colleague = new_test_user(self.env, "colleague_of_ann")
+        week = [fields.Datetime.to_datetime(WEEK[name]) for name in ("start", "stop")]
+        reasons = [
+            {closed[2] for closed in info["unavailable"]}
+            for user in (self.env.user, colleague)
+            for info in self.ann.with_user(user)
+            .sudo()
+            ._pan_get_row_info(*week)
+            .values()
+        ]
+        self.assertEqual(reasons, [{False, "Time Off Asked"}, {False}])

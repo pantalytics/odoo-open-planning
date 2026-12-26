@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pytz
 
+from odoo.addons.pan_web_gantt_resource.tools import aware, hours, naive  # noqa: F401
 from odoo.tools import format_datetime, format_time
 
 PLANNER = "pan_planning.group_planner"
@@ -33,18 +34,6 @@ def to_utc(wall, tz):
 
 def week_start(day):
     return day - timedelta(days=day.weekday())
-
-
-def aware(moment):
-    return pytz.utc.localize(moment)
-
-
-def naive(moment):
-    return moment.astimezone(pytz.utc).replace(tzinfo=None)
-
-
-def hours(delta):
-    return delta.total_seconds() / 3600
 
 
 def get_times(env, start, stop, tz, lang_code=None):

@@ -3,12 +3,12 @@
 {
     "name": "Open Planning",
     "summary": "Who works when: shifts on a timeline, repeats, open shifts, publishing by mail, own schedule on a phone",
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "category": "Human Resources/Planning",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",
     "license": "LGPL-3",
-    "depends": ["hr", "mail", "pan_web_gantt", "resource"],
+    "depends": ["hr", "mail", "pan_web_gantt", "pan_web_gantt_resource", "resource"],
     "data": [
         "security/planning_groups.xml",
         "security/ir.model.access.csv",

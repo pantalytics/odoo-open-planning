@@ -3,7 +3,7 @@
 {
     "name": "Open Planning: Time Off",
     "summary": "Time off that was asked for on the timeline, before it is approved",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Human Resources/Planning",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",
