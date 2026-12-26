@@ -368,3 +368,26 @@ class TestPublish(PlanningCase):
         action = one.action_publish()
         self.opened(action).action_publish()
         self.assertEqual((one.state, other.state), ("published", "draft"))
+
+    def test_who_gets_the_mail_about_open_shifts_is_counted(self):
+        self.shift(None, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
+        self.shift(None, "2030-01-08 08:00", "17:00")
+        wizard = self.wizard(include_open=True)
+        self.assertEqual((wizard.open_count, wizard.person_count), (2, 2))
+        self.bob.employee_id.work_email = self.bob.user_id.email = False
+        wizard.invalidate_recordset()
+        self.assertEqual(wizard.without_email, "Bob")
+        wizard.include_open = False
+        self.assertEqual(wizard.person_count, 0)
+
+    def test_a_closed_account_gets_the_link(self):
+        """My Schedule needs a login that works."""
+        self.company.pan_planning_links = True
+        link = self.env["pan.planning.link"].create({"resource_id": self.ann.id})
+        with self.mails() as mails:
+            self.published(self.ann, "2030-01-07 08:00", "17:00")
+        self.assertIn("/odoo/my-schedule", mails[0].body_html)
+        self.ann.user_id.active = False
+        with self.mails() as mails:
+            self.published(self.ann, "2030-01-08 08:00", "17:00")
+        self.assertIn(link.url, mails[0].body_html)

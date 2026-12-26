@@ -121,3 +121,19 @@ class TestGantt(PlanningCase):
             ),
             (42, 2, 40, 2),
         )
+
+    def test_who_still_counts_on_a_deleted_shift(self):
+        """It is gone from the timeline; the row says that the person was not told."""
+        self.published(self.ann, "2030-01-08 08:00", "17:00").unlink()
+        self.published(self.ann, "2030-01-15 08:00", "17:00").unlink()
+        self.shift(self.bob, "2030-01-08 08:00", "17:00").unlink()
+        info = self.load()["info"]
+        self.assertEqual(info[self.ann.id]["note"], "1 cancelled, not sent")
+        self.assertNotIn("note", info[self.bob.id])
+        self.company.pan_planning_open_all = True
+        self.assertNotIn("note", self.load(self.bob)["info"][self.ann.id])
+        wizard = self.env["pan.planning.publish"].with_user(self.planner)
+        wizard.create(
+            {"first_day": "2030-01-07", "last_day": "2030-01-13"}
+        ).action_publish()
+        self.assertNotIn("note", self.load()["info"][self.ann.id])

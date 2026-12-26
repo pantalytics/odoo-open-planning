@@ -173,6 +173,32 @@ class TestConcurrent(BaseCase):
                 env["mail.mail"].search_count([("email_to", "=", "x@example.com")]), 1
             )
 
+    def test_two_planners_drag_one_shift(self):
+        """Each saw it on Monday: one of them moves it, the other hears that it is not there any more."""
+        ids = self.make_shifts()
+        seen = {
+            "start": fields.Datetime.to_string(self.monday + timedelta(hours=8)),
+            "stop": fields.Datetime.to_string(self.monday + timedelta(hours=16)),
+            "resource_id": self.resource_ids[0],
+        }
+
+        def drag(days):
+            values = {
+                "start": self.monday + timedelta(days=days, hours=8),
+                "stop": self.monday + timedelta(days=days, hours=16),
+            }
+            return lambda env: (
+                env["pan.planning.shift"].browse(ids).pan_gantt_write(values, seen)
+            )
+
+        results = self.together((SUPERUSER_ID, drag(1)), (SUPERUSER_ID, drag(2)))
+        self.assertEqual(sum(result is True for result in results), 1, results)
+        self.assertEqual(
+            sum("Somebody changed this" in str(result) for result in results),
+            1,
+            results,
+        )
+
     def test_two_people_take_one_shift(self):
         ids = self.make_shifts(resource_id=False, state="published")
 

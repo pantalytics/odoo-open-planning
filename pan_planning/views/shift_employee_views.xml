@@ -104,7 +104,7 @@
         <field name="model">pan.planning.schedule</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
-            <pan_gantt string="Everybody" date_start="start" date_stop="stop" default_group_by="resource_id" default_scale="week" week_start="1" color="color" label="resource_id,role_id" show_time="1" create="0" edit="0" delete="0" form_view_id="%(shift_employee_form)d">
+            <pan_gantt string="Everybody" date_start="start" date_stop="stop" default_group_by="resource_id" default_scale="week" week_start="1" color="color" label_fields="resource_id,role_id" show_time="1" create="0" edit="0" delete="0" form_view_id="%(shift_employee_form)d">
                 <field name="note" />
             </pan_gantt>
         </field>
@@ -132,14 +132,14 @@
         <field name="name">My Schedule</field>
         <field name="path">my-schedule</field>
         <field name="res_model">pan.planning.schedule</field>
-        <field name="view_mode">calendar,kanban,list,form</field>
+        <field name="view_mode">kanban,calendar,list,form</field>
         <field name="mobile_view_mode">kanban</field>
         <field name="domain">[("user_id", "=", uid)]</field>
         <field name="context">{"search_default_from_today": 1}</field>
         <field name="search_view_id" ref="shift_employee_search" />
         <field name="view_ids" eval="[Command.clear(),
-            Command.create({'view_mode': 'calendar', 'view_id': ref('shift_employee_calendar'), 'sequence': 1}),
-            Command.create({'view_mode': 'kanban', 'view_id': ref('shift_employee_kanban'), 'sequence': 2}),
+            Command.create({'view_mode': 'kanban', 'view_id': ref('shift_employee_kanban'), 'sequence': 1}),
+            Command.create({'view_mode': 'calendar', 'view_id': ref('shift_employee_calendar'), 'sequence': 2}),
             Command.create({'view_mode': 'list', 'view_id': ref('shift_employee_list'), 'sequence': 3}),
             Command.create({'view_mode': 'form', 'view_id': ref('shift_employee_form'), 'sequence': 4})]" />
         <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No shifts</p></field>

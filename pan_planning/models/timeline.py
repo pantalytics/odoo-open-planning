@@ -89,6 +89,10 @@ class PlanningTimeline(models.AbstractModel):
             for resource in resources
             if resource.resource_type == "user"
         }
+        for resource, count in self._get_unsent_cancelled(resources, start, stop):
+            info.setdefault(resource.id, {})["note"] = self.env._(
+                "%s cancelled, not sent", count
+            )
         # A year is too far away to draw days off in. Who is away when is for planners.
         if stop - start > timedelta(days=62) or not self.env.user.has_group(PLANNER):
             return info
@@ -103,6 +107,23 @@ class PlanningTimeline(models.AbstractModel):
             if resource.id in capacity:
                 row["capacity"] = capacity[resource.id]
         return info
+
+    @api.model
+    def _get_unsent_cancelled(self, resources, start, stop):
+        """How many deleted shifts these people still count on: they are gone from the timeline, and nothing else
+        tells the planner to publish."""
+        if self._name != "pan.planning.shift":
+            return []
+        return self.env["pan.planning.cancelled"]._read_group(
+            [
+                ("resource_id", "in", resources.ids),
+                ("company_id", "in", self.env.companies.ids),
+                ("start", ">=", start),
+                ("start", "<", stop),
+            ],
+            ["resource_id"],
+            ["__count"],
+        )
 
     @api.model
     def _group_expand_role_id(self, roles, domain):

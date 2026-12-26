@@ -178,6 +178,17 @@ class PlanningShift(models.Model):
             lambda person: any(shift._fits(person) for shift in self)
         ).sudo(False)
 
+    def _get_all_candidates(self):
+        """Who gets the mail about these open shifts, whatever their company; what is over is offered to nobody."""
+        now = fields.Datetime.now()
+        coming = self.filtered(lambda shift: shift.stop > now)
+        return self.env["resource.resource"].union(
+            *(
+                shifts._get_candidates(company)
+                for company, shifts in coming.grouped("company_id").items()
+            )
+        )
+
     def _fits(self, resource):
         """Whether the role of an open shift is one the person has. Without a role, on either side, everything fits."""
         self.ensure_one()
@@ -216,7 +227,10 @@ class PlanningSending(models.Model):
     def _mail(self, resource, email, items, open_shifts):
         """One mail with everything there is to tell, in the language and by the clock of who gets it."""
         self.ensure_one()
-        user = resource.sudo().user_id
+        # An account that is closed, or one of the portal, does not open My Schedule.
+        user = resource.sudo().user_id.filtered(
+            lambda user: user.active and not user.share
+        )
         lang = resource._pan_get_lang(self.company_id)
         tz = resource.tz or "UTC"
         self = self.with_context(lang=lang)

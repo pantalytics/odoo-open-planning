@@ -62,6 +62,12 @@ msgstr "%s (kopie)"
 
 #. module: pan_planning
 #. odoo-python
+#: code:addons/pan_planning/models/timeline.py:0
+msgid "%s cancelled, not sent"
+msgstr "%s geannuleerd, niet verzonden"
+
+#. module: pan_planning
+#. odoo-python
 #: code:addons/pan_planning/models/shift_send.py:0
 msgid "%s hours"
 msgstr "%s uur"
@@ -1614,9 +1620,3 @@ msgstr "bijv. barmedewerker"
 #: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
 msgid "months ahead"
 msgstr "maanden vooruit"
-
-#. module: pan_planning
-#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_gantt
-#: model_terms:ir.ui.view,arch_db:pan_planning.shift_gantt
-msgid "resource_id,role_id"
-msgstr "resource_id,role_id"

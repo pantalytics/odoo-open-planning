@@ -14,7 +14,7 @@
                 week_start="1"
                 color="color"
                 capacity="allocated_hours"
-                label="resource_id,role_id"
+                label_fields="resource_id,role_id"
                 show_time="1"
                 day_start="9"
                 day_stop="17"
@@ -29,6 +29,7 @@
                 </header>
                 <field name="allocated_hours" widget="float_time" />
                 <field name="state" string="Status" />
+                <field name="to_resend" />
                 <field name="conflict" />
                 <field name="note" />
                 <field name="planner_note" groups="pan_planning.group_planner" />

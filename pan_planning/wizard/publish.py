@@ -79,7 +79,7 @@ class PlanningPublish(models.TransientModel):
             domain &= Domain("resource_id", "any", people)
         return cancelled.search(domain)
 
-    @api.depends("first_day", "last_day", "shift_ids", "domain")
+    @api.depends("first_day", "last_day", "shift_ids", "domain", "include_open")
     def _compute_counts(self):
         for wizard in self:
             shifts, cancelled = wizard._get_shifts(), wizard._get_cancelled()
@@ -88,10 +88,11 @@ class PlanningPublish(models.TransientModel):
                 .union(*shifts._get_news(cancelled))
                 .filtered(lambda resource: resource.resource_type == "user")
             )
+            open_shifts = shifts.filtered(lambda shift: not shift.resource_id)
+            if wizard.include_open:
+                people |= open_shifts._get_all_candidates()
             wizard.shift_count = len(shifts)
-            wizard.open_count = len(
-                shifts.filtered(lambda shift: not shift.resource_id)
-            )
+            wizard.open_count = len(open_shifts)
             wizard.person_count = len(people)
             wizard.without_email = ", ".join(
                 person.name for person in people if not person._pan_get_email()
