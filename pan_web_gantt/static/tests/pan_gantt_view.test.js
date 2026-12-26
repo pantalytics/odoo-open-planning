@@ -399,6 +399,20 @@ test("a header button gets the period and the domain", async () => {
 });
 
 test.tags("desktop");
+test("a header button that opens nothing shows what it changed", async () => {
+    mockService("action", {
+        doActionButton() {
+            expect.step("clear");
+        },
+    });
+    await mount("", `<header><button name="clear" type="object" string="Clear"/></header>`);
+    const before = loads.length;
+    await contains("button[name=clear]").click();
+    await animationFrame();
+    expect.verifySteps(["clear"]);
+    expect(loads.length).toBe(before + 1);
+});
+
 test("a server that refuses puts the bar back", async () => {
     expect.errors(1);
     onRpc("shift", "write", () => {

@@ -26,6 +26,9 @@ class PlanningPublish(models.TransientModel):
         ),
     )
     shift_ids = fields.Many2many("pan.planning.shift", string="Selected Shifts")
+    domain = fields.Json(
+        "Filter", help="The filter of the timeline it was opened from."
+    )
     include_open = fields.Boolean(
         "Mail Open Shifts", help="Everybody who can take an open shift gets a mail."
     )
@@ -55,7 +58,10 @@ class PlanningPublish(models.TransientModel):
         here = Domain("start", ">=", start) & Domain("start", "<", stop)
         here |= Domain("sent_start", ">=", start) & Domain("sent_start", "<", stop)
         return self.env["pan.planning.shift"].search(
-            waiting & here & Domain("company_id", "in", self.env.companies.ids)
+            waiting
+            & here
+            & Domain(self.domain or [])
+            & Domain("company_id", "in", self.env.companies.ids)
         )
 
     def _get_cancelled(self):
@@ -63,15 +69,17 @@ class PlanningPublish(models.TransientModel):
         if self.shift_ids or not self.first_day or not self.last_day:
             return cancelled
         start, stop = self._get_period()
-        return cancelled.search(
-            [
-                ("start", ">=", start),
-                ("start", "<", stop),
-                ("company_id", "in", self.env.companies.ids),
-            ]
+        domain = (
+            Domain("start", ">=", start)
+            & Domain("start", "<", stop)
+            & Domain("company_id", "in", self.env.companies.ids)
         )
+        if self.domain:
+            people = self.env["pan.planning.shift"]._get_resource_domain(self.domain)
+            domain &= Domain("resource_id", "any", people)
+        return cancelled.search(domain)
 
-    @api.depends("first_day", "last_day", "shift_ids")
+    @api.depends("first_day", "last_day", "shift_ids", "domain")
     def _compute_counts(self):
         for wizard in self:
             shifts, cancelled = wizard._get_shifts(), wizard._get_cancelled()

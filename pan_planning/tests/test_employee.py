@@ -23,6 +23,16 @@ class TestEmployee(PlanningCase):
         self.company.pan_planning_open_all = True
         self.assertEqual(Shift.search([]), mine | free | bobs)
 
+    def test_the_menu_everybody(self):
+        menu = self.env.ref("pan_planning.menu_everybody")
+
+        def menus():
+            return self.env["ir.ui.menu"].with_user(self.ann.user_id).load_menus(False)
+
+        self.assertNotIn(menu.id, menus())
+        self.company.pan_planning_open_all = True
+        self.assertIn(menu.id, menus())
+
     def test_take(self):
         shift = self.published(None, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
         self.assertTrue(self.as_ann(shift).can_take)

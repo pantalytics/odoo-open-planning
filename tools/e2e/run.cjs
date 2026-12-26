@@ -1,0 +1,374 @@
+// Copyright 2026 Pantalytics B.V.
+// License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+// A planner's week and what the employees see of it, with a mouse and on a phone. Makes its own people and shifts
+// (their names end in RUN), so run it on a database for testing. The numbers are the ones in docs/SCENARIOS.md.
+//   BASE=http://127.0.0.1:8069 DB=planning node tools/e2e/run.cjs
+//   SHOTS=docs/screens: also writes the screenshots
+const {BASE, RUN, Session, check, done, open, quit} = require("./lib.cjs");
+const SHIFT = "pan.planning.shift";
+
+// Monday, four weeks from now, so that nothing of somebody else is in the way. In UTC the wall clock of Amsterdam
+// is one or two hours earlier.
+const monday = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
+monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) + 28);
+const wall = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Amsterdam", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
+});
+const at = (day, hour) => {
+    const moment = new Date(monday.getTime() + (day * 24 + hour) * 3600000);
+    const shown = Number(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Amsterdam", hour: "2-digit", hour12: false}).format(moment));
+    moment.setTime(moment.getTime() - ((shown - moment.getUTCHours() + 24) % 24) * 3600000);
+    return moment.toISOString().slice(0, 19).replace("T", " ");
+};
+const clock = (utc) => wall.format(new Date(`${utc.replace(" ", "T")}Z`)).replace(/,/g, "");
+const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || got;
+
+(async () => {
+    const admin = await new Session().login("admin");
+    const user = async (name, group) => {
+        const login = `${name.toLowerCase()}-${RUN}`;
+        const groups = [await admin.ref("base.group_user")].concat(group ? [await admin.ref(group)] : []);
+        return admin.create("res.users", {
+            name: `${name} ${RUN}`, login, password: login, email: `${login}@example.com`, tz: "Europe/Amsterdam",
+            group_ids: [[6, 0, groups]],
+        });
+    };
+    const company = (await admin.call("res.users", "read", [[(await admin.call("res.users", "search", [[["login", "=", "admin"]]]))[0]], ["company_id"]]))[0].company_id[0];
+    const setting = (values) => admin.call("res.company", "write", [[company], values]);
+    const before = (await admin.call("res.company", "read", [[company], ["pan_planning_change", "pan_planning_links", "pan_planning_open_all"]]))[0];
+    await setting({pan_planning_change: "swap", pan_planning_links: true, pan_planning_open_all: false});
+    const calendar = await admin.create("resource.calendar", {name: `40 hours ${RUN}`, tz: "Europe/Amsterdam"});
+    const role = await admin.create("pan.planning.role", {name: `Bar ${RUN}`, color: 4});
+    await user("Planner", "pan_planning.group_planner");
+    const people = {};
+    for (const name of ["Anna", "Bram"]) {
+        const employee = await admin.create("hr.employee", {
+            name: `${name} ${RUN}`, user_id: await user(name), work_email: `${name.toLowerCase()}-${RUN}@example.com`,
+            resource_calendar_id: calendar, tz: "Europe/Amsterdam",
+        });
+        people[name] = (await admin.get("hr.employee", employee, "resource_id"))[0];
+        await admin.call("resource.resource", "write", [[people[name]], {pan_role_ids: [[6, 0, [role]]], tz: "Europe/Amsterdam"}]);
+    }
+    const planner = await new Session().login(`planner-${RUN}`);
+    const ours = [["resource_id", "in", Object.values(people)]];
+    const shifts = async (domain = ours) =>
+        (await planner.call(SHIFT, "search_read", [domain, ["resource_id", "start", "stop", "state", "to_resend"]], {order: "start, id"}));
+    const said = async (domain) =>
+        (await shifts(domain)).map((s) => `${s.resource_id ? s.resource_id[1].split(" ")[0] : "Open"} ${clock(s.start)} - ${clock(s.stop).slice(4)}`);
+
+    const u = await open(`planner-${RUN}`);
+    const {page} = u;
+    const clean = (screen = u) => screen.errors.splice(0).join(" | ") || true;
+    const shot = async (name, screen = u) => {
+        if (process.env.SHOTS) {
+            await screen.settle(500);
+            await screen.page.screenshot({path: `${process.env.SHOTS}/${name}.png`});
+        }
+    };
+    const row = (name) => page.locator(".o_pan_gantt_row", {has: page.locator(".o_pan_gantt_name", {hasText: `${name} ${RUN}`})});
+    const bars = (name) => row(name).locator(".o_pan_gantt_bar");
+    const drag = async (from, to, steps = 8) => {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, {steps});
+        await page.mouse.move(...to, {steps});
+        await page.mouse.up();
+        await u.settle(500);
+    };
+    const save = async () => {
+        await u.dialog().locator(".o_form_button_save").click();
+        await page.waitForSelector(".modal", {state: "detached"});
+        await u.settle();
+    };
+    // The timeline of a week, with our people only.
+    const timeline = async (scale = "week") => {
+        await u.go("odoo/planning");
+        await page.waitForSelector(".o_pan_gantt_grid");
+        await page.locator(".o_searchview_input").pressSequentially(RUN);
+        await page.locator(".o_searchview_autocomplete .o-dropdown-item", {hasText: RUN}).first().click();
+        await page.locator(".o_facet_value", {hasText: RUN}).waitFor();
+        await row("Anna").waitFor();
+        await page.click(".scale_button_selection");
+        await page.click(`.o_scale_button_${scale}`);
+        await page.waitForSelector(`.o_pan_gantt_scale_${scale}`);
+        await u.settle();
+    };
+    const next = async (times) => {
+        for (let n = 0; n < times; n++) {
+            await page.click(".o_pan_gantt_next");
+            await u.settle(100);
+        }
+        await u.settle();
+    };
+    let day = 0;
+    let first = 0;
+    const cell = async (name, index) => {
+        const box = await row(name).locator(".o_pan_gantt_cells").boundingBox();
+        day = box.width / 7;
+        return [box.x + day * (index + first + 0.5), box.y + box.height / 2];
+    };
+
+    await check("E01", "the planner opens the app from its icon, with a row for everybody", async () => {
+        await page.click(".o_navbar_apps_menu button");
+        await page.click('.o_app[data-menu-xmlid="pan_planning.menu_root"]');
+        await page.waitForSelector(".o_pan_gantt_grid");
+        await timeline();
+        await next(4);
+        // Where the week starts depends on the language: which column is our Monday.
+        const names = await page.locator(".o_pan_gantt_head .o_pan_gantt_subtitle").allTextContents();
+        first = names.indexOf("Mon");
+        return (await row("Bram").count()) === 1 && first >= 0 && clean();
+    });
+    await check("E02", "drags over a free day: a shift at the working hours of the person", async () => {
+        const [x, y] = await cell("Anna", 0);
+        await drag([x - day * 0.3, y], [x + day * 0.3, y]);
+        await u.dialog().locator(".o_field_widget[name=role_id] input").waitFor();
+        await shot("shift-new-1440");
+        await save();
+        return same(await said(), ["Anna Mon 08:00 - 17:00"]) === true ? clean() : said();
+    });
+    await check("E03", "drags it a day further", async () => {
+        const box = await bars("Anna").first().boundingBox();
+        const from = [box.x + box.width / 2, box.y + box.height / 2];
+        await drag(from, [from[0] + day, from[1]]);
+        return same(await said(), ["Anna Tue 08:00 - 17:00"]);
+    });
+    await check("E04", "drags it to somebody else, and back with the keyboard", async () => {
+        const box = await bars("Anna").first().boundingBox();
+        const to = await cell("Bram", 1);
+        await drag([box.x + box.width / 2, box.y + box.height / 2], to);
+        const moved = await said();
+        await bars("Bram").first().focus();
+        await page.keyboard.press("Control+ArrowUp");
+        await u.settle(600);
+        return same([...moved, ...(await said())], ["Bram Tue 08:00 - 17:00", "Anna Tue 08:00 - 17:00"]);
+    });
+    await check("E05", "makes it an hour or more shorter at its end", async () => {
+        const box = await bars("Anna").first().boundingBox();
+        await drag([box.x + box.width - 3, box.y + box.height / 2], [box.x + box.width - 3 - day / 6, box.y + box.height / 2]);
+        const [shift] = await shifts();
+        const length = (new Date(shift.stop) - new Date(shift.start)) / 3600000;
+        return (length < 9 && length > 2) || length;
+    });
+    await check("E06", "sees a double booking on the bar and in its details", async () => {
+        await planner.create(SHIFT, {resource_id: people.Anna, start: at(1, 9), stop: at(1, 12)});
+        await timeline();
+        await next(4);
+        const marked = await row("Anna").locator(".o_pan_gantt_mark").count();
+        await bars("Anna").last().click();
+        const text = await page.locator(".o_pan_gantt_popover").innerText();
+        await shot("timeline-details-1440");
+        await page.keyboard.press("Escape");
+        return (marked === 2 && text.includes("Double Booked") && clean()) || `${marked} ${text}`;
+    });
+    await check("E07", "filters on conflicts", async () => {
+        await planner.create(SHIFT, {resource_id: people.Bram, start: at(2, 8), stop: at(2, 17)});
+        await page.click(".o_searchview_dropdown_toggler");
+        await page.locator(".o_filter_menu .o_menu_item", {hasText: /^Conflicts$/}).click();
+        await page.keyboard.press("Escape");
+        await u.settle();
+        const got = [await bars("Anna").count(), await bars("Bram").count()];
+        return same(got, [2, 0]) === true ? clean() : got;
+    });
+    await check("E08", "copies last week with one button, and a second time nothing", async () => {
+        await timeline();
+        await next(5);
+        const press = async () => {
+            await page.click(".o_control_panel button[name=action_copy_previous_week]");
+            const note = page.locator(".o_notification").last();
+            await note.waitFor();
+            const text = await note.innerText();
+            await page.locator(".o_notification_close").last().click();
+            await u.settle();
+            return text.trim();
+        };
+        const one = await press();
+        const shown = (await bars("Anna").count()) + (await bars("Bram").count());
+        const two = await press();
+        const total = (await shifts()).length;
+        return same([one.includes("3 shifts copied"), shown, two.includes("Nothing to copy"), total], [true, 3, true, 6]) === true ? clean() : [one, shown, two, total];
+    });
+    const mails = (name) => admin.count("mail.mail", [["email_to", "=", `${name}-${RUN}@example.com`]]);
+    const publish = async () => {
+        await page.click(".o_control_panel button[name=action_publish]");
+        await u.dialog().locator("button[name=action_publish]").waitFor();
+        await u.settle();
+    };
+    await check("E09", "publishes the week: one mail per person", async () => {
+        await timeline();
+        await next(4);
+        await publish();
+        const text = await u.dialog().innerText();
+        await shot("publish-1440");
+        await u.dialog().locator("button[name=action_publish]").click();
+        await page.waitForSelector(".modal", {state: "detached"});
+        await u.settle(500);
+        const drafts = await page.locator(`.o_pan_gantt_bar_dashed`).count();
+        const states = (await shifts([...ours, ["start", "<", at(7, 0)]])).map((s) => s.state);
+        const got = [await mails("anna"), await mails("bram"), states.every((s) => s === "published"), drafts];
+        return same(got, [1, 1, true, 0]) === true ? clean() : [...got, text];
+    });
+    await check("E10", "a change after that is marked, until it is sent", async () => {
+        const box = await bars("Bram").first().boundingBox();
+        const from = [box.x + box.width / 2, box.y + box.height / 2];
+        await drag(from, [from[0] + day, from[1]]);
+        const marked = await planner.count(SHIFT, [...ours, ["to_resend", "=", true]]);
+        await publish();
+        await u.dialog().locator("button[name=action_publish]").click();
+        await page.waitForSelector(".modal", {state: "detached"});
+        await u.settle(500);
+        const left = await planner.count(SHIFT, [...ours, ["to_resend", "=", true]]);
+        const got = [marked, left, await mails("anna"), await mails("bram")];
+        return same(got, [1, 0, 1, 2]) === true ? clean() : got;
+    });
+    await check("E11", "repeats a shift from its form", async () => {
+        await next(4);
+        const [x, y] = await cell("Bram", 0);
+        await drag([x - day * 0.3, y], [x + day * 0.3, y]);
+        const form = u.dialog();
+        await form.locator(".o_field_widget[name=is_repeated] input").check();
+        await form.locator(".o_field_widget[name=repeat_type] select, .o_field_widget[name=repeat_type] input").first().waitFor();
+        const type = form.locator(".o_field_widget[name=repeat_type]");
+        if (await type.locator("select").count()) {
+            await type.locator("select").selectOption({label: "Number of Shifts"});
+        } else {
+            await type.locator("input").first().click();
+            await page.locator(".o_select_menu_item", {hasText: "Number of Shifts"}).click();
+        }
+        await form.locator(".o_field_widget[name=repeat_number] input").fill("4");
+        await shot("repeat-1440");
+        await save();
+        const made = await said([["repeat_id", "!=", false], ["resource_id", "=", people.Bram]]);
+        return same(made, Array(4).fill("Bram Mon 08:00 - 17:00")) === true ? clean() : made;
+    });
+    await check("E12", "moves one of them: asks for this one or the later ones too", async () => {
+        await next(1);
+        const box = await bars("Bram").first().boundingBox();
+        const from = [box.x + box.width / 2, box.y + box.height / 2];
+        await drag(from, [from[0] + day, from[1]]);
+        await shot("repeat-ask-1440");
+        await page.check('.modal input[value="later"]');
+        await page.click(".o_pan_gantt_choose");
+        await u.settle(800);
+        const now = await said([["repeat_id", "!=", false], ["resource_id", "=", people.Bram]]);
+        return same(now, ["Bram Mon 08:00 - 17:00", ...Array(3).fill("Bram Tue 08:00 - 17:00")]) === true ? clean() : now;
+    });
+    await check("E13", "deletes this one and the later ones", async () => {
+        await bars("Bram").first().click();
+        await page.click(".o_pan_gantt_delete");
+        await page.check('.modal input[value="later"]');
+        await page.click(".o_pan_gantt_choose");
+        await u.settle(800);
+        const left = (await said([["repeat_id", "!=", false], ["resource_id", "=", people.Bram]])).length;
+        return left === 1 ? clean() : left;
+    });
+    await check("E14", "goes to an open shift row and the other screens without an error", async () => {
+        const menus = await (await planner.fetch("/web/webclient/load_menus")).json();
+        const below = (id) => (menus[id].children.length ? menus[id].children.flatMap(below) : [menus[id]]);
+        const root = Object.values(menus).find((menu) => menu.xmlid === "pan_planning.menu_root");
+        const wrong = [];
+        for (const menu of below(root.id)) {
+            await u.go(`odoo/action-${menu.actionID}`);
+            await page.waitForSelector(".o_action_manager .o_view_controller");
+            const errors = clean();
+            if (errors !== true) {
+                wrong.push(`${menu.name}: ${errors}`);
+            }
+        }
+        return wrong.length ? wrong : true;
+    });
+
+    const open1 = await planner.create(SHIFT, {role_id: role, start: at(4, 8), stop: at(4, 17), note: "Bring keys"});
+    const wizard = await planner.create("pan.planning.publish", {shift_ids: [[6, 0, [open1]]]});
+    await planner.call("pan.planning.publish", "action_publish", [[wizard]]);
+    const phone = await open(`anna-${RUN}`, {phone: true});
+    await check("E15", "Anna sees her own published shifts on her phone, and nothing of the others", async () => {
+        await phone.go("odoo/my-schedule");
+        const text = await phone.page.locator(".o_action_manager").innerText();
+        await shot("my-schedule-390", phone);
+        const wide = await phone.page.evaluate(() => document.documentElement.scrollWidth);
+        const cards = await phone.page.locator(".o_kanban_record:not(.o_kanban_ghost)").count();
+        return (cards === 2 && !text.includes("Bram") && wide <= 390 && clean(phone)) || [cards, wide, text];
+    });
+    await check("E16", "she takes an open shift", async () => {
+        await phone.go("odoo/open-shifts");
+        await shot("open-shifts-390", phone);
+        await phone.page.locator("button[name=action_take]").first().tap();
+        await phone.settle(600);
+        const who = (await planner.get(SHIFT, open1, "resource_id"))[0];
+        return (who === people.Anna && clean(phone)) || who;
+    });
+    await check("E17", "she asks to swap it, Bram takes it", async () => {
+        await phone.go("odoo/my-schedule");
+        await phone.page.locator(".o_kanban_record", {hasText: "Bring keys"}).locator("button[name=action_ask_swap]").tap();
+        await phone.settle(600);
+        const bram = await open(`bram-${RUN}`, {phone: true});
+        await bram.go("odoo/open-shifts");
+        await bram.page.locator(".o_kanban_record", {hasText: "Bring keys"}).locator("button[name=action_take]").tap();
+        await bram.settle(600);
+        const who = (await planner.get(SHIFT, open1, "resource_id"))[0];
+        return (who === people.Bram && clean(bram)) || who;
+    });
+    await check("E18", "the planner's menus are not there for her, and the planner's timeline shows only her own", async () => {
+        const anna = await new Session().login(`anna-${RUN}`);
+        const menus = await (await anna.fetch("/web/webclient/load_menus")).json();
+        const root = Object.values(menus).find((menu) => menu.xmlid === "pan_planning.menu_root");
+        const names = root.children.map((id) => menus[id].name);
+        await phone.go("odoo/planning");
+        const others = await phone.page.locator(".o_pan_gantt_name", {hasText: "Bram"}).count();
+        const buttons = await phone.page.locator(".o_pan_gantt_new, button[name=action_publish]").count();
+        return same([names, others, buttons], [["My Schedule", "Open Shifts"], 0, 0]) === true ? clean(phone) : [names, others, buttons];
+    });
+    await check("E19", "a link without a login shows the schedule, until it is withdrawn", async () => {
+        const link = await planner.create("pan.planning.link", {resource_id: people.Anna});
+        const url = await planner.get("pan.planning.link", link, "url");
+        const guest = await open(null, {phone: true});
+        const path = new URL(url).pathname.slice(1);
+        await guest.go(path);
+        const cards = await guest.page.locator(".o_pan_planning_shift").count();
+        await shot("schedule-link-390", guest);
+        const errors = clean(guest);
+        await planner.call("pan.planning.link", "action_withdraw", [[link]]);
+        const after = (await fetch(`${BASE}/${path}`)).status;
+        return same([cards, after, errors], [2, 404, true]);
+    });
+    await check("E20", "the planner opens the same timeline on a phone, and a tap shows the details", async () => {
+        const hand = await open(`planner-${RUN}`, {phone: true});
+        await hand.go("odoo/planning");
+        await hand.page.waitForSelector(".o_pan_gantt_grid");
+        await hand.page.click(".scale_button_selection");
+        await hand.page.click(".o_scale_button_week");
+        for (let n = 0; n < 4; n++) {
+            await hand.page.click(".o_pan_gantt_next");
+            await hand.settle(100);
+        }
+        const [mine] = await shifts([["resource_id", "=", people.Anna]]);
+        const bar = hand.page.locator(`.o_pan_gantt_bar[data-id="${mine.id}"]`);
+        await hand.page.evaluate(() => (document.querySelector(".o_pan_gantt_scroller").scrollTop = 0));
+        for (let n = 0; n < 20 && !(await bar.count()); n++) {
+            await hand.page.evaluate(() => (document.querySelector(".o_pan_gantt_scroller").scrollTop += 300));
+            await hand.settle(100);
+        }
+        await bar.scrollIntoViewIfNeeded();
+        await hand.settle();
+        await shot("timeline-week-390", hand);
+        await bar.tap();
+        const text = await hand.page.locator(".o_pan_gantt_popover").innerText();
+        await shot("timeline-details-390", hand);
+        await hand.close();
+        return text.includes("Anna") || text;
+    });
+
+    const old = await admin.call(SHIFT, "search", [["|", ["resource_id", "in", Object.values(people)], ["role_id", "=", role]]]);
+    await admin.call(SHIFT, "unlink", [old]);
+    const employees = await admin.call("hr.employee", "search", [[["name", "ilike", RUN]]]);
+    await admin.call("hr.employee", "action_archive", [employees]);
+    await admin.call("pan.planning.role", "action_archive", [[role]]);
+    await setting({pan_planning_change: before.pan_planning_change, pan_planning_links: before.pan_planning_links, pan_planning_open_all: before.pan_planning_open_all});
+    await quit();
+    done();
+})().catch(async (error) => {
+    console.log(`FAIL the script stopped: ${String(error.stack || error).slice(0, 600)}`);
+    process.exitCode = 1;
+    await quit();
+});

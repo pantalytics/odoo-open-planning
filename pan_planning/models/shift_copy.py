@@ -28,7 +28,6 @@ class PlanningShift(models.Model):
         "This shift was already copied to that week.",
     )
 
-    @api.model
     def action_copy_previous_week(self):
         """From the timeline: the week before the one on the screen, with its filter."""
         context = self.env.context

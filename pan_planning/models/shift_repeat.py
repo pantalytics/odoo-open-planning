@@ -71,20 +71,17 @@ class PlanningShift(models.Model):
 
     @api.depends("repeat_id")
     def _compute_repeat(self):
-        for shift in self:
-            repeat = shift.repeat_id
-            shift.is_repeated = bool(repeat)
+        single = self.filtered(lambda shift: not shift.repeat_id)
+        single.is_repeated = False
+        single.repeat_interval = 1
+        single.repeat_unit = "week"
+        single.repeat_type = "forever"
+        single.repeat_until = False
+        single.repeat_number = 10
+        for shift in self - single:
+            shift.is_repeated = True
             for name in RULE:
-                shift[name] = repeat[name]
-            if not repeat:
-                shift.update(
-                    {
-                        "repeat_interval": 1,
-                        "repeat_unit": "week",
-                        "repeat_type": "forever",
-                        "repeat_number": 10,
-                    }
-                )
+                shift[name] = shift.repeat_id[name]
 
     @api.model
     def _pop_repeat_values(self, vals):

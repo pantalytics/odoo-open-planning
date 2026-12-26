@@ -1,6 +1,6 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { Component, useRef, useState } from "@odoo/owl";
+import { Component, status, useRef, useState } from "@odoo/owl";
 import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
 import { Dialog } from "@web/core/dialog/dialog";
@@ -264,6 +264,10 @@ export class PanGanttController extends Component {
                 buttonContext: {},
                 onClose: () => this.model.load(),
             });
+            // One that opened no dialog is never closed, and may have changed the records.
+            if (status(this) !== "destroyed") {
+                await this.model.load();
+            }
         } finally {
             this.isBusy = false;
         }

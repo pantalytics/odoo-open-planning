@@ -3,6 +3,7 @@
 from datetime import date
 
 from odoo.exceptions import UserError
+from odoo.service.model import call_kw
 from odoo.tests import tagged
 
 from ..tools import to_local
@@ -85,7 +86,12 @@ class TestCopyWeek(PlanningCase):
             "pan_gantt_first_day": "2030-01-14",
             "pan_gantt_domain": [("resource_id", "=", self.ann.id)],
         }
-        result = self.Shift.with_context(**context).action_copy_previous_week()
+        result = call_kw(
+            self.Shift,
+            "action_copy_previous_week",
+            [[]],
+            {"context": {**self.Shift.env.context, **context}},
+        )
         self.assertEqual(result["params"]["message"], "1 shifts copied.")
         self.assertEqual(
             self.Shift.search([("copied_from_id", "!=", False)]).resource_id,

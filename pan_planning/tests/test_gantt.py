@@ -64,6 +64,14 @@ class TestGantt(PlanningCase):
             closed[0], (self.at("2030-01-09 12:00"), self.at("2030-01-10 00:00"), False)
         )
 
+    def test_somebody_whose_contract_has_not_started(self):
+        self.ann.employee_id.sudo().version_id.write(
+            {"date_version": "2030-06-01", "contract_date_start": "2030-06-01"}
+        )
+        shift = self.shift(self.ann, "2030-01-07 08:00", "17:00")
+        self.assertEqual(self.load()["info"][self.ann.id]["capacity"], 0)
+        self.assertTrue(shift.is_outside_hours)
+
     def test_an_employee_sees_no_rows_of_others(self):
         self.published(self.bob, "2030-01-07 08:00", "17:00")
         self.assertIsNone(self.names(user=self.ann.user_id))

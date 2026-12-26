@@ -456,7 +456,7 @@ export class PanGanttModel extends Model {
     /** The defaults for a new record in a row, with a time when there is one. */
     newContext(row, start, stop) {
         const { dateStart, dateStop, context } = this.meta;
-        const defaults = {};
+        const defaults = { pan_gantt_scale: this.scale };
         for (const [name, value] of Object.entries(row ? this.rowValues(row) : {})) {
             defaults[`default_${name}`] = value;
         }

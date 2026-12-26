@@ -14,3 +14,4 @@ from . import shift_copy
 from . import shift_send
 from . import shift_employee
 from . import link
+from . import ir_ui_menu

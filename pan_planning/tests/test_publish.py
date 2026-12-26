@@ -164,6 +164,30 @@ class TestPublish(PlanningCase):
         self.assertEqual(shift.state, "published")
         self.assertFalse(mails)
 
+    def test_only_what_the_timeline_is_filtered_on(self):
+        mine, bobs = (
+            self.shift(person, "2030-01-07 08:00", "17:00")
+            for person in (self.ann, self.bob)
+        )
+        for person in (self.ann, self.bob):
+            self.published(person, "2030-01-08 08:00", "17:00").unlink()
+        context = {
+            "pan_gantt_first_day": "2030-01-07",
+            "pan_gantt_last_day": "2030-01-13",
+            "pan_gantt_domain": [["resource_id", "ilike", "ann"]],
+        }
+        action = self.Shift.with_context(**context).action_publish()
+        wizard = (
+            self.env["pan.planning.publish"]
+            .with_user(self.planner)
+            .browse(action["res_id"])
+        )
+        self.assertEqual((wizard.shift_count, wizard.person_count), (1, 1))
+        with self.mails() as mails:
+            wizard.action_publish()
+        self.assertEqual([mail.email_to for mail in mails], ["ann@example.com"])
+        self.assertEqual((mine.state, bobs.state), ("published", "draft"))
+
     def test_chosen_ones(self):
         one, other = (
             self.shift(self.ann, f"2030-01-0{day} 08:00", "17:00") for day in (7, 8)

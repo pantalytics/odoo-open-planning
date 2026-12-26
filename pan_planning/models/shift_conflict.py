@@ -1,13 +1,13 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from bisect import bisect
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
 from odoo.fields import Domain
-from odoo.tools.intervals import Intervals
 
-from ..tools import aware, hours, to_local, to_utc, week_start
+from ..tools import hours, naive, to_local, to_utc, week_start
 from .shift import PLANNER
 
 FLAGS = ("is_double_booked", "is_on_leave", "is_outside_hours", "is_over_contract")
@@ -56,15 +56,17 @@ class PlanningShift(models.Model):
     )
     def _compute_conflicts(self):
         found = self._get_conflicts() if self._sees_conflicts() else {}
-        for shift in self:
-            flags = found.get(shift, {})
-            for name in FLAGS:
-                shift[name] = bool(flags.get(name))
+        # Most shifts have none: fill those in one go, a month is thousands of them.
+        for name in (*FLAGS, "has_conflict", "conflict"):
+            self[name] = False
+        for shift, flags in found.items():
+            if not flags:
+                continue
+            for name in flags:
+                shift[name] = True
             # Working at other hours than usual is worth seeing, but nothing is wrong with it.
-            shift.has_conflict = any(
-                flags.get(name) for name in FLAGS if name != "is_outside_hours"
-            )
-            shift.conflict = ", ".join(flags[name] for name in FLAGS if flags.get(name))
+            shift.has_conflict = any(name != "is_outside_hours" for name in flags)
+            shift.conflict = ", ".join(flags[name] for name in FLAGS if name in flags)
 
     @api.model
     def _sees_conflicts(self):
@@ -132,7 +134,10 @@ class PlanningShift(models.Model):
             planned = sorted(rows[resource.id], key=lambda row: row[:2])
             self._flag_double_booked(result, planned)
             self._flag_over_contract(result, planned, resource)
-            usual = work[resource.id] | breaks[resource.id]
+            usual = [
+                (naive(a), naive(b))
+                for a, b, __ in work[resource.id] | breaks[resource.id]
+            ]
             for first, last, __, __, shift in planned:
                 if shift is None:
                     continue
@@ -196,10 +201,11 @@ class PlanningShift(models.Model):
 
     def _is_usual(self, first, last, usual):
         """Whether somebody works then by the calendar. In more than a day there are nights: some work is enough."""
-        whole = Intervals(
-            [(aware(first), aware(last), self.env["resource.calendar.attendance"])]
-        )
-        inside = sum(hours(b - a) for a, b, __ in whole & usual)
+        inside = 0
+        for a, b in usual[max(bisect(usual, (first, first)) - 1, 0) :]:
+            if a >= last:
+                break
+            inside += max(hours(min(b, last) - max(a, first)), 0)
         return (
             inside > 0
             if last - first > timedelta(days=1)

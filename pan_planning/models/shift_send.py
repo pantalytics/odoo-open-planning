@@ -21,6 +21,7 @@ class PlanningShift(models.Model):
             values = {
                 "first_day": context["pan_gantt_first_day"],
                 "last_day": context["pan_gantt_last_day"],
+                "domain": context.get("pan_gantt_domain"),
             }
         wizard = self.env["pan.planning.publish"].create(values)
         return {

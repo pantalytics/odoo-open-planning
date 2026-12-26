@@ -110,7 +110,8 @@ class ResourceResource(models.Model):
         :return: two dicts of Intervals by resource id. Somebody with flexible hours or without a calendar has
             the whole period as working hours, and no breaks
         """
-        work, breaks = {}, defaultdict(Intervals)
+        # Who has no contract yet, or no more, has no working hours.
+        work, breaks = defaultdict(Intervals), defaultdict(Intervals)
         start, stop = aware(start), aware(stop)
         resources = self.sudo()
         flexible = resources.filtered(lambda resource: resource._is_flexible())

@@ -31,9 +31,9 @@
                         </div>
                         <ViewScaleSelector scales="scales" currentScale="model.scale" setScale.bind="setScale"/>
                         <button class="btn btn-secondary o_pan_gantt_today" title="Today" t-on-click="today"><i t-if="ui.isSmall" class="fa fa-calendar-o" aria-label="Today"/><t t-else="">Today</t></button>
-                        <button class="btn btn-link o_pan_gantt_title text-reset text-decoration-none fw-bold text-truncate px-2 min-w-0" t-ref="title" t-on-click="pickDate" title="Go to a date">
+                        <button class="btn btn-link o_pan_gantt_title text-reset text-decoration-none fw-bold text-truncate px-1 px-md-2 min-w-0" t-ref="title" t-on-click="pickDate" title="Go to a date">
                             <t t-esc="title"/>
-                            <span t-if="week" class="badge bg-100 text-reset ms-1 ms-md-2"><t t-if="!ui.isSmall">Week </t><t t-esc="week"/></span>
+                            <span t-if="week and !ui.isSmall" class="badge bg-100 text-reset ms-2">Week <t t-esc="week"/></span>
                         </button>
                         <Dropdown t-if="ui.isSmall and buttons.length">
                             <button class="btn btn-secondary ms-auto o_pan_gantt_more" title="More" aria-label="More"><i class="oi oi-ellipsis-v"/></button>

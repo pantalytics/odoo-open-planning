@@ -1,6 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ResCompany(models.Model):
@@ -44,3 +44,17 @@ class ResCompany(models.Model):
         "CHECK(pan_planning_link_days BETWEEN 1 AND 366)",
         "A link ends after 1 to 366 days.",
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        companies = super().create(vals_list)
+        if any(companies.mapped("pan_planning_open_all")):
+            self.env.registry.clear_cache()
+        return companies
+
+    def write(self, vals):
+        result = super().write(vals)
+        if "pan_planning_open_all" in vals:
+            # Whether the menu Everybody is there.
+            self.env.registry.clear_cache()
+        return result
