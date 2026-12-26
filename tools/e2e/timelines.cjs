@@ -249,7 +249,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         return clean() && same([...got, ...before], [1, 1, "Mon 08:00", "Mon 13:00"]);
     });
 
-    await check("E38", "drags the first work order a day on: Odoo keeps its length, the second one is red", async () => {
+    await check("E38", "drags the first work order a day on: Odoo keeps its length, the second one is red and the order starts with it", async () => {
         const [x, y] = await middle(cut);
         const width = (await row(`Saw ${RUN}`).locator(".o_pan_gantt_cells").boundingBox()).width / 7;
         await drag([x, y], [x + width, y]);
@@ -257,7 +257,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await shot("mrp-timeline-conflict");
         const start = clock(await admin.get("mrp.production", order, "date_start"));
         const red = await page.locator(`.o_pan_gantt_bar_danger[data-id="${coat}"]`).count();
-        return clean() && same([...got, start, red], ["Tue 08:00", "Mon 13:00", "Tue 08:00", 1]);
+        return clean() && same([...got, start, red], ["Tue 08:00", "Mon 13:00", "Mon 13:00", 1]);
     });
 
     await check("E39", "drags the whole order, and its work orders are planned again", async () => {

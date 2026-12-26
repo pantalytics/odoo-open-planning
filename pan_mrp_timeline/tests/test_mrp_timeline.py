@@ -121,14 +121,15 @@ class TestMrpTimeline(TransactionCase):
             },
             seen,
         )
-        # The two hours go around the break, the work center is taken then, and the order starts then.
+        # The two hours go around the break, and the work center is taken then.
         self.assertEqual(cut.date_start, datetime(2030, 1, 8, 11))
         self.assertEqual(cut.date_finished, datetime(2030, 1, 8, 14))
         self.assertEqual(cut.leave_id.date_from, cut.date_start)
         self.assertEqual(cut.leave_id.date_to, cut.date_finished)
-        self.assertEqual(order.date_start, cut.date_start)
-        # What comes after it stays where it is, and says so.
+        # What comes after it stays where it is, and says so. It is the first now, so the order starts with it.
         self.assertEqual(coat.date_start, datetime(2030, 1, 8, 10))
+        self.assertEqual(order.date_start, coat.date_start)
+        self.assertEqual(order.date_finished, cut.date_finished)
         self.assertIn("Scheduled before the previous work order", coat.pan_conflict)
         self.assertFalse(cut.pan_conflict)
         with self.assertRaisesRegex(UserError, "Somebody changed this"):
@@ -144,6 +145,65 @@ class TestMrpTimeline(TransactionCase):
             {},
         )
         self.assertEqual(coat.pan_conflict, "Starts before Cut is finished")
+
+    def three(self):
+        """Two work orders side by side, and one that waits for both."""
+        self.bom.operation_ids[1].blocked_by_operation_ids = False
+        self.bom.operation_ids = [
+            Command.create(
+                {
+                    "name": "Pack",
+                    "workcenter_id": self.saw.id,
+                    "time_mode": "manual",
+                    "time_cycle_manual": 60,
+                    "blocked_by_operation_ids": [
+                        Command.set(self.bom.operation_ids.ids)
+                    ],
+                }
+            )
+        ]
+        return self.order()
+
+    def test_starts_before_one_of_the_two_it_waits_for(self):
+        """Odoo's list only says it when the work order comes before all of them."""
+        cut, coat, pack = self.three().workorder_ids
+        self.assertFalse(pack.pan_conflict)
+        coat.pan_gantt_write(
+            {
+                "date_start": "2030-01-10 08:00:00",
+                "date_finished": "2030-01-10 10:00:00",
+            },
+            {},
+        )
+        self.env.invalidate_all()
+        self.assertEqual(pack.pan_conflict, "Starts before Coat is finished")
+
+    def test_the_order_lasts_from_the_first_to_the_last(self):
+        """Whichever they are, and what goes in and comes out follows."""
+        order = self.three()
+        cut, coat, pack = order.workorder_ids
+        coat.pan_gantt_write(
+            {
+                "date_start": "2030-01-10 08:00:00",
+                "date_finished": "2030-01-10 10:00:00",
+            },
+            {},
+        )
+        self.assertEqual(order.date_start, cut.date_start)
+        self.assertEqual(order.date_finished, coat.date_finished)
+        self.assertEqual(order.move_finished_ids.date, coat.date_finished)
+        cut.with_user(self.user).pan_gantt_write(
+            {
+                "date_start": "2030-01-14 08:00:00",
+                "date_finished": "2030-01-14 10:00:00",
+            },
+            {},
+        )
+        self.assertEqual(order.date_start, pack.date_start)
+        self.assertEqual(order.date_finished, cut.date_finished)
+        # A plan Odoo knows as such.
+        self.assertTrue(order.is_planned)
+        self.assertEqual(len(order.workorder_ids.leave_id), 3)
 
     def test_two_at_the_same_time_at_one_work_center(self):
         first, second = self.order(), self.order()

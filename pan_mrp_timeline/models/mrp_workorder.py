@@ -6,8 +6,8 @@ from odoo import api, fields, models
 
 
 class MrpWorkorder(models.Model):
-    """The timeline moves a work order with Odoo's own write, which keeps its end, the reservation of the work center
-    and the dates of the manufacturing order right."""
+    """The timeline moves a work order with Odoo's own write, which keeps its end and the reservation of the work center
+    right."""
 
     _inherit = "mrp.workorder"
 
@@ -36,15 +36,22 @@ class MrpWorkorder(models.Model):
             conflicts = [
                 info["msg"] for info in infos if info["color"] == "text-danger"
             ]
-            before = order.blocked_by_workorder_ids.filtered(
-                lambda other, order=order: (
-                    other.state not in ("done", "cancel")
-                    and other.date_start
-                    and other.date_finished
-                    and order.date_start
-                    and other.date_start <= order.date_start < other.date_finished
-                )
+            first = min(
+                order.blocked_by_workorder_ids.filtered("date_start").mapped(
+                    "date_start"
+                ),
+                default=False,
             )
+            before = self.browse()
+            # Before all of them is what Odoo says itself.
+            if order.date_start and first and first <= order.date_start:
+                before = order.blocked_by_workorder_ids.filtered(
+                    lambda other, start=order.date_start: (
+                        other.state not in ("done", "cancel")
+                        and other.date_finished
+                        and other.date_finished > start
+                    )
+                )
             if before and order.state in ("blocked", "ready"):
                 conflicts.append(
                     self.env._(
@@ -53,6 +60,31 @@ class MrpWorkorder(models.Model):
                 )
             order.pan_conflict = "\n".join(conflicts)
             order.pan_is_late = any(info["color"] == "text-warning" for info in infos)
+
+    def pan_gantt_write(self, vals, seen):
+        """Odoo takes the dates of the order from the work order that is listed first and the one that is listed last. A
+        drag can make another one the first or the last, and the components and the product follow those dates."""
+        result = super().pan_gantt_write(vals, seen)
+        for production in self.production_id:
+            if not production.is_planned or production.state in ("done", "cancel"):
+                continue
+            planned = production.workorder_ids.filtered(
+                lambda order: (
+                    order.state != "cancel" and order.date_start and order.date_finished
+                )
+            )
+            dates = {
+                "date_start": min(planned.mapped("date_start"), default=False),
+                "date_finished": max(planned.mapped("date_finished"), default=False),
+            }
+            changed = {
+                name: value
+                for name, value in dates.items()
+                if value and value != production[name]
+            }
+            if changed:
+                production.with_context(force_date=True).write(changed)
+        return result
 
     @api.model
     def _pan_gantt_row_info(self, field_name, values, start, stop):
