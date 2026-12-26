@@ -183,7 +183,8 @@ class TestHolidaysTimeline(TransactionCase):
             self.assertEqual(
                 (str(seen.start_datetime), str(seen.stop_datetime)), (start, stop)
             )
-            resource = self.ann.resource_id
+            # By the clock of who looks.
+            resource = self.ann.resource_id.with_user(self.colleague).sudo()
             period = [datetime.fromisoformat(moment) for moment in grey]
             period[0] -= timedelta(days=3)
             period[1] += timedelta(days=3)
