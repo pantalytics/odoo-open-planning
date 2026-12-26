@@ -87,7 +87,8 @@ The simplest that a small company expects. Changing one is a change to this list
 | Where | In the view switcher after the calendar, and Manufacturing > Planning, where Odoo has its lists of the same. Records of their own: Odoo's actions are as before once a module is gone |
 | Hours on a row | Of a task its allocated hours, divided over its people, against the working hours of that week. Shifts of Planning are not added: `pan_planning_project` compares the two |
 | Rows of people | Who is a user of Project in the company, also with nothing to do, and who has a task in the search |
-| Time off on tasks | Approved, grey, without a reason. What is only asked for is for planners of Planning |
+| Time off on tasks | Approved, grey, without a reason. A task over it has a sign and says On Leave with the days, for who may read that absence by Odoo's rules: with Time Off everybody in the company, without it only who is away. What is only asked for is for planners of Planning |
+| How long a task takes on an empty spot | One day, or with more allocated hours than a day has as many working days as they need, by the calendar of each of its people and without their days off. Two people share the hours. In a week, month or year the spot stands for its whole day. Who drew more than a day, or promised a deadline, keeps it |
 | Start and end of a task | Planned Start is ours, the end is Odoo's Deadline. A task without one of the two is not on the timeline, and is chosen for an empty spot |
 | A deadline is a promise | Choosing a task for a spot keeps its deadline, unless the spot is after it. Dragging or resizing the bar does change it |
 | What waits for what | Odoo's Blocked By, as lines between bars on the screen. Only what is still open counts |
@@ -100,6 +101,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Moving a work order | Odoo's own write: the length follows the work center's hours, and so does the reservation. The order then lasts from its first work order to its last, as after Odoo's Plan, and its components and product with it. One that has started stays |
 | Conflict of a work order | What Odoo says of it in the list, and a start before one it waits for is finished. Red |
 | Moving a manufacturing order | Odoo drops the plan of its work orders then. The timeline plans them again from the new start, by Odoo's own Plan. It moves in time only: its product is its product |
+| An order to plan | Dashed, as a draft: its work orders have no time yet, and Odoo's form has the button Plan. Planned is in the details |
 | A work order without a plan | Not on the timeline: Odoo plans the whole order with Plan |
 | Time off | Odoo's own Overview, so who sees whom is up to Odoo. The type only for officers of Time Off, everybody else reads Time Off. A refused one, which the filters hide at first, is red. Nothing is changed there |
 
@@ -117,6 +119,7 @@ What `pan_planning_holidays`, `_project` and `_sale` need is here, so they overr
 | Hook | For |
 |---|---|
 | `resource.resource._pan_get_row_info(start, stop)` | Working hours and grey days per resource, up to 62 days; `res.users._pan_get_user_row_info` the same per user |
+| `resource.resource._pan_get_end(start, amount, whole_day)` | The end of the working day on which so many hours are worked, days off left out |
 | `resource.resource._pan_get_leaves(start, stop, own=True)` | Everything that keeps somebody away, `{id: [(start, stop, reason)]}`; conflicts, capacity and grey days follow |
 | `resource.resource._pan_get_closed(...)` | What is only drawn, such as a request that waits for approval: `(start, stop, reason, True)` is drawn lighter |
 | `resource.resource._pan_get_leave_reason(leave)` | What a planner reads of one |

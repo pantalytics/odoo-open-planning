@@ -166,6 +166,9 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | T14 | Employee, portal, other company | Reads or plans tasks over RPC | What Odoo lets them read, plan nothing | must | http |
 | T16 | Customer | Sets the deadline of a shared task before a start they do not see | Saved; the task is to plan again | must | unit |
 | T17 | Project user | Gives a task with a later start a day in the calendar | Saved; the start goes | | unit |
+| T19 | Project manager | Has a task over approved leave | A sign on the bar, On Leave with the days in the details and on the form, never why; nothing for who may not read that absence | must | E41, unit |
+| T20 | Project manager | Chooses a task of 16 hours for an empty spot | As many working days as that person needs, without their days off; one day without hours | must | E41, unit |
+| T21 | Project manager | Does the same over the change of the clock | 9:00 and 17:00 stay so | must | unit |
 | T18 | Project manager | Wants a task off the plan | Cannot delete the task by mistake: the timeline has no Delete | must | unit |
 | T15 | Planner | Has a task with work orders of Field Service | Starts with the first of them, and is moved there | must | hand, with fieldservice_project 19.0.1.0.0.9 |
 
@@ -181,6 +184,10 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | W06 | Planner | Drags one that has started | Stays | must | unit |
 | W08 | Planner | Drags the first work order past the last, or a middle one | The order, its components and its product get the new first and last moment | must | unit |
 | W09 | Planner | Has a work order that waits for two, and moves one of them | Red, with the name of that one | must | unit |
+| W10 | Planner | Looks for orders that still have to be planned | Dashed; a planned one is not, and says Planned | must | unit |
+| W11 | Planner | Drags a planned order without work orders | Still planned | | unit |
+| W12 | Planner | Drags an order of which a part is done | The rest moves, what is done stays | must | unit |
+| W13 | Planner | Drags orders over the change of the clock | 8:00 stays 8:00, and the hours of work the same | must | unit |
 | W07 | Employee, portal, other company | Reads or moves an order over RPC | Refused, or nothing there | must | http, unit |
 
 ## Time off on a timeline
@@ -191,6 +198,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | V02 | Employee | Wants to know why | Reads Time Off, also over RPC, by a filter or by a group | must | E40, http |
 | V03 | Officer | Looks at the same | The type | must | E40, http |
 | V05 | Officer | Takes the filters away | Refused ones are red | | unit |
+| V06 | Employee | Is away from Friday to Monday over the change of the clock | The bar and the grey days are whole days, in March and in October | must | unit |
 | V04 | Other company, portal | Asks for it | Nothing, or refused | must | unit |
 
 ## The timelines and the rest
@@ -198,7 +206,8 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
 | Q01 | Admin | Uses them without Planning | They work | must | E30 to E40 on a database without it |
+| Q06 | Admin | Uses Planning without them | It works | must | unit, on a database without Project, Manufacturing and Time Off |
 | Q02 | Admin | Uninstalls them | Every action of Odoo opens as before, no field is left | must | tools/uninstall.py, in tools/ci_test.sh: every module out and in again, with data |
-| Q03 | Admin | Updates Planning from the version before | Gets the shared module by itself | must | hand, 19.0.1.2.0 to 19.0.1.3.0 |
+| Q03 | Admin | Updates Planning from the version before | Gets the shared module by itself; every shift is as it was, hours included | must | hand, 19.0.1.2.0 to 19.0.1.3.0: 49 shifts, 336.1 hours, each row the same before and after |
 | Q04 | Planner | Opens a month with thousands of tasks | Within three seconds | | hand: 5,000 tasks of 200 people in one month, 1,000 waiting for another one, 1440 and 390 wide: 2.7 to 2.9 s from the click to the bars, of which the server 2.2 to 2.5 s (1.6 to 1.8 s per project). 4 shared CPUs at load 3 |
 | Q05 | Planner | Opens a month of 2,000 work orders | Within three seconds | | hand, as Q04: 0.7 to 0.8 s |
