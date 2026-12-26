@@ -1,0 +1,279 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_web_gantt
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "%(attribute)s: the field %(field)s cannot be used here"
+msgstr "%(attribute)s: het veld %(field)s kan hier niet gebruikt worden"
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid ""
+"%(attribute)s: the field %(field)s is not stored in the database, so there "
+"is no timeline of it"
+msgstr ""
+"%(attribute)s: het veld %(field)s staat niet in de database, dus er is geen "
+"tijdlijn van"
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/base.py:0
+msgid "%s is not a date of this model."
+msgstr "%s is geen datum van dit model."
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/base.py:0
+msgid "%s is not stored in the database, so there is no timeline of it."
+msgstr "%s staat niet in de database, dus er is geen tijdlijn van."
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "A Gantt view holds fields and a header, not %s"
+msgstr "Een Gantt-weergave bevat velden en een header, geen %s"
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "A Gantt view needs the attribute %s"
+msgstr "Een Gantt-weergave heeft het attribuut %s nodig"
+
+#. module: pan_web_gantt
+#: model:ir.model,name:pan_web_gantt.model_ir_actions_act_window_view
+msgid "Action Window View"
+msgstr "Actie venster weergave"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+msgid "All"
+msgstr "Alle"
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "An expression of the Gantt view is not valid Python: %s"
+msgstr "Een expressie van de Gantt-weergave is geen geldige Python: %s"
+
+#. module: pan_web_gantt
+#: model:ir.model,name:pan_web_gantt.model_base
+msgid "Base"
+msgstr "Basis"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Bye-bye, record!"
+msgstr "Tot ziens, record!"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Change"
+msgstr "Wijzigen"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Day"
+msgstr "Dag"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Delete"
+msgstr "Verwijderen"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Discard"
+msgstr "Annuleren"
+
+#. module: pan_web_gantt
+#: model:ir.model.fields,field_description:pan_web_gantt.field_ir_actions_act_window_view__display_name
+#: model:ir.model.fields,field_description:pan_web_gantt.field_ir_ui_view__display_name
+msgid "Display Name"
+msgstr "Schermnaam"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_renderer.js:0
+msgid "Edit"
+msgstr "Bewerken"
+
+#. module: pan_web_gantt
+#: model:ir.model.fields.selection,name:pan_web_gantt.selection__ir_actions_act_window_view__view_mode__pan_gantt
+#: model:ir.model.fields.selection,name:pan_web_gantt.selection__ir_ui_view__type__pan_gantt
+msgid "Gantt"
+msgstr "Gantt"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Go to a date"
+msgstr "Ga naar een datum"
+
+#. module: pan_web_gantt
+#: model:ir.model.fields,field_description:pan_web_gantt.field_ir_actions_act_window_view__id
+#: model:ir.model.fields,field_description:pan_web_gantt.field_ir_ui_view__id
+msgid "ID"
+msgstr "ID"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Month"
+msgstr "Maand"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "More"
+msgstr "Meer"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "New"
+msgstr "Nieuw"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Next"
+msgstr "Volgende"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+msgid "No"
+msgstr "Nee"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "No, keep it"
+msgstr "Nee, hou het"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+msgid "None"
+msgstr "Geen"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Nothing in this period"
+msgstr "Niets in deze periode"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Ok"
+msgstr "Ok"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Previous"
+msgstr "Vorige"
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "The scales of a Gantt view are day, week, month and year"
+msgstr "De schalen van een Gantt-weergave zijn day, week, month en year"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Today"
+msgstr "Vandaag"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Total"
+msgstr "Totaal"
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "Unknown attributes of a Gantt view: %s"
+msgstr "Onbekende attributen van een Gantt-weergave: %s"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_renderer.js:0
+#: model:ir.model,name:pan_web_gantt.model_ir_ui_view
+msgid "View"
+msgstr "Weergave"
+
+#. module: pan_web_gantt
+#: model:ir.model.fields,field_description:pan_web_gantt.field_ir_actions_act_window_view__view_mode
+#: model:ir.model.fields,field_description:pan_web_gantt.field_ir_ui_view__type
+msgid "View Type"
+msgstr "Soort weergave"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_renderer.js:0
+msgid "Warning"
+msgstr "Waarschuwing"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Week"
+msgstr "Week"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Year"
+msgstr "Jaar"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_renderer.js:0
+msgid "Yes"
+msgstr "Ja"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "of"
+msgstr "van"
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "shown. Choose a shorter period or a filter."
+msgstr "getoond. Kies een kortere periode of een filter."
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "week_start is a day from 1, Monday, to 7, Sunday"
+msgstr "week_start is een dag van 1, maandag, tot 7, zondag"

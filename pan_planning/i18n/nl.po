@@ -1,0 +1,1622 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_planning
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/planner.py:0
+msgid "%(name)s asks to swap the shift of %(times)s"
+msgstr "%(name)s wil de dienst van %(times)s ruilen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/planner.py:0
+msgid "%(name)s gave back the shift of %(times)s"
+msgstr "%(name)s heeft de dienst van %(times)s teruggegeven"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/planner.py:0
+msgid "%(name)s takes your shift of %(times)s"
+msgstr "%(name)s neemt je dienst van %(times)s over"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/planner.py:0
+msgid "%(name)s took the shift of %(times)s"
+msgstr "%(name)s heeft de dienst van %(times)s genomen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_conflict.py:0
+msgid "%(planned)s of %(contract)s hours"
+msgstr "%(planned)s van %(contract)s uren"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/wizard/publish.py:0
+msgid "%(shifts)s shifts published, %(mails)s people mailed."
+msgstr "%(shifts)s diensten gepubliceerd, %(mails)s mensen gemaild."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/template.py:0
+msgid "%(times)s, %(days)s days"
+msgstr "%(times)s, %(days)s dagen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/role.py:0
+msgid "%s (copy)"
+msgstr "%s (kopie)"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+msgid "%s hours"
+msgstr "%s uur"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_copy.py:0
+msgid "%s shifts copied."
+msgstr "%s diensten gekopieerd."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift.py:0
+msgid "%s works for another company."
+msgstr "%s werkt voor een ander bedrijf."
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+msgid "<i class=\"fa fa-exclamation-triangle me-2\" title=\"Conflict\"/>"
+msgstr "<i class=\"fa fa-exclamation-triangle me-2\" title=\"Conflict\"/>"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+msgid "<span class=\"mx-1\">at</span>"
+msgstr "<span class=\"mx-1\">op</span>"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.hr_employee_form
+msgid "<span class=\"o_stat_text\">Planning</span>"
+msgstr "<span class=\"o_stat_text\">Planning</span>"
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_res_company_pan_planning_link_days_check
+msgid "A link ends after 1 to 366 days."
+msgstr "Een link eindigt na 1 tot 366 dagen."
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_pan_planning_shift_check_moments
+msgid "A shift ends after it starts."
+msgstr "Een dienst eindigt nadat die begint."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift.py:0
+msgid "A shift is at most a year long."
+msgstr "Een dienst duurt hoogstens een jaar."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/repeat.py:0
+msgid "A shift repeats 1 to 999 times."
+msgstr "Een dienst wordt 1 tot 999 keer herhaald."
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_pan_planning_template_check_days
+msgid "A template is for 1 to 366 days."
+msgstr "Een sjabloon is voor 1 tot 366 dagen."
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_pan_planning_template_check_times
+msgid "A time is from 0:00 to 23:59."
+msgstr "Een tijd is van 0:00 tot 23:59."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__active
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__active
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__active
+msgid "Active"
+msgstr "Actief"
+
+#. module: pan_planning
+#: model:res.groups,name:pan_planning.group_manager
+msgid "Administrator"
+msgstr "Beheerder"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+msgid "All Shifts of This Repeat"
+msgstr "Alle diensten van deze herhaling"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.role_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.role_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.template_search
+msgid "Archived"
+msgstr "Gearchiveerd"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
+msgid "Ask to Swap"
+msgstr "Ruilen vragen"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__res_company__pan_planning_change__swap
+msgid "Ask to swap a shift"
+msgstr "Vragen om een dienst te ruilen"
+
+#. module: pan_planning
+#: model:pan.planning.role,name:pan_planning.demo_role_bar
+msgid "Bar"
+msgstr "Bar"
+
+#. module: pan_planning
+#: model:ir.ui.menu,name:pan_planning.menu_schedule_resource
+msgid "By Resource"
+msgstr "Per resource"
+
+#. module: pan_planning
+#: model:ir.ui.menu,name:pan_planning.menu_schedule_role
+msgid "By Role"
+msgstr "Per rol"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__can_give_back
+msgid "Can Give Back"
+msgstr "Kan teruggeven"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__can_swap
+msgid "Can Swap"
+msgstr "Kan ruilen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__can_take
+msgid "Can Take"
+msgstr "Kan nemen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__cancelled_count
+msgid "Cancelled"
+msgstr "Geannuleerd"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_scope
+msgid "Change"
+msgstr "Wijzigen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__changed_count
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__to_resend
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Changed"
+msgstr "Gewijzigd"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_shift__to_resend
+msgid "Changed after it was published, and not sent again yet."
+msgstr "Gewijzigd na publicatie en nog niet opnieuw verzonden."
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_res_company_pan_planning_months_ahead_check
+msgid "Choose 1 to 24 months ahead."
+msgstr "Kies 1 tot 24 maanden vooruit."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/repeat.py:0
+msgid "Choose until when the shift repeats."
+msgstr "Kies tot wanneer de dienst herhaald wordt."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/resource_resource.py:0
+msgid "Closed"
+msgstr "Gesloten"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__color
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__color
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__color
+msgid "Color"
+msgstr "Kleur"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_res_company
+msgid "Companies"
+msgstr "Bedrijven"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__company_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__company_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__company_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__company_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__company_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__company_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__company_id
+msgid "Company"
+msgstr "Bedrijf"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_res_config_settings
+msgid "Config Settings"
+msgstr "Configuratie-instellingen"
+
+#. module: pan_planning
+#: model:ir.ui.menu,name:pan_planning.menu_config
+msgid "Configuration"
+msgstr "Configuratie"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__has_conflict
+msgid "Conflict"
+msgstr "Conflict"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__conflict_count
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__conflict
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Conflicts"
+msgstr "Conflicten"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__contract_hours
+msgid "Contract Hours"
+msgstr "Contracturen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__copied_from_id
+msgid "Copied From"
+msgstr "Gekopieerd van"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__copied_weeks
+msgid "Copied Weeks"
+msgstr "Gekopieerde weken"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_gantt
+msgid "Copy Previous Week"
+msgstr "Vorige week kopiëren"
+
+#. module: pan_planning
+#: model_terms:ir.actions.act_window,help:pan_planning.action_link
+msgid "Create a link"
+msgstr "Maak een link aan"
+
+#. module: pan_planning
+#: model_terms:ir.actions.act_window,help:pan_planning.action_role
+msgid "Create a role"
+msgstr "Maak een rol aan"
+
+#. module: pan_planning
+#: model_terms:ir.actions.act_window,help:pan_planning.action_template
+msgid "Create a shift template"
+msgstr "Maak een dienstsjabloon aan"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__create_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__create_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__create_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__create_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__create_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__create_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__create_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__create_uid
+msgid "Created by"
+msgstr "Aangemaakt door"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__create_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__create_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__create_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__create_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__create_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__create_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__create_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__create_date
+msgid "Created on"
+msgstr "Aangemaakt op"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Date"
+msgstr "Datum"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__duration_days
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_repeat__repeat_unit__day
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_unit__day
+msgid "Days"
+msgstr "Dagen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__pan_planning_change_days
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__pan_planning_change_days
+msgid "Days Before"
+msgstr "Dagen vooraf"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_res_company__pan_planning_link_days
+#: model:ir.model.fields,help:pan_planning.field_res_config_settings__pan_planning_link_days
+msgid "Days until a new link ends."
+msgstr "Dagen tot een nieuwe link eindigt."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_hr_employee__pan_default_role_id
+#: model:ir.model.fields,field_description:pan_planning.field_resource_resource__pan_default_role_id
+msgid "Default Planning Role"
+msgstr "Standaard planningsrol"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.hr_employee_form
+msgid "Default Role"
+msgstr "Standaardrol"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_cancelled
+msgid "Deleted Shift to Tell About"
+msgstr "Verwijderde dienst om te melden"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__department_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__department_id
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Department"
+msgstr "Afdeling"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__difference
+msgid "Difference"
+msgstr "Verschil"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_changed
+msgid "Differs From Repeat"
+msgstr "Wijkt af van herhaling"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.publish_form
+msgid "Discard"
+msgstr "Annuleren"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_hr_employee__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_ir_ui_menu__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_timeline__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:pan_planning.field_resource_resource__display_name
+msgid "Display Name"
+msgstr "Schermnaam"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_conflict.py:0
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__is_double_booked
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Double Booked"
+msgstr "Dubbel geboekt"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__state__draft
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Draft"
+msgstr "Concept"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__email
+msgid "Email"
+msgstr "E-mail"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_hr_employee
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__employee_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__resource_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__employee_id
+msgid "Employee"
+msgstr "Werknemer"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_employee
+#: model:ir.ui.menu,name:pan_planning.menu_employees
+#: model_terms:ir.ui.view,arch_db:pan_planning.employee_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Employees"
+msgstr "Werknemers"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__pan_planning_change
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__pan_planning_change
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Employees Can"
+msgstr "Werknemers kunnen"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+msgid "Employees keep seeing this shift until you publish. Reset it to draft?"
+msgstr ""
+"Werknemers blijven deze dienst zien tot je publiceert. Terugzetten naar "
+"concept?"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_res_company__pan_planning_open_all
+#: model:ir.model.fields,help:pan_planning.field_res_config_settings__pan_planning_open_all
+msgid "Employees see the published shifts of their colleagues too."
+msgstr "Werknemers zien ook de gepubliceerde diensten van hun collega's."
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Employees see the shifts of colleagues"
+msgstr "Werknemers zien de diensten van collega's"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_link__state__ended
+msgid "Ended"
+msgstr "Beëindigd"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_type
+msgid "Ends"
+msgstr "Eindigt"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__date_end
+msgid "Ends On"
+msgstr "Eindigt op"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Ends after"
+msgstr "Eindigt na"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__repeat_interval
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_interval
+msgid "Every"
+msgstr "Elke"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_everybody
+#: model:ir.ui.menu,name:pan_planning.menu_everybody
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_gantt
+msgid "Everybody"
+msgstr "Iedereen"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_publish__include_open
+msgid "Everybody who can take an open shift gets a mail."
+msgstr "Iedereen die een open dienst kan nemen krijgt een e-mail."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__pan_planning_open_all
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__pan_planning_open_all
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Everybody's Shifts"
+msgstr "Ieders diensten"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__domain
+msgid "Filter"
+msgstr "Filter"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__first_start
+msgid "First Start"
+msgstr "Eerste start"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__first_step
+msgid "First Step"
+msgstr "Eerste stap"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__first_stop
+msgid "First Stop"
+msgstr "Eerste einde"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "For somebody who has no login"
+msgstr "Voor iemand zonder login"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_repeat__repeat_type__forever
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_type__forever
+msgid "Forever"
+msgstr "Voor altijd"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__first_day
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__start
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__first_day
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__start
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__start_time
+msgid "From"
+msgstr "Van"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "From Today"
+msgstr "Vanaf vandaag"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
+msgid "Give Back"
+msgstr "Teruggeven"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__res_company__pan_planning_change__give_back
+msgid "Give back a shift"
+msgstr "Een dienst teruggeven"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
+msgid "Give back this shift?"
+msgstr "Deze dienst teruggeven?"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.mail_schedule
+msgid "Hello"
+msgstr "Hallo"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__allocated_hours
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__allocated_hours
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__allocated_hours
+msgid "Hours"
+msgstr "Uren"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_res_company__pan_planning_months_ahead
+#: model:ir.model.fields,help:pan_planning.field_res_config_settings__pan_planning_months_ahead
+msgid "How far ahead repeated shifts are made."
+msgstr "Hoe ver vooruit herhaalde diensten gemaakt worden."
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_repeat__first_step
+msgid ""
+"How many units after the first start occurrence 0 is, for a repeat that goes"
+" on with another one."
+msgstr ""
+"Hoeveel eenheden na de eerste start herhaling 0 is, voor een herhaling die "
+"een andere voortzet."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_hr_employee__id
+#: model:ir.model.fields,field_description:pan_planning.field_ir_ui_menu__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_timeline__id
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__id
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__id
+#: model:ir.model.fields,field_description:pan_planning.field_resource_resource__id
+msgid "ID"
+msgstr "ID"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__is_mine
+msgid "Is Mine"
+msgstr "Is van mij"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
+msgid "Keep"
+msgstr "Houden"
+
+#. module: pan_planning
+#: model:pan.planning.role,name:pan_planning.demo_role_kitchen
+msgid "Kitchen"
+msgstr "Keuken"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__last_index
+msgid "Last Index"
+msgstr "Laatste index"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__write_uid
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__write_uid
+msgid "Last Updated by"
+msgstr "Laatst bijgewerkt door"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__write_date
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__write_date
+msgid "Last Updated on"
+msgstr "Laatst bijgewerkt op"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__url
+msgid "Link"
+msgstr "Link"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__pan_planning_link_days
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__pan_planning_link_days
+msgid "Link Ends After"
+msgstr "Link eindigt na"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Made"
+msgstr "Gemaakt"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__include_open
+msgid "Mail Open Shifts"
+msgstr "Open diensten mailen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__is_mailed
+msgid "Mailed"
+msgstr "Gemaild"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/link.py:0
+msgid "Make a new link instead."
+msgstr "Maak in plaats daarvan een nieuwe link."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__manager_id
+msgid "Manager"
+msgstr "Manager"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_material
+#: model:ir.ui.menu,name:pan_planning.menu_materials
+#: model_terms:ir.ui.view,arch_db:pan_planning.material_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Materials"
+msgstr "Materialen"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_ir_ui_menu
+msgid "Menu"
+msgstr "Menu"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__note
+msgid "Message"
+msgstr "Bericht"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.publish_form
+msgid "Message..."
+msgstr "Bericht..."
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_repeat__repeat_unit__month
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_unit__month
+msgid "Months"
+msgstr "Maanden"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__pan_planning_months_ahead
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__pan_planning_months_ahead
+msgid "Months Ahead"
+msgstr "Maanden vooruit"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__is_over_contract
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "More Than the Contract"
+msgstr "Meer dan het contract"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_my_schedule
+#: model:ir.ui.menu,name:pan_planning.menu_mine
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_calendar
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
+msgid "My Schedule"
+msgstr "Mijn rooster"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "My Shifts"
+msgstr "Mijn diensten"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__name
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__name
+msgid "Name"
+msgstr "Naam"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__new_count
+msgid "New"
+msgstr "Nieuw"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/resource_resource.py:0
+#: model_terms:ir.ui.view,arch_db:pan_planning.employee_list
+msgid "New Employee"
+msgstr "Nieuwe werknemer"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__next_start
+msgid "Next Start"
+msgstr "Volgende start"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+msgid "No note"
+msgstr "Geen notitie"
+
+#. module: pan_planning
+#: model_terms:ir.actions.act_window,help:pan_planning.action_open_shifts
+msgid "No open shifts"
+msgstr "Geen open diensten"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+msgid "No role"
+msgstr "Geen rol"
+
+#. module: pan_planning
+#: model_terms:ir.actions.act_window,help:pan_planning.action_my_schedule
+#: model_terms:ir.ui.view,arch_db:pan_planning.schedule_page
+msgid "No shifts"
+msgstr "Geen diensten"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_shift__resource_id
+msgid "Nobody: an open shift."
+msgstr "Niemand: een open dienst."
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_template__end_time
+msgid "Not after the start: the next day."
+msgstr "Niet na de start: de volgende dag."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__note
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__note
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__note
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__note
+msgid "Note"
+msgstr "Notitie"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__res_company__pan_planning_change__no
+msgid "Nothing"
+msgstr "Niets"
+
+#. module: pan_planning
+#: model_terms:ir.actions.act_window,help:pan_planning.action_sending
+msgid "Nothing sent yet"
+msgstr "Nog niets verzonden"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_copy.py:0
+msgid "Nothing to copy."
+msgstr "Niets te kopiëren."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/wizard/publish.py:0
+msgid "Nothing to publish."
+msgstr "Niets te publiceren."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__repeat_number
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_number
+msgid "Number"
+msgstr "Nummer"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_repeat__repeat_type__number
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_type__number
+msgid "Number of Shifts"
+msgstr "Aantal diensten"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+msgid "Only employees have shifts."
+msgstr "Alleen werknemers hebben diensten."
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_link__state__open
+msgid "Open"
+msgstr "Open"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.mail_schedule
+msgid "Open Schedule"
+msgstr "Rooster openen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+#: code:addons/pan_planning/models/shift.py:0
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_list
+msgid "Open Shift"
+msgstr "Open dienst"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+#: code:addons/pan_planning/models/timeline.py:0
+#: model:ir.actions.act_window,name:pan_planning.action_open_shifts
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__open_count
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__include_open
+#: model:ir.ui.menu,name:pan_planning.menu_open
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Open Shifts"
+msgstr "Open diensten"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_conflict.py:0
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__is_outside_hours
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Outside Working Hours"
+msgstr "Buiten werktijd"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__person_count
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "People"
+msgstr "Mensen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__allocated_percentage
+msgid "Percentage"
+msgstr "Percentage"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.publish_form
+msgid "Period"
+msgstr "Periode"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__planned_hours
+msgid "Planned Hours"
+msgstr "Geplande uren"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_hours_report
+#: model:ir.model,name:pan_planning.model_pan_planning_hours_report
+#: model:ir.ui.menu,name:pan_planning.menu_report_hours
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_pivot
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_search
+msgid "Planned and Contract Hours"
+msgstr "Geplande en contracturen"
+
+#. module: pan_planning
+#: model:res.groups,name:pan_planning.group_planner
+msgid "Planner"
+msgstr "Planner"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__planner_note
+msgid "Planner Note"
+msgstr "Notitie voor planners"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_res_company__pan_planning_links
+#: model:ir.model.fields,help:pan_planning.field_res_config_settings__pan_planning_links
+msgid "Planners can share a schedule with somebody who has no login."
+msgstr "Planners kunnen een rooster delen met iemand zonder login."
+
+#. module: pan_planning
+#: model:ir.ui.menu,name:pan_planning.menu_root
+#: model:res.groups.privilege,name:pan_planning.privilege_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.hr_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Planning"
+msgstr "Planning"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_role
+msgid "Planning Role"
+msgstr "Planningsrol"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_hr_employee__pan_role_ids
+#: model:ir.model.fields,field_description:pan_planning.field_resource_resource__pan_role_ids
+msgid "Planning Roles"
+msgstr "Planningsrollen"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_sending
+msgid "Planning Sending"
+msgstr "Verzending van planning"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_sending_line
+msgid "Planning Sending Recipient"
+msgstr "Ontvanger van verzending"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_timeline
+msgid "Planning Timeline"
+msgstr "Tijdlijn van planning"
+
+#. module: pan_planning
+#: model:ir.actions.server,name:pan_planning.cron_repeat_ir_actions_server
+msgid "Planning: make repeated shifts"
+msgstr "Planning: herhaalde diensten maken"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__properties
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__properties
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__properties
+msgid "Properties"
+msgstr "Eigenschappen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+#: model_terms:ir.ui.view,arch_db:pan_planning.publish_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_gantt
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_list
+msgid "Publish"
+msgstr "Publiceren"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.publish_form
+msgid "Publish & Send"
+msgstr "Publiceren en verzenden"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_publish
+msgid "Publish Shifts"
+msgstr "Diensten publiceren"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__state__published
+msgid "Published"
+msgstr "Gepubliceerd"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__published_hours
+msgid "Published Hours"
+msgstr "Gepubliceerde uren"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__line_ids
+msgid "Recipients"
+msgstr "Ontvangers"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_shift__user_id
+msgid "Related user name for the resource to manage its access."
+msgstr ""
+"Gekoppelde gebruikersnaam voor de resource om zijn toegang te beheren."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_id
+msgid "Repeat"
+msgstr "Herhaling"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_index
+msgid "Repeat Index"
+msgstr "Herhalingsindex"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__is_repeated
+msgid "Repeat Shift"
+msgstr "Dienst herhalen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__repeat_type
+msgid "Repeat Type"
+msgstr "Soort herhaling"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__repeat_unit
+msgid "Repeat Unit"
+msgstr "Herhaal eenheid"
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_pan_planning_repeat_check_interval
+msgid "Repeat every 1 to 999 times."
+msgstr "Herhaal elke 1 tot 999 keer."
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Repeated Shifts"
+msgstr "Herhaalde diensten"
+
+#. module: pan_planning
+#: model:ir.ui.menu,name:pan_planning.menu_report
+msgid "Reporting"
+msgstr "Rapportages"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+msgid "Reset to Draft"
+msgstr "Terugzetten naar concept"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__resource_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__resource_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__resource_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__resource_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__resource_id
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Resource"
+msgstr "Resource"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_resource_resource
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__resource_ids
+msgid "Resources"
+msgstr "Resources"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__role_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__role_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__role_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__role_id
+#: model_terms:ir.ui.view,arch_db:pan_planning.role_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Role"
+msgstr "Rol"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_role
+#: model:ir.ui.menu,name:pan_planning.menu_roles
+#: model_terms:ir.ui.view,arch_db:pan_planning.hr_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.role_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.role_search
+msgid "Roles"
+msgstr "Rollen"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_shift_planner
+#: model:ir.model,name:pan_planning.model_pan_planning_schedule
+#: model:ir.ui.menu,name:pan_planning.menu_schedule
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+#: model_terms:ir.ui.view,arch_db:pan_planning.schedule_page
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_gantt
+msgid "Schedule"
+msgstr "Rooster"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_link
+msgid "Schedule Link"
+msgstr "Roosterlink"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_link
+#: model:ir.model.fields,field_description:pan_planning.field_res_company__pan_planning_links
+#: model:ir.model.fields,field_description:pan_planning.field_res_config_settings__pan_planning_links
+#: model:ir.ui.menu,name:pan_planning.menu_schedule_links
+#: model_terms:ir.ui.view,arch_db:pan_planning.link_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.link_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Schedule Links"
+msgstr "Roosterlinks"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_shift_planner_role
+msgid "Schedule by Role"
+msgstr "Rooster per rol"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/link.py:0
+msgid "Schedule links are off in the settings."
+msgstr "Roosterlinks staan uit in de instellingen."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__shift_ids
+msgid "Selected Shifts"
+msgstr "Geselecteerde diensten"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending_line__sending_id
+msgid "Sending"
+msgstr "Verzending"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_sending
+#: model:ir.ui.menu,name:pan_planning.menu_schedule_sent
+#: model_terms:ir.ui.view,arch_db:pan_planning.sending_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.sending_list
+msgid "Sent"
+msgstr "Verzonden"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__create_uid
+msgid "Sent By"
+msgstr "Verzonden door"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_company_id
+msgid "Sent Company"
+msgstr "Verzonden bedrijf"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_hours
+msgid "Sent Hours"
+msgstr "Verzonden uren"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_note
+msgid "Sent Note"
+msgstr "Verzonden notitie"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__create_date
+msgid "Sent On"
+msgstr "Verzonden op"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_properties
+msgid "Sent Properties"
+msgstr "Verzonden eigenschappen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_role_id
+msgid "Sent Role"
+msgstr "Verzonden rol"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_start
+msgid "Sent Start"
+msgstr "Verzonden start"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_stop
+msgid "Sent Stop"
+msgstr "Verzonden einde"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__sent_resource_id
+msgid "Sent To"
+msgstr "Verzonden aan"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__sequence
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__sequence
+msgid "Sequence"
+msgstr "Volgorde"
+
+#. module: pan_planning
+#: model:pan.planning.role,name:pan_planning.demo_role_service
+msgid "Service"
+msgstr "Bediening"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_settings
+#: model:ir.ui.menu,name:pan_planning.menu_settings
+msgid "Settings"
+msgstr "Instellingen"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_shift
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__shift_id
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_form
+msgid "Shift"
+msgstr "Dienst"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_shift_analysis
+#: model:ir.ui.menu,name:pan_planning.menu_report_shifts
+msgid "Shift Analysis"
+msgstr "Analyse van diensten"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__shift_properties_definition
+msgid "Shift Properties"
+msgstr "Eigenschappen van dienst"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_repeat
+msgid "Shift Repeat"
+msgstr "Herhaling van dienst"
+
+#. module: pan_planning
+#: model:ir.model,name:pan_planning.model_pan_planning_template
+msgid "Shift Template"
+msgstr "Dienstsjabloon"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_template
+#: model:ir.ui.menu,name:pan_planning.menu_templates
+#: model_terms:ir.ui.view,arch_db:pan_planning.template_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.template_search
+msgid "Shift Templates"
+msgstr "Dienstsjablonen"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__shift_values
+msgid "Shift Values"
+msgstr "Waarden van dienst"
+
+#. module: pan_planning
+#: model:ir.actions.act_window,name:pan_planning.action_shift_list
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__shift_count
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__shift_count
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__shift_ids
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__shift_count
+#: model:ir.ui.menu,name:pan_planning.menu_schedule_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_graph
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_pivot
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Shifts"
+msgstr "Diensten"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_copy.py:0
+msgid "Show a week first."
+msgstr "Toon eerst een week."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__start
+msgid "Start"
+msgstr "Start"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__state
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__state
+msgid "State"
+msgstr "Status"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_gantt
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Status"
+msgstr "Status"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_cancelled__stop
+msgid "Stop"
+msgstr "Einde"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__swap_requested
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__swap_requested
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Swap Asked"
+msgstr "Ruilen gevraagd"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_form
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
+msgid "Take"
+msgstr "Nemen"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/planner.py:0
+msgid "Taken by %s"
+msgstr "Overgenomen door %s"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__template_id
+msgid "Template"
+msgstr "Sjabloon"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_publish__domain
+msgid "The filter of the timeline it was opened from."
+msgstr "Het filter van de tijdlijn waaruit dit geopend is."
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_repeat__last_index
+msgid "The last occurrence that was made."
+msgstr "De laatste herhaling die gemaakt is."
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_repeat__next_start
+msgid "The next occurrence to make; empty when there is none."
+msgstr "De volgende te maken herhaling; leeg als er geen is."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/repeat.py:0
+msgid "The repeat ends before the shift starts."
+msgstr "De herhaling eindigt voordat de dienst begint."
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_scope__later
+msgid "This and later shifts"
+msgstr "Deze en latere diensten"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_scope__this
+msgid "This shift"
+msgstr "Deze dienst"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_repeat.py:0
+msgid "This shift does not repeat."
+msgstr "Deze dienst wordt niet herhaald."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+msgid "This shift is not free any more."
+msgstr "Deze dienst is niet meer vrij."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+msgid "This shift is not yours any more."
+msgstr "Deze dienst is niet meer van jou."
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_pan_planning_shift_repeat_index_unique
+msgid "This shift of the repeat is already there."
+msgstr "Deze dienst van de herhaling is er al."
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_pan_planning_shift_copied_once
+msgid "This shift was already copied to that week."
+msgstr "Deze dienst is al naar die week gekopieerd."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/resource_resource.py:0
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__is_on_leave
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
+msgid "Time Off"
+msgstr "Verlof"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__tz
+msgid "Timezone"
+msgstr "Tijdzone"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__last_day
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__stop
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_sending__last_day
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__stop
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_template__end_time
+msgid "To"
+msgstr "Tot"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_link__token
+msgid "Token"
+msgstr "Token"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_list
+msgid "Total"
+msgstr "Totaal"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__resource_type
+msgid "Type"
+msgstr "Soort"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_unit
+msgid "Unit"
+msgstr "Eenheid"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_repeat__repeat_until
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__repeat_until
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_repeat__repeat_type__until
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_type__until
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "Until"
+msgstr "Tot en met"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_res_company__pan_planning_change_days
+#: model:ir.model.fields,help:pan_planning.field_res_config_settings__pan_planning_change_days
+msgid "Until how many days before the shift an employee can do so."
+msgstr "Tot hoeveel dagen voor de dienst een werknemer dit kan doen."
+
+#. module: pan_planning
+#: model:ir.model.constraint,message:pan_planning.constraint_pan_planning_shift_check_percentage
+msgid "Use a percentage from 0 to 1000."
+msgstr "Gebruik een percentage van 0 tot 1000."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__user_id
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__user_id
+msgid "User"
+msgstr "Gebruiker"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.mail_schedule
+msgid "Was:"
+msgstr "Was:"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_hours_report__week
+#: model_terms:ir.ui.view,arch_db:pan_planning.hours_report_search
+#: model_terms:ir.ui.view,arch_db:pan_planning.schedule_page
+msgid "Week"
+msgstr "Week"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_repeat__repeat_unit__week
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_unit__week
+msgid "Weeks"
+msgstr "Weken"
+
+#. module: pan_planning
+#: model:ir.model.fields,help:pan_planning.field_pan_planning_repeat__shift_values
+msgid "What a new shift gets."
+msgstr "Wat een nieuwe dienst krijgt."
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__times
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__times
+msgid "When"
+msgstr "Wanneer"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.link_list
+msgid "Withdraw"
+msgstr "Intrekken"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.link_search
+msgid "Withdrawn"
+msgstr "Ingetrokken"
+
+#. module: pan_planning
+#: model:ir.model.fields,field_description:pan_planning.field_pan_planning_publish__without_email
+msgid "Without Email"
+msgstr "Zonder e-mailadres"
+
+#. module: pan_planning
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_repeat__repeat_unit__year
+#: model:ir.model.fields.selection,name:pan_planning.selection__pan_planning_shift__repeat_unit__year
+msgid "Years"
+msgstr "Jaar"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+msgid "You already have a shift then."
+msgstr "Je hebt dan al een dienst."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+msgid "You are off then."
+msgstr "Je bent dan vrij."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+msgid "You cannot give back this shift any more."
+msgstr "Je kunt deze dienst niet meer teruggeven."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/schedule.py:0
+msgid "You cannot swap this shift any more."
+msgstr "Je kunt deze dienst niet meer ruilen."
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+msgid "Your schedule"
+msgstr "Je rooster"
+
+#. module: pan_planning
+#. odoo-python
+#: code:addons/pan_planning/models/shift_send.py:0
+msgid "Your schedule, %(first)s to %(last)s"
+msgstr "Je rooster, %(first)s tot en met %(last)s"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "days"
+msgstr "dagen"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "days before"
+msgstr "dagen vooraf"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.role_form
+msgid "e.g. Bartender"
+msgstr "bijv. barmedewerker"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.res_config_settings_view
+msgid "months ahead"
+msgstr "maanden vooruit"
+
+#. module: pan_planning
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_gantt
+#: model_terms:ir.ui.view,arch_db:pan_planning.shift_gantt
+msgid "resource_id,role_id"
+msgstr "resource_id,role_id"

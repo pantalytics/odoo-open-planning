@@ -58,8 +58,9 @@ class TestSale(PlanningCase):
     def test_until_everything_is_planned(self):
         line = self.order(16)
         self.order(8, confirm=False)
-        other = self.service.copy()
-        other.pan_is_planned = False
+        other = self.env["product.product"].create(
+            {"name": "Delivery", "type": "service"}
+        )
         self.order(8, product=other)
         self.assertEqual(self.to_plan(), line)
         first = self.shift(self.bob, "2030-01-07 08:00", "17:00", sale_line_id=line.id)

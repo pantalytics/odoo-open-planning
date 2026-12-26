@@ -276,12 +276,20 @@ class TestPublish(PlanningCase):
 
     def test_the_language_and_the_clock_of_the_reader(self):
         self.env["res.lang"]._activate_lang("nl_NL")
+        self.env["ir.module.module"]._load_module_terms(["pan_planning"], ["nl_NL"])
         self.ann.user_id.lang = "nl_NL"
         self.ann.tz = "America/New_York"
         shift = self.shift(self.ann, "2030-01-07 14:00", "20:00")
         with self.mails() as mails:
             shift._publish()
-        self.assertIn("maandag 7 januari, 08:00 - 14:00", mails[0].body_html)
+        self.assertEqual(mails[0].subject, "Je rooster")
+        for text in (
+            "Hallo Ann",
+            ">Nieuw<",
+            "maandag 7 januari, 08:00 - 14:00",
+            "Rooster openen",
+        ):
+            self.assertIn(text, mails[0].body_html)
 
     def test_who_has_no_address_is_named(self):
         cas = self.make_person("Cas", user=False)

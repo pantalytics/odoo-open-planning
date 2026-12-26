@@ -1,0 +1,33 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_planning_holidays
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Report-Msgid-Bugs-To: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pan_planning_holidays
+#: model:ir.model.fields,field_description:pan_planning_holidays.field_resource_resource__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pan_planning_holidays
+#: model:ir.model.fields,field_description:pan_planning_holidays.field_resource_resource__id
+msgid "ID"
+msgstr ""
+
+#. module: pan_planning_holidays
+#: model:ir.model,name:pan_planning_holidays.model_resource_resource
+msgid "Resources"
+msgstr ""
+
+#. module: pan_planning_holidays
+#. odoo-python
+#: code:addons/pan_planning_holidays/models/resource_resource.py:0
+msgid "Time Off Asked"
+msgstr ""
