@@ -35,6 +35,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P17 | Planner | Opens a month with 100 people and 5,000 shifts | Within two seconds | must | hand: 1.4 to 1.7 s |
 | P18 | Planner | Works on a phone | The same timeline, a tap opens the details | | E20 |
 | P19 | Planner | Works in the same week as another planner | Sees the other's shifts after a reload, not by itself | | ✗: not live |
+| P25 | Planner | Copies to a week that was already copied in another Odoo | No doubles; two open shifts at once stay two | | unit |
 | P21 | Planner | Lets go of a shift outside the timeline | Nothing moves | must | E23, js |
 | P22 | Planner | Moves a shift while the network is gone | Back where it was | must | E23, js |
 | P23 | Planner | Types in the field for a template | Finds it by time or role | must | unit |
@@ -72,6 +73,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | R10 | Planner | Deletes one | Does not come back | must | unit |
 | R13 | Planner | Changes later ones of a repeat on the 31st, or of one at 02:30 | The 31st and 02:30 stay | must | unit |
 | R14 | Planner | Gives this and later of somebody who left to a successor | All of them | must | unit |
+| R15 | Planner | Ends or changes a repeat of more than 999 times | Ends there | | unit |
 | R11 | Job | Runs twice, or two at once | No doubles | must | unit, both |
 | R12 | Job | One repeat fails | The others are made | must | unit |
 
