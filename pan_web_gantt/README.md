@@ -1,0 +1,119 @@
+# Open Gantt View
+
+A view type `pan_gantt` for any model of Odoo 19 Community with a start and an
+end: rows by group, bars you drag, resize and make by dragging, what fits
+against what is planned per row, a total per day. Mouse, touch and keyboard.
+LGPL-3. It has no menu of its own: another module makes a view with it.
+
+## Example
+
+```xml
+<record id="view_booking_gantt" model="ir.ui.view">
+    <field name="model">my.booking</field>
+    <field name="arch" type="xml">
+        <pan_gantt string="Bookings"
+                   date_start="start" date_stop="stop"
+                   default_group_by="resource_id" default_scale="week"
+                   color="color" capacity="hours" label="partner_id,name" show_time="1"
+                   dashed="state == 'draft'" warning="has_conflict" readonly="state == 'done'">
+            <header>
+                <button name="action_confirm_period" type="object" string="Confirm"/>
+            </header>
+            <field name="partner_id"/>
+            <field name="hours"/>
+        </pan_gantt>
+    </field>
+</record>
+```
+
+And `view_mode="pan_gantt,list,form"` on the action. The view type is checked
+when it is saved: an unknown attribute, a field of the wrong type or a missing
+date is an error, not an empty screen.
+
+## Attributes
+
+| Attribute | What | Default |
+|---|---|---|
+| `date_start`, `date_stop` | The date or datetime fields. A stop that is a date counts as the whole day. Required | |
+| `default_group_by` | Fields for the rows, outermost first, when the search bar has no group. Required | |
+| `scales` | Which of `day,week,month,year` | all |
+| `default_scale` | The scale it opens with | the first of `scales` |
+| `label` | Fields for the text on a bar, in this order; the field of the row itself is left out | the name |
+| `show_time` | The hours before the text | no |
+| `color` | An integer field (Odoo's 0 to 11) or a many2one | |
+| `progress` | A field from 0 to 100, drawn in the bar | |
+| `capacity` | A field to add up: per row next to its name, per column below. A field with `hours` or `time` in its name reads as hours | |
+| `dashed`, `warning`, `readonly` | Python expressions over the record: dashed border, warning sign, cannot be dragged or deleted | |
+| `day_start`, `day_stop` | Hours a new record gets when it is made on whole days, `8.5` is 8:30 | `9`, `17` |
+| `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
+| `create`, `edit`, `delete` | `0` takes it away; without it the user's rights decide | |
+| `form_view_id` | The form of the dialog | the default form |
+| `limit` | How many records at most, never above 10,000. Above it the view says so | 10,000 |
+
+`<field>` lists what the details of a bar show; an `invisible="1"` field is only
+read. Fields an attribute uses are added by themselves.
+
+A button in `<header>` gets in its context `pan_gantt_scale`,
+`pan_gantt_first_day` and `pan_gantt_last_day` (dates of the user, both
+included), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
+and `pan_gantt_domain` (the filter of the search bar).
+
+## On the server
+
+Everything on the screen comes from one call, `pan_gantt_load`, with the rights
+of the reader. Two methods to override on the model:
+
+- `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
+  also without records, as `[{"id": ..., "name": ...}]`. By default it follows
+  the field's `group_expand`. Asked when there is one level of rows.
+- `_pan_gantt_row_info(field_name, values, start, stop)`: per row
+  `unavailable` (`[(start, stop, reason)]`, drawn as closed), `capacity`,
+  `image` and `note`.
+
+Both, and what a search or a computed field does meanwhile, see
+`pan_gantt_start` and `pan_gantt_stop` in the context.
+
+## Hands
+
+| | Mouse | Finger | Keyboard, on a bar |
+|---|---|---|---|
+| Move | drag | rest, then drag | Ctrl + arrows |
+| Copy | Ctrl while dragging | | |
+| Resize | drag an end | | Shift + left or right |
+| Make | drag over empty time, or click | tap | Enter on a row |
+| Open | click | tap | Enter |
+| Delete | in the details | in the details | Delete |
+| Give up | Escape | | |
+
+A step is a quarter of an hour in a day; in a week a move is by days and a
+resize by hours; in a month and a year it is days. A move by days keeps the
+time on the clock, also when the clock changes. In a week a bar fills the half
+days it is in; in a month a night belongs to the day it starts on.
+
+## What it does not do
+
+- No arrows between records that depend on each other.
+- A record without both dates is not shown.
+- Rows without records only with one level of rows.
+
+## Tests
+
+`tests/` has the Python tests, `static/tests/` the JavaScript ones (Hoot),
+which `tests/test_js.py` runs in Chrome as on a desk and as on a phone:
+`tools/ci_test.sh` at the root of the repository.
+
+## Measured
+
+100 rows and 5,000 records in one month, everything in it read and stacked, the
+same bench as [docs/spikes/timeline.md](../docs/spikes/timeline.md) (Chromium,
+4 shared CPUs, one Odoo process), from the click until the bars are there,
+three times:
+
+| | web_timeline 19.0 | pan_gantt |
+|---|---|---|
+| Desk, 1440 wide | 4.1 / 3.9 / 3.7 s | 0.87 / 0.90 / 0.85 s |
+| Phone, 390 wide | 13.3 / 11.7 / 10.9 s | 0.67 / 0.88 / 0.84 s |
+
+Of that the server takes 0.2 to 0.3 s. Another scale on the desk takes 0.15 to
+0.5 s. Only rows on the screen are drawn: 950 bars, 4,100 elements. This is
+the view alone; what a model computes comes on top.

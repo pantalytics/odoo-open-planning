@@ -1,0 +1,271 @@
+// Copyright 2026 Pantalytics B.V.
+// License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import { Component, useRef, useState } from "@odoo/owl";
+import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
+import { Dialog } from "@web/core/dialog/dialog";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
+import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
+import { getLocalYearAndWeek } from "@web/core/l10n/dates";
+import { _t } from "@web/core/l10n/translation";
+import { usePopover } from "@web/core/popover/popover_hook";
+import { evaluateExpr } from "@web/core/py_js/py";
+import { useBus, useOwnedDialogs, useService } from "@web/core/utils/hooks";
+import { useModel } from "@web/model/model";
+import { useSetupAction } from "@web/search/action_hook";
+import { CogMenu } from "@web/search/cog_menu/cog_menu";
+import { Layout } from "@web/search/layout";
+import { SearchBar } from "@web/search/search_bar/search_bar";
+import { useSearchBarToggler } from "@web/search/search_bar/search_bar_toggler";
+import { standardViewProps } from "@web/views/standard_view_props";
+import { ViewScaleSelector } from "@web/views/view_components/view_scale_selector";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+
+const { DateTime } = luxon;
+
+const SCALE_LABELS = { day: _t("Day"), week: _t("Week"), month: _t("Month"), year: _t("Year") };
+
+/** Puts the options of a selection field to the user, such as: only this one, or the later ones too. */
+export class PanGanttAskDialog extends Component {
+    static template = "pan_web_gantt.AskDialog";
+    static components = { Dialog };
+    static props = { close: Function, title: String, options: Array, onChoose: Function };
+
+    setup() {
+        this.state = useState({ value: this.props.options[0][0] });
+    }
+
+    choose() {
+        this.props.onChoose(this.state.value);
+        this.props.close();
+    }
+}
+
+export class PanGanttController extends Component {
+    static template = "pan_web_gantt.Controller";
+    static components = { CogMenu, Dropdown, DropdownItem, Layout, SearchBar, ViewScaleSelector };
+    static props = {
+        ...standardViewProps,
+        archInfo: Object,
+        Model: Function,
+        Renderer: Function,
+        buttonTemplate: { type: String, optional: true },
+    };
+
+    setup() {
+        this.action = useService("action");
+        this.notification = useService("notification");
+        this.ui = useService("ui");
+        this.addDialog = useOwnedDialogs();
+        const formView = (this.env.config.views || []).find((view) => view[1] === "form");
+        this.formViewId = this.props.archInfo.formViewId || (formView && formView[0]) || false;
+        this.model = useModel(this.props.Model, {
+            ...this.props.archInfo,
+            resModel: this.props.resModel,
+            fields: this.props.fields,
+            state: this.props.state,
+        });
+        useBus(this.model.bus, "update", () => this.render(true));
+        useSetupAction({ rootRef: useRef("root"), getLocalState: () => this.model.exportedState });
+        this.searchBarToggler = useSearchBarToggler();
+        this.titleRef = useRef("title");
+        this.picker = usePopover(DateTimePickerPopover, { position: "bottom-start" });
+        useHotkey("alt+shift+arrowleft", () => this.move(-1), { allowRepeat: true });
+        useHotkey("alt+shift+arrowright", () => this.move(1), { allowRepeat: true });
+    }
+
+    get rendererProps() {
+        return {
+            model: this.model,
+            onOpen: this.open.bind(this),
+            onCreate: this.create.bind(this),
+            onChange: this.change.bind(this),
+            onCopy: this.copy.bind(this),
+            onDelete: this.remove.bind(this),
+        };
+    }
+
+    // ---------------------------------------------------------------------------------------------- period
+
+    get scales() {
+        return Object.fromEntries(this.model.meta.scales.map((scale) => [scale, { description: SCALE_LABELS[scale] }]));
+    }
+
+    get title() {
+        const { period, scale } = this.model;
+        const { start } = period;
+        const last = period.stop.minus({ days: 1 });
+        if (scale === "day") {
+            const long = { weekday: "long", day: "numeric", month: "long", year: "numeric" };
+            return start.toLocaleString(this.ui.isSmall ? { weekday: "short", day: "numeric", month: "short" } : long);
+        }
+        if (scale === "year") {
+            return start.toFormat("y");
+        }
+        const month = this.ui.isSmall ? "LLL" : "LLLL";
+        if (start.hasSame(last, "month")) {
+            return start.toFormat(`${month} y`);
+        }
+        const from = start.toFormat(start.year === last.year ? month : `${month} y`);
+        return `${from} - ${last.toFormat(`${month} y`)}`;
+    }
+
+    get week() {
+        return this.model.scale === "week" ? getLocalYearAndWeek(this.model.period.start).week : null;
+    }
+
+    move(step) {
+        const { date, scale } = this.model;
+        return this.model.load({ date: date.plus({ [`${scale}s`]: step }) });
+    }
+
+    today() {
+        return this.model.load({ date: DateTime.local() });
+    }
+
+    setScale(scale) {
+        return this.model.load({ scale });
+    }
+
+    pickDate() {
+        this.picker.open(this.titleRef.el, {
+            pickerProps: {
+                type: "date",
+                value: this.model.date.startOf("day"),
+                onSelect: (date) => {
+                    this.picker.close();
+                    this.model.load({ date });
+                },
+            },
+        });
+    }
+
+    // --------------------------------------------------------------------------------------------- records
+
+    open(record) {
+        const canMove = this.model.canMove(record);
+        this.addDialog(FormViewDialog, {
+            resModel: this.props.resModel,
+            resId: record.id,
+            viewId: this.formViewId,
+            context: this.model.newContext(),
+            preventEdit: !canMove,
+            readonly: !canMove,
+            onRecordSaved: () => this.model.load(),
+            removeRecord: this.model.meta.canDelete && canMove ? () => this.remove(record) : undefined,
+        });
+    }
+
+    create(row, start, stop) {
+        this.addDialog(
+            FormViewDialog,
+            {
+                resModel: this.props.resModel,
+                viewId: this.formViewId,
+                title: _t("New"),
+                context: this.model.newContext(row, start, stop),
+                onRecordSaved: () => this.model.load(),
+            },
+            { onClose: () => this.model.load() }
+        );
+    }
+
+    /** New from the button: the first day of the period, or today when that is in it. */
+    createNew() {
+        const { model } = this;
+        const { period } = model;
+        const today = DateTime.local();
+        const day = today >= period.start && today < period.stop ? today : period.start;
+        this.create(null, ...model.wholeDays(day.toMillis(), day.toMillis()));
+    }
+
+    async change(record, drop) {
+        const { model } = this;
+        const values = model.changes(record, drop);
+        if (!Object.keys(values).length) {
+            return model.load();
+        }
+        const extra = await this.ask(record, _t("Change"));
+        return extra ? model.save(record, values, extra) : model.load();
+    }
+
+    async copy(record, drop) {
+        const { dateStart, dateStop } = this.model.meta;
+        const values = this.model.changes(record, drop);
+        // Both dates, as a model need not copy them.
+        values[dateStart] = this.model.fromMillis(dateStart, drop.start);
+        values[dateStop] = this.model.fromMillis(dateStop, drop.stop);
+        return this.model.copy(record, values);
+    }
+
+    async remove(record) {
+        const { ask } = this.model.meta;
+        if (this.mustAsk(record)) {
+            const extra = await this.ask(record, _t("Delete"));
+            return extra && this.model.remove(record, { [ask]: extra[ask] });
+        }
+        return new Promise((resolve) => {
+            this.addDialog(
+                ConfirmationDialog,
+                {
+                    title: _t("Bye-bye, record!"),
+                    body: deleteConfirmationMessage,
+                    confirmLabel: _t("Delete"),
+                    confirm: () => this.model.remove(record),
+                    cancelLabel: _t("No, keep it"),
+                    cancel: () => {},
+                },
+                { onClose: resolve }
+            );
+        });
+    }
+
+    mustAsk(record) {
+        const { ask, askIf } = this.model.meta;
+        return Boolean(ask && this.model.is(askIf, record));
+    }
+
+    /** The answer as values to write along; false when the user thinks better of it. */
+    ask(record, title) {
+        if (!this.mustAsk(record)) {
+            return Promise.resolve({});
+        }
+        const { ask, fields } = this.model.meta;
+        return new Promise((resolve) => {
+            this.addDialog(
+                PanGanttAskDialog,
+                { title, options: fields[ask].selection, onChoose: (value) => resolve({ [ask]: value }) },
+                { onClose: () => resolve(false) }
+            );
+        });
+    }
+
+    // --------------------------------------------------------------------------------------------- buttons
+
+    get buttons() {
+        const context = { ...this.model.buttonContext };
+        return this.props.archInfo.buttons.filter(
+            ({ invisible }) => !invisible || !evaluateExpr(invisible, { context, ...context })
+        );
+    }
+
+    async onButton({ clickParams }) {
+        if (this.isBusy) {
+            return;
+        }
+        this.isBusy = true;
+        try {
+            await this.action.doActionButton({
+                ...clickParams,
+                resModel: this.props.resModel,
+                resIds: [],
+                context: this.model.buttonContext,
+                buttonContext: {},
+                onClose: () => this.model.load(),
+            });
+        } finally {
+            this.isBusy = false;
+        }
+    }
+}

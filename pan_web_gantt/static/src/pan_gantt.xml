@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="pan_web_gantt.Controller">
+        <div t-att-class="props.className" t-ref="root">
+            <Layout display="props.display">
+                <t t-set-slot="control-panel-create-button">
+                    <button t-if="model.meta.canCreate" type="button" class="btn btn-primary o_pan_gantt_new" data-hotkey="c" t-on-click="createNew">New</button>
+                </t>
+                <t t-set-slot="layout-buttons">
+                    <t t-if="!ui.isSmall">
+                        <button t-foreach="buttons" t-as="button" t-key="button.id" type="button" class="btn" t-att-class="button.className || 'btn-secondary'" t-att-name="button.clickParams.name" t-att-title="button.title" t-att-data-hotkey="button.attrs['data-hotkey']" t-on-click="() => this.onButton(button)">
+                            <i t-if="button.icon" t-attf-class="fa {{button.icon}} me-1"/><t t-esc="button.string"/>
+                        </button>
+                    </t>
+                </t>
+                <t t-set-slot="control-panel-additional-actions">
+                    <CogMenu/>
+                </t>
+                <t t-set-slot="layout-actions">
+                    <SearchBar toggler="searchBarToggler"/>
+                </t>
+                <t t-set-slot="control-panel-navigation-additional">
+                    <t t-component="searchBarToggler.component" t-props="searchBarToggler.props"/>
+                </t>
+                <div t-if="model.isReady" class="o_pan_gantt d-flex flex-column h-100 bg-view">
+                    <div class="o_pan_gantt_bar_top d-flex align-items-center gap-1 px-3 py-2 border-bottom d-print-none">
+                        <div class="btn-group">
+                            <button class="btn btn-secondary o_pan_gantt_previous" title="Previous" aria-label="Previous" t-on-click="() => this.move(-1)"><i class="oi oi-arrow-left"/></button>
+                            <button class="btn btn-secondary o_pan_gantt_next" title="Next" aria-label="Next" t-on-click="() => this.move(1)"><i class="oi oi-arrow-right"/></button>
+                        </div>
+                        <ViewScaleSelector scales="scales" currentScale="model.scale" setScale.bind="setScale"/>
+                        <button class="btn btn-secondary o_pan_gantt_today" title="Today" t-on-click="today"><i t-if="ui.isSmall" class="fa fa-calendar-o" aria-label="Today"/><t t-else="">Today</t></button>
+                        <button class="btn btn-link o_pan_gantt_title text-reset text-decoration-none fw-bold text-truncate px-2 min-w-0" t-ref="title" t-on-click="pickDate" title="Go to a date">
+                            <t t-esc="title"/>
+                            <span t-if="week" class="badge bg-100 text-reset ms-1 ms-md-2"><t t-if="!ui.isSmall">Week </t><t t-esc="week"/></span>
+                        </button>
+                        <Dropdown t-if="ui.isSmall and buttons.length">
+                            <button class="btn btn-secondary ms-auto o_pan_gantt_more" title="More" aria-label="More"><i class="oi oi-ellipsis-v"/></button>
+                            <t t-set-slot="content">
+                                <DropdownItem t-foreach="buttons" t-as="button" t-key="button.id" onSelected="() => this.onButton(button)"><t t-esc="button.string"/></DropdownItem>
+                            </t>
+                        </Dropdown>
+                    </div>
+                    <div t-if="model.server.count > model.records.size" class="alert alert-warning mb-0 py-2 rounded-0" role="status">
+                        <t t-esc="model.records.size"/> of <t t-esc="model.server.count"/> shown. Choose a shorter period or a filter.
+                    </div>
+                    <div t-if="!model.hasData" class="o_pan_gantt_empty text-muted text-center p-5">
+                        <t t-if="props.info.noContentHelp" t-out="props.info.noContentHelp"/>
+                        <t t-else="">Nothing in this period</t>
+                    </div>
+                    <t t-else="" t-component="props.Renderer" t-props="rendererProps"/>
+                </div>
+            </Layout>
+        </div>
+    </t>
+
+    <t t-name="pan_web_gantt.Renderer">
+        <div class="o_pan_gantt_scroller flex-grow-1 overflow-auto position-relative" t-ref="scroller" t-on-scroll="measure">
+            <div class="o_pan_gantt_grid" t-attf-class="o_pan_gantt_scale_{{model.scale}}" role="grid" t-att-aria-rowcount="model.rows.length" t-att-style="gridStyle"
+                t-on-click="onClick" t-on-dblclick="onDblClick" t-on-keydown="onKeydown" t-on-focusin="onFocusIn">
+                <div class="o_pan_gantt_head d-flex" role="row">
+                    <div class="o_pan_gantt_corner" role="columnheader"/>
+                    <div class="o_pan_gantt_columns d-flex">
+                        <div t-foreach="model.columns" t-as="column" t-key="column.start" class="o_pan_gantt_column" role="columnheader"
+                            t-att-class="{ o_pan_gantt_column_today: column.isToday, o_pan_gantt_column_weekend: column.isWeekend }">
+                            <span t-if="column.subtitle" class="o_pan_gantt_subtitle" t-esc="column.subtitle"/>
+                            <span class="o_pan_gantt_number" t-esc="column.title"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="o_pan_gantt_body position-relative" t-ref="body" t-attf-style="height: {{model.height}}px;">
+                    <div class="o_pan_gantt_lines d-flex" aria-hidden="true">
+                        <div t-foreach="model.columns" t-as="column" t-key="column.start" class="o_pan_gantt_line"
+                            t-att-class="{ o_pan_gantt_column_today: column.isToday }"/>
+                    </div>
+                    <t t-foreach="visibleRows" t-as="row" t-key="row.key">
+                        <t t-call="pan_web_gantt.Row"/>
+                    </t>
+                    <div class="o_pan_gantt_ghosts" aria-hidden="true"/>
+                </div>
+                <div t-if="model.meta.capacity" class="o_pan_gantt_foot d-flex" role="row">
+                    <div class="o_pan_gantt_corner" role="rowheader">Total</div>
+                    <div class="o_pan_gantt_columns d-flex">
+                        <div t-foreach="model.totals" t-as="total" t-key="total_index" class="o_pan_gantt_column" role="gridcell">
+                            <t t-esc="formatTotal(total)"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="pan_web_gantt.Row">
+        <div class="o_pan_gantt_row d-flex" role="row" t-att-aria-rowindex="row.index + 1" t-att-class="{ o_pan_gantt_row_group: row.isGroup }"
+            t-attf-style="top: {{row.top}}px; height: {{row.height}}px;">
+            <div class="o_pan_gantt_label" role="rowheader" t-att-class="{ o_pan_gantt_label_group: row.isGroup }" t-att-data-key="row.key"
+                t-att-tabindex="tabKey === row.key ? 0 : -1" t-att-aria-expanded="row.isGroup ? (row.isClosed ? 'false' : 'true') : undefined"
+                t-attf-style="padding-inline-start: {{8 + row.level * 12}}px;">
+                <i t-if="row.isGroup" class="fa me-1" t-att-class="row.isClosed ? 'fa-caret-right' : 'fa-caret-down'"/>
+                <img t-elif="row.image" class="o_pan_gantt_image rounded me-2" t-att-src="row.image" alt="" loading="lazy"/>
+                <span class="o_pan_gantt_name text-truncate" t-att-title="row.label">
+                    <t t-esc="row.label"/>
+                    <small t-if="row.note" class="d-block text-muted text-truncate" t-esc="row.note"/>
+                </span>
+                <small t-if="model.meta.capacity and (row.hours or row.capacity !== undefined)" class="o_pan_gantt_amount ms-auto ps-1" t-att-class="row.isOver ? 'text-danger fw-bold' : 'text-muted'">
+                    <t t-esc="formatAmount(row.hours)"/><t t-if="row.capacity !== undefined"> / <t t-esc="formatAmount(row.capacity)"/></t>
+                </small>
+            </div>
+            <div class="o_pan_gantt_cells" role="gridcell" t-att-class="{ o_pan_gantt_cells_new: model.meta.canCreate }" t-if="!row.isGroup">
+                <div t-foreach="row.unavailable" t-as="closed" t-key="closed_index" class="o_pan_gantt_closed" t-att-class="{ o_pan_gantt_closed_reason: closed.reason }"
+                    t-att-style="spanStyle(closed)" t-att-title="closed.reason || undefined"/>
+                <t t-foreach="row.bars" t-as="bar" t-key="bar.key">
+                    <t t-set="shown" t-value="look(bar)"/>
+                    <div class="o_pan_gantt_bar" t-att-class="shown.classes" role="button" t-att-data-key="bar.key" t-att-data-id="bar.record.id"
+                        t-att-tabindex="tabKey === bar.key ? 0 : -1" t-att-aria-label="shown.aria" t-att-title="shown.aria" t-att-style="barStyle(bar)">
+                        <div t-if="shown.progress !== null" class="o_pan_gantt_progress" t-attf-style="width: {{shown.progress}}%;"/>
+                        <i t-if="shown.isWarning" class="fa fa-exclamation-triangle o_pan_gantt_mark"/>
+                        <span class="o_pan_gantt_text">
+                            <span t-if="shown.times" class="o_pan_gantt_times" t-esc="shown.times"/>
+                            <t t-esc="shown.label"/>
+                        </span>
+                        <t t-if="shown.canMove">
+                            <span t-if="!bar.isCutLeft" class="o_pan_gantt_handle o_pan_gantt_handle_start" data-side="start"/>
+                            <span t-if="!bar.isCutRight" class="o_pan_gantt_handle o_pan_gantt_handle_stop" data-side="stop"/>
+                        </t>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="pan_web_gantt.Popover">
+        <div class="o_pan_gantt_popover p-3">
+            <div class="fw-bold mb-1" t-esc="props.title"/>
+            <div class="text-muted"><t t-esc="props.date"/>, <t t-esc="props.times"/></div>
+            <dl class="o_pan_gantt_details mt-2 mb-0">
+                <t t-foreach="props.lines" t-as="line" t-key="line.name">
+                    <dt t-esc="line.string"/>
+                    <dd t-esc="line.value"/>
+                </t>
+            </dl>
+            <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary o_pan_gantt_open" t-on-click="props.onOpen" t-esc="props.openLabel"/>
+                <button t-if="props.onDelete" class="btn btn-secondary o_pan_gantt_delete" t-on-click="props.onDelete">Delete</button>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="pan_web_gantt.AskDialog">
+        <Dialog title="props.title" size="'sm'">
+            <div t-foreach="props.options" t-as="option" t-key="option[0]" class="form-check mb-2">
+                <input type="radio" class="form-check-input" name="pan_gantt_ask" t-attf-id="pan_gantt_ask_{{option[0]}}" t-att-value="option[0]" t-att-checked="state.value === option[0]" t-on-change="() => this.state.value = option[0]"/>
+                <label class="form-check-label" t-attf-for="pan_gantt_ask_{{option[0]}}" t-esc="option[1]"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary o_pan_gantt_choose" t-on-click="choose">Ok</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+
+</templates>

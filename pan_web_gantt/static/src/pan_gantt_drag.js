@@ -1,0 +1,239 @@
+// Copyright 2026 Pantalytics B.V.
+// License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import { onMounted, onWillUnmount } from "@odoo/owl";
+import { browser } from "@web/core/browser/browser";
+import { localization } from "@web/core/l10n/localization";
+import { getExtent, shift, snap, toMoment, toPosition } from "./pan_gantt_scales";
+
+const DISTANCE = 4; // pixels a mouse moves before a click becomes a drag
+const TOUCH_DELAY = 350; // milliseconds a finger rests before it drags instead of scrolls
+const TOUCH_DISTANCE = 10;
+const EDGE = 36; // pixels from the border where the view scrolls along
+
+/**
+ * Drag with a mouse, a pen or a finger: a bar to another time or row, one of its ends, or an empty part of a row to
+ * make something there. The bar itself stays where it is until the drop; a ghost shows what the drop will do.
+ *
+ * @param {Object} params
+ * @param {Object} params.scrollerRef the element that scrolls
+ * @param {Object} params.bodyRef the element the rows are in
+ * @param {() => Object} params.getModel
+ * @param {(key: string) => Object} params.getBar
+ * @param {(drop: Object) => void} params.onDrop {mode, bar, row, start, stop, isCopy}
+ */
+export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop }) {
+    let drag = null;
+    let timer = null;
+    let frame = null;
+    let ignoreClick = false;
+
+    /** Where the pointer is: how many columns from the left and which row. */
+    const locate = (x, y) => {
+        const model = getModel();
+        const rect = bodyRef.el.querySelector(".o_pan_gantt_lines").getBoundingClientRect();
+        const fromLeft = localization.direction === "rtl" ? rect.right - x : x - rect.left;
+        const position = (fromLeft / rect.width) * model.columns.length;
+        const top = y - bodyRef.el.getBoundingClientRect().top;
+        const row = model.rows.find((other) => top < other.top + other.height) || model.rows.at(-1);
+        return { position, row };
+    };
+
+    /** The times and the row a drop here gives. */
+    const target = (x, y) => {
+        const model = getModel();
+        const { columns, scale } = model;
+        const { position, row } = locate(x, y);
+        const { mode, bar } = drag;
+        if (mode === "create") {
+            const [a, b] = [drag.position, position].sort((one, other) => one - other);
+            if (scale === "day") {
+                const [first, last] = [Math.floor(a * 4) / 4, Math.ceil(b * 4) / 4];
+                return { row: drag.row, start: toMoment(columns, first), stop: toMoment(columns, last) };
+            }
+            const [start, stop] = model.wholeDays(toMoment(columns, a), toMoment(columns, b));
+            return { row: drag.row, start, stop };
+        }
+        const { record } = bar;
+        const step = snap(scale, columns, position - drag.position, mode !== "move");
+        if (mode === "move") {
+            const canDrop = !row.isGroup && model.canDropOn(bar.row, row);
+            const { start } = record;
+            const newStart = shift(start, step);
+            // By days both ends keep their time on the clock, by hours the length stays.
+            return { row: canDrop ? row : bar.row, start: newStart, stop: shift(record.stop, step) };
+        }
+        if (mode === "start") {
+            const start = shift(record.start, step);
+            return { row: bar.row, start: start < record.stop ? start : record.start, stop: record.stop };
+        }
+        const stop = shift(record.stop, step);
+        return { row: bar.row, start: record.start, stop: stop > record.start ? stop : record.stop };
+    };
+
+    const draw = () => {
+        const model = getModel();
+        const { row, start, stop } = (drag.target = target(drag.x, drag.y));
+        const count = model.columns.length;
+        let [left, right] = [toPosition(model.columns, start), toPosition(model.columns, stop)];
+        if (model.scale !== "day") {
+            [left, right] = getExtent(model.scale, model.columns, start, stop);
+        }
+        Object.assign(drag.ghost.style, {
+            insetInlineStart: `${(left / count) * 100}%`,
+            width: `${(Math.max(right - left, 0.1) / count) * 100}%`,
+            top: `${row.top + 2}px`,
+            height: `${(drag.mode === "move" ? row.height : (drag.bar?.row || row).height) - 4}px`,
+        });
+        drag.ghost.firstElementChild.textContent = model.formatTimes(start, stop);
+        drag.ghost.classList.toggle("o_pan_gantt_ghost_copy", drag.mode === "move" && drag.isCopy);
+    };
+
+    /** Near a border the view scrolls along, so that a bar can go to a row that is not on the screen. */
+    const follow = () => {
+        const scroller = scrollerRef.el;
+        const rect = scroller.getBoundingClientRect();
+        const pull = (at, low, high) => (at < low + EDGE ? at - low - EDGE : at > high - EDGE ? at - high + EDGE : 0);
+        const head = scroller.querySelector(".o_pan_gantt_head").offsetHeight;
+        const down = pull(drag.y, rect.top + head, rect.bottom);
+        const labels = scroller.querySelector(".o_pan_gantt_corner").offsetWidth;
+        const isRtl = localization.direction === "rtl";
+        const across = pull(drag.x, rect.left + (isRtl ? 0 : labels), rect.right - (isRtl ? labels : 0));
+        if (down || across) {
+            scroller.scrollBy(across / 3, down / 3);
+            draw();
+        }
+        frame = browser.requestAnimationFrame(follow);
+    };
+
+    const activate = () => {
+        const model = getModel();
+        drag.isActive = true;
+        const ghost = document.createElement("div");
+        ghost.className = "o_pan_gantt_ghost";
+        ghost.appendChild(document.createElement("span"));
+        drag.ghost = ghost;
+        bodyRef.el.querySelector(".o_pan_gantt_ghosts").appendChild(ghost);
+        scrollerRef.el.classList.add("o_pan_gantt_dragging");
+        if (drag.bar) {
+            drag.element = scrollerRef.el.querySelector(`[data-key="${CSS.escape(drag.bar.key)}"]`);
+            drag.element?.classList.add("o_pan_gantt_bar_dragged");
+        }
+        model.dragging = true;
+        draw();
+        follow();
+    };
+
+    const stop = () => {
+        browser.clearTimeout(timer);
+        browser.cancelAnimationFrame(frame);
+        drag?.ghost?.remove();
+        drag?.element?.classList.remove("o_pan_gantt_bar_dragged");
+        scrollerRef.el?.classList.remove("o_pan_gantt_dragging");
+        getModel().dragging = false;
+        drag = null;
+        for (const [name, handler] of Object.entries(whileDown)) {
+            window.removeEventListener(name, handler, true);
+        }
+    };
+
+    const whileDown = {
+        pointermove(ev) {
+            if (ev.pointerId !== drag.pointerId) {
+                return;
+            }
+            Object.assign(drag, { x: ev.clientX, y: ev.clientY, isCopy: ev.ctrlKey || ev.metaKey });
+            if (drag.isActive) {
+                ev.preventDefault();
+                return draw();
+            }
+            const moved = Math.hypot(ev.clientX - drag.fromX, ev.clientY - drag.fromY);
+            if (drag.isTouch) {
+                if (moved > TOUCH_DISTANCE) {
+                    stop(); // a finger that moves at once is scrolling
+                }
+            } else if (moved > DISTANCE) {
+                activate();
+            }
+        },
+        pointerup(ev) {
+            if (ev.pointerId !== drag.pointerId) {
+                return;
+            }
+            const { isActive, mode, bar, isCopy } = drag;
+            if (isActive) {
+                ev.preventDefault();
+                Object.assign(drag, { x: ev.clientX, y: ev.clientY });
+                draw();
+                const drop = { ...drag.target, mode, bar, isCopy: mode === "move" && isCopy };
+                ignoreClick = true;
+                browser.setTimeout(() => (ignoreClick = false));
+                stop();
+                onDrop(drop);
+            } else {
+                stop();
+            }
+        },
+        pointercancel: () => stop(),
+        blur: (ev) => ev.target === window && stop(),
+        keydown(ev) {
+            if (ev.key === "Escape" && drag.isActive) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                stop();
+                // The button is still down: letting go is not a click.
+                ignoreClick = true;
+                const release = () => browser.setTimeout(() => (ignoreClick = false));
+                window.addEventListener("pointerup", release, { once: true, capture: true });
+            }
+        },
+    };
+
+    const onPointerDown = (ev) => {
+        if (drag || ev.button !== 0 || !ev.isPrimary) {
+            return;
+        }
+        const model = getModel();
+        const element = ev.target.closest(".o_pan_gantt_bar");
+        let mode = "create";
+        let bar = null;
+        if (element) {
+            bar = getBar(element.dataset.key);
+            if (!bar || !model.canMove(bar.record)) {
+                return;
+            }
+            const handle = ev.target.closest(".o_pan_gantt_handle");
+            mode = handle ? handle.dataset.side : "move";
+        } else if (!ev.target.closest(".o_pan_gantt_cells") || !model.meta.canCreate) {
+            return;
+        }
+        const { position, row } = locate(ev.clientX, ev.clientY);
+        const isTouch = ev.pointerType === "touch";
+        drag = { mode, bar, row, position, isTouch, pointerId: ev.pointerId };
+        Object.assign(drag, { x: ev.clientX, y: ev.clientY, fromX: ev.clientX, fromY: ev.clientY });
+        for (const [name, handler] of Object.entries(whileDown)) {
+            window.addEventListener(name, handler, true);
+        }
+        if (isTouch) {
+            timer = browser.setTimeout(activate, TOUCH_DELAY);
+        }
+    };
+
+    // A finger that drags must not scroll the page. Only a listener that is not passive can say so.
+    const onTouchMove = (ev) => drag?.isActive && ev.cancelable && ev.preventDefault();
+    const onContextMenu = (ev) => drag?.isTouch && ev.preventDefault();
+    onMounted(() => {
+        const { el } = scrollerRef;
+        el.addEventListener("pointerdown", onPointerDown);
+        el.addEventListener("touchmove", onTouchMove, { passive: false });
+        el.addEventListener("contextmenu", onContextMenu);
+    });
+    onWillUnmount(stop);
+
+    return {
+        locate,
+        /** True for the click the browser still sends after a drop. */
+        get isDropClick() {
+            return ignoreClick;
+        },
+    };
+}

@@ -1,0 +1,88 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from lxml import etree
+
+from odoo.exceptions import ValidationError
+from odoo.tests import TransactionCase, tagged
+from odoo.tools import mute_logger
+
+DATES = 'date_start="lastcall" date_stop="nextcall"'
+
+
+@tagged("post_install", "-at_install")
+class TestView(TransactionCase):
+    def view(
+        self,
+        attributes=f'{DATES} default_group_by="user_id"',
+        inside='<field name="name"/>',
+    ):
+        return self.env["ir.ui.view"].create(
+            {
+                "name": "gantt",
+                "model": "ir.cron",
+                "type": "pan_gantt",
+                "arch": f"<pan_gantt {attributes}>{inside}</pan_gantt>",
+            }
+        )
+
+    def assertRefused(self, message, *args):
+        with (
+            mute_logger("odoo.addons.base.models.ir_ui_view"),
+            self.assertRaisesRegex(ValidationError, message),
+        ):
+            self.view(*args)
+
+    def test_adds_the_fields_its_attributes_use(self):
+        view = self.view(
+            f'{DATES} default_group_by="user_id" label="state" dashed="priority &gt; 3" color="priority"'
+        )
+        arch = etree.fromstring(
+            self.env["ir.cron"].get_view(view.id, "pan_gantt")["arch"]
+        )
+        fields = {
+            node.get("name"): node.get("invisible") for node in arch.iter("field")
+        }
+        self.assertEqual(
+            fields,
+            {
+                "name": None,
+                "lastcall": "True",
+                "nextcall": "True",
+                "user_id": "True",
+                "state": "True",
+                "priority": "True",
+            },
+        )
+
+    def test_an_action_can_open_it(self):
+        self.view()
+        action = self.env["ir.actions.act_window"].create(
+            {"name": "Gantt", "res_model": "ir.cron", "view_mode": "pan_gantt,list"}
+        )
+        self.assertEqual(action.views, [(False, "pan_gantt"), (False, "list")])
+        views = self.env["ir.cron"].get_views([(False, "pan_gantt")])["views"]
+        self.assertIn("<pan_gantt", views["pan_gantt"]["arch"])
+
+    def test_says_what_is_wrong(self):
+        self.assertRefused("needs the attribute default_group_by", DATES)
+        self.assertRefused(
+            "needs the attribute date_stop",
+            'date_start="lastcall" default_group_by="user_id"',
+        )
+        self.assertRefused(
+            "Unknown attributes.*wrong", f'{DATES} default_group_by="user_id" wrong="1"'
+        )
+        self.assertRefused("nothing", f'{DATES} default_group_by="nothing"')
+        self.assertRefused(
+            "cannot be used here", f'{DATES} default_group_by="user_id" color="name"'
+        )
+        self.assertRefused(
+            "day, week, month and year",
+            f'{DATES} default_group_by="user_id" scales="day,decade"',
+        )
+        self.assertRefused(
+            "not valid Python", f'{DATES} default_group_by="user_id" dashed="a b"'
+        )
+        self.assertRefused(
+            "fields and a header", f'{DATES} default_group_by="user_id"', "<div/>"
+        )

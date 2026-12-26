@@ -1,0 +1,151 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from odoo.exceptions import AccessError, ValidationError
+from odoo.fields import Domain
+from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import mute_logger
+
+PERIOD = {
+    "start": "2030-01-06 23:00:00",
+    "stop": "2030-01-13 23:00:00",
+    "first_day": "2030-01-07",
+    "last_day": "2030-01-13",
+}
+
+
+@tagged("post_install", "-at_install")
+class TestLoad(TransactionCase):
+    """pan_gantt_load, on scheduled actions: they have two moments and a user."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.user = new_test_user(
+            cls.env, "gantt_user", groups="base.group_user", name="Gantt User"
+        )
+        cls.Cron = cls.env["ir.cron"]
+
+    def cron(self, start, stop, **values):
+        return self.Cron.create(
+            {
+                "name": f"{start} {stop}",
+                "model_id": self.env.ref("base.model_res_partner").id,
+                "state": "code",
+                "user_id": self.user.id,
+                "lastcall": start,
+                "nextcall": stop,
+                **values,
+            }
+        )
+
+    def load(self, group_by=("user_id",), model=None, domain=(), **kwargs):
+        model = self.Cron if model is None else model
+        return model.pan_gantt_load(
+            list(domain),
+            ["name", "user_id"],
+            "lastcall",
+            "nextcall",
+            list(group_by),
+            PERIOD,
+            **kwargs,
+        )
+
+    def test_only_what_is_in_the_period(self):
+        inside = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
+        before = self.cron("2030-01-01 08:00:00", "2030-01-06 23:00:00")
+        after = self.cron("2030-01-13 23:00:00", "2030-01-14 10:00:00")
+        over = self.cron("2030-01-01 08:00:00", "2030-02-01 10:00:00")
+        moment = self.cron("2030-01-09 08:00:00", "2030-01-09 08:00:00")
+        found = {record["id"] for record in self.load()["records"]}
+        self.assertTrue({inside.id, over.id, moment.id} <= found)
+        self.assertFalse({before.id, after.id} & found)
+
+    def test_the_domain_and_the_limit(self):
+        crons = self.Cron.union(
+            *(
+                self.cron(f"2030-01-08 0{n}:00:00", "2030-01-08 10:00:00")
+                for n in range(4)
+            )
+        )
+        domain = [("id", "in", crons.ids)]
+        self.assertEqual(self.load(domain=domain)["count"], 4)
+        result = self.load(domain=domain, limit=3)
+        self.assertEqual([record["id"] for record in result["records"]], crons.ids[:3])
+        self.assertEqual(result["count"], 4)
+
+    def test_rows_follow_group_expand(self):
+        self.assertIsNone(self.load()["rows"])
+        field = self.Cron._fields["user_id"]
+        self.patch(
+            field,
+            "group_expand",
+            lambda model, users, domain: users.browse(self.user.id),
+        )
+        self.assertEqual(
+            self.load()["rows"], [{"id": self.user.id, "name": "Gantt User"}]
+        )
+        self.assertIsNone(
+            self.load(["state", "user_id"])["rows"], "of two levels the records decide"
+        )
+
+    def test_info_is_asked_for_every_row_with_the_period(self):
+        asked = []
+
+        def row_info(model, field_name, values, start, stop):
+            asked.append(
+                (
+                    field_name,
+                    values,
+                    str(start),
+                    str(stop),
+                    model.env.context.get("pan_gantt_start"),
+                )
+            )
+            return {self.user.id: {"capacity": 8}}
+
+        self.patch(type(self.Cron), "_pan_gantt_row_info", row_info)
+        self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
+        info = self.load(domain=Domain("user_id", "=", self.user.id))["info"]
+        self.assertEqual(info, {self.user.id: {"capacity": 8}})
+        self.assertEqual(
+            asked,
+            [("user_id", self.user, PERIOD["start"], PERIOD["stop"], PERIOD["start"])],
+        )
+
+    def test_names_of_many2many_groups(self):
+        partner = self.env["res.partner"].create(
+            {"name": "Tagged", "category_id": [(0, 0, {"name": "Red"})]}
+        )
+        result = self.env["res.partner"].pan_gantt_load(
+            [("id", "=", partner.id)],
+            ["name", "category_id"],
+            "create_date",
+            "write_date",
+            ["category_id"],
+            {
+                "start": "2000-01-01 00:00:00",
+                "stop": "2100-01-01 00:00:00",
+                "first_day": "",
+                "last_day": "",
+            },
+        )
+        self.assertEqual(
+            result["names"], {"category_id": {partner.category_id.id: "Red"}}
+        )
+
+    @mute_logger("odoo.addons.base.models.ir_model")
+    def test_rights_are_those_of_the_reader(self):
+        with self.assertRaises(AccessError):
+            self.load(model=self.Cron.with_user(self.user))
+        partners = self.env["res.partner"].with_user(self.user)
+        self.patch(partners._fields["ref"], "groups", "base.group_system")
+        with self.assertRaises(AccessError):
+            partners.pan_gantt_load(
+                [], ["ref"], "create_date", "write_date", [], PERIOD
+            )
+
+    def test_dates_have_to_be_dates(self):
+        with self.assertRaises(ValidationError):
+            self.Cron.pan_gantt_load([], ["name"], "name", "nextcall", [], PERIOD)
+        with self.assertRaises(ValidationError):
+            self.Cron.pan_gantt_load([], ["name"], "nope", "nextcall", [], PERIOD)
