@@ -114,6 +114,9 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         };
         const shot = async (name) => {
             if (process.env.SHOTS) {
+                if (name.endsWith("-phone")) {
+                    await page.locator(".o_pan_gantt_bar").first().evaluate((bar) => bar.scrollIntoView({block: "nearest", inline: "center"}));
+                }
                 await u.settle(500);
                 await page.screenshot({path: `${process.env.SHOTS}/${name}.png`});
             }
