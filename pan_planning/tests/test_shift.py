@@ -105,6 +105,18 @@ class TestShift(PlanningCase):
         self.assertEqual(to_local(shift.stop, TZ).isoformat(), "2030-01-08T06:30:00")
         self.assertEqual(shift.role_id, self.kitchen)
 
+    def test_a_template_is_found_by_what_it_is_called(self):
+        """What somebody types in Template on a shift."""
+        Template = self.env["pan.planning.template"].with_user(self.planner)
+        night = self.env["pan.planning.template"].create(
+            {"start_time": 22, "end_time": 6.5, "role_id": self.kitchen.id}
+        )
+        for typed in ("22:0", "kitchen", "22:00 - 06:30 Kitchen"):
+            self.assertIn(night.id, dict(Template.name_search(typed)))
+        self.assertNotIn(night.id, dict(Template.name_search("23:00")))
+        self.assertIn(night, Template.search([("name", "ilike", "kitchen")]))
+        self.assertNotIn(night, Template.search([("name", "not ilike", "kitchen")]))
+
     def test_a_new_shift_on_whole_days_gets_the_hours_of_the_person(self):
         context = {
             "default_resource_id": self.ann.id,

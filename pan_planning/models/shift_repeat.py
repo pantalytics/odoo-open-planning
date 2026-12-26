@@ -3,7 +3,7 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
-from .shift import PLANNER
+from ..tools import PLANNER
 
 RULE = (
     "repeat_interval",
@@ -161,17 +161,28 @@ class PlanningShift(models.Model):
         self.ensure_one()
         old = self._claim_repeat()
         later, index = self._get_later(), self.repeat_index
+        times = (self.start, self.stop)
         self._write_shifts(vals)
         values = {name: old[name] for name in RULE}
         if old.repeat_type == "number":
             values["repeat_number"] = max(old.repeat_number - index, 1)
         values.update(rule)
-        new = old.copy(
-            {
-                **values,
+        if (self.start, self.stop) == times and values[
+            "repeat_unit"
+        ] == old.repeat_unit:
+            # Go on counting from where it began, or the 31st is the 28th for good after February.
+            anchor = {"first_step": old.first_step + old.repeat_interval * index}
+        else:
+            anchor = {
                 "tz": self._get_tz(),
                 "first_start": self.start,
                 "first_stop": self.stop,
+                "first_step": 0,
+            }
+        new = old.copy(
+            {
+                **values,
+                **anchor,
                 "last_index": max(old.last_index - index, 0),
                 "next_start": False,
                 "shift_values": self._get_copied_values(),
@@ -189,7 +200,7 @@ class PlanningShift(models.Model):
                 continue
             place = {"repeat_id": new.id, "repeat_index": number}
             if shift == self:
-                place["repeat_changed"] = False
+                place["repeat_changed"] = (self.start, self.stop) != occurrence
             elif not shift.repeat_changed:
                 place.update(shift_values, start=occurrence[0], stop=occurrence[1])
             shift.with_context(pan_planning_generating=True)._write_shifts(place)

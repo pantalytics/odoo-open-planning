@@ -248,6 +248,50 @@ class TestRepeat(PlanningCase):
         repeat._generate()
         self.assertFalse(self.of(repeat)[-1].resource_id)
 
+    def test_who_is_gone_is_followed_up_for_the_whole_repeat(self):
+        first = self.repeat(repeat_type="number", repeat_number=4)
+        shifts = self.of(first.repeat_id)
+        shifts[2].note = "Changed by itself"
+        self.ann.employee_id.action_archive()
+        self.assertFalse(shifts.resource_id)
+        first.write({"resource_id": self.bob.id, "repeat_scope": "later"})
+        self.assertEqual(
+            [shift.resource_id for shift in shifts],
+            [self.bob, self.bob, self.env["resource.resource"], self.bob],
+        )
+
+    def test_a_change_of_later_ones_keeps_the_day_of_the_month(self):
+        self.company.pan_planning_months_ahead = 12
+        first = self.repeat(
+            "2030-01-31 08:00",
+            repeat_unit="month",
+            repeat_type="number",
+            repeat_number=5,
+        )
+        shifts = self.of(first.repeat_id)
+        shifts[1].write({"note": "Bring keys", "repeat_scope": "later"})
+        shifts[2].write({"note": "No keys", "repeat_scope": "later"})
+        self.assertEqual(
+            self.walls(shifts, "%m-%d"), ["01-31", "02-28", "03-31", "04-30", "05-31"]
+        )
+        self.assertEqual(shifts[3].note, "No keys")
+        shifts[3].write({"repeat_interval": 2, "repeat_number": 3})
+        self.assertEqual(
+            self.walls(self.of(shifts[3].repeat_id), "%m-%d"),
+            ["04-30", "06-30", "08-31"],
+        )
+
+    def test_a_change_of_later_ones_keeps_the_time_the_clock_skipped(self):
+        """On 31 March 2030 there is no 2:30."""
+        first = self.repeat(
+            "2030-03-24 02:30", "06:00", repeat_type="number", repeat_number=3
+        )
+        shifts = self.of(first.repeat_id)
+        expected = ["03-24 02:30", "03-31 03:30", "04-07 02:30"]
+        self.assertEqual(self.walls(shifts), expected)
+        shifts[1].write({"note": "Bring keys", "repeat_scope": "later"})
+        self.assertEqual(self.walls(shifts), expected)
+
     def test_from_the_form(self):
         context = {
             "default_start": self.at("2030-01-07 08:00"),

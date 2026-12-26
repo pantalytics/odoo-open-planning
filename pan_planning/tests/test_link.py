@@ -3,8 +3,9 @@
 from datetime import timedelta
 
 from odoo import fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, tagged
+from odoo.tools import mute_logger
 
 from .common import PlanningCase
 
@@ -23,6 +24,56 @@ class TestLinkRules(PlanningCase):
         self.assertEqual(str(link.date_end), "2030-02-01")
         with self.assertRaises(UserError):
             link.token = "easy"
+
+    def make_link(self, resource):
+        self.company.pan_planning_links = True
+        return self.env["pan.planning.link"].create({"resource_id": resource.id})
+
+    def other_company(self):
+        return self.env["res.company"].create(
+            {"name": "Other", "pan_planning_links": True}
+        )
+
+    def test_is_of_the_company_of_the_person(self):
+        """Also when the planner works in another one at the moment."""
+        other = self.other_company()
+        self.planner.company_ids |= other
+        self.company.pan_planning_links = True
+        self.published(self.ann, "2030-01-07 08:00", "17:00")
+        Link = self.env["pan.planning.link"].with_user(self.planner)
+        link = Link.with_context(
+            allowed_company_ids=[other.id, self.company.id]
+        ).create({"resource_id": self.ann.id})
+        self.assertEqual(link.company_id, self.company)
+        self.assertEqual(len(link.sudo()._get_shifts()), 1)
+
+    def test_a_planner_sees_those_of_their_company(self):
+        other = self.other_company()
+        stranger = self.env["resource.resource"].create(
+            {"name": "Stranger", "company_id": other.id}
+        )
+        mine, theirs = self.make_link(self.ann), self.make_link(stranger)
+        links = self.env["pan.planning.link"].with_user(self.planner)
+        self.assertEqual(links.search([]) & (mine | theirs), mine)
+        with (
+            self.assertRaises(AccessError),
+            mute_logger("odoo.addons.base.models.ir_rule"),
+        ):
+            theirs.with_user(self.planner).read(["url"])
+
+    def test_shows_the_shifts_of_its_company(self):
+        """Somebody of no company can work for two."""
+        other = self.other_company()
+        temp = self.env["resource.resource"].create(
+            {"name": "Temp", "company_id": False, "tz": "UTC"}
+        )
+        link = self.make_link(temp)
+        mine = self.published(temp, "2030-01-07 08:00", "17:00")
+        theirs = mine.sudo().copy({"company_id": other.id, "state": "published"})
+        self.assertEqual(theirs.company_id, other)
+        shown = link.sudo()._get_shifts().shift_id
+        self.assertIn(mine, shown)
+        self.assertNotIn(theirs, shown)
 
 
 @tagged("post_install", "-at_install")
@@ -65,6 +116,24 @@ class TestLinkPage(HttpCase):
         self.assertNotIn("Still a draft", page.text)
         self.assertNotIn("Only for planners", page.text)
         self.assertEqual(page.headers["Referrer-Policy"], "no-referrer")
+
+    def test_shows_it_as_it_was_sent(self):
+        self.shifts[0].write({"note": "Not sent yet"})
+        self.assertIn("Shown", self.get().text)
+        self.assertNotIn("Not sent yet", self.get().text)
+        self.shifts[0].unlink()
+        self.assertIn("Shown", self.get().text)
+
+    def test_in_the_language_of_who_reads_it(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        self.env["ir.module.module"]._load_module_terms(["pan_planning"], ["nl_NL"])
+        self.person.employee_id.lang = "nl_NL"
+        page = self.get().text
+        self.assertIn('lang="nl-NL"', page)
+        self.assertIn("<title>Rooster</title>", page.replace("\n", ""))
+        self.shifts.unlink()
+        self.env["pan.planning.cancelled"].search([]).unlink()
+        self.assertIn("Geen diensten", self.get().text)
 
     def test_a_wrong_one(self):
         self.assertEqual(self.get("nothing").status_code, 404)

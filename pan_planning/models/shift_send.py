@@ -3,7 +3,9 @@
 from collections import defaultdict
 
 from odoo import api, fields, models
-from odoo.tools import format_date
+from odoo.tools import format_date, format_duration
+
+from ..tools import get_times
 
 
 class PlanningShift(models.Model):
@@ -66,25 +68,43 @@ class PlanningShift(models.Model):
             )
         return sendings
 
+    def _get_news(self, cancelled=()):
+        """What people have to hear when these shifts are published: ``{resource: {"new": [shift], "changed": [shift],
+        "cancelled": [(start, stop, role)], "told": {shift: values}}}``, the last one with how a changed shift was.
+
+        What is over is no news, nor is what is as it was sent. Who left hears nothing.
+        """
+        now = fields.Datetime.now()
+        told, as_sent = self._get_told(), self._filter_as_sent()
+        news = defaultdict(
+            lambda: {"new": [], "changed": [], "cancelled": [], "told": {}}
+        )
+        gone = [
+            (row.resource_id, row.start, row.stop, row.role_id) for row in cancelled
+        ]
+        for shift in self.sorted("start"):
+            old = told.get(shift)
+            before = shift.resource_id.browse(old and old["resource_id"].id)
+            resource = shift.resource_id
+            if before and before == resource:
+                # Marked and still the same is one that came from elsewhere: what was sent is not known.
+                is_same = shift in as_sent and not shift.to_resend
+                if max(old["stop"], shift.stop) > now and not is_same:
+                    news[resource]["changed"].append(shift)
+                    news[resource]["told"][shift] = old
+                continue
+            if before:
+                gone.append((before, old["start"], old["stop"], old["role_id"]))
+            if resource and shift.stop > now:
+                news[resource]["new"].append(shift)
+        for resource, start, stop, role in gone:
+            if resource.active and stop > now:
+                news[resource]["cancelled"].append((start, stop, role))
+        return news
+
     def _publish_company(self, company, cancelled, note, include_open, period):
         now = fields.Datetime.now()
-        # Per person what is new, changed and gone. What is over is published, but no news.
-        news = defaultdict(lambda: {"new": [], "changed": [], "cancelled": []})
-        for shift in self.sorted("start"):
-            told = shift.sent_resource_id
-            if told and told != shift.resource_id and shift.sent_stop > now:
-                news[told]["cancelled"].append(
-                    (shift.sent_start, shift.sent_stop, shift.role_id)
-                )
-            if shift.resource_id and shift.stop > now:
-                news[shift.resource_id][
-                    "changed" if told == shift.resource_id else "new"
-                ].append(shift)
-        for row in cancelled:
-            if row.stop > now:
-                news[row.resource_id]["cancelled"].append(
-                    (row.start, row.stop, row.role_id)
-                )
+        news = self._get_news(cancelled)
         open_shifts = (
             self.filtered(lambda shift: not shift.resource_id and shift.stop > now)
             if include_open
@@ -92,16 +112,7 @@ class PlanningShift(models.Model):
         )
         for resource in open_shifts._get_candidates(company):
             news[resource]
-        for shift in self:
-            shift._write_shifts(
-                {
-                    "state": "published",
-                    "to_resend": False,
-                    "sent_resource_id": shift.resource_id.id,
-                    "sent_start": shift.start,
-                    "sent_stop": shift.stop,
-                }
-            )
+        self._write_shifts({"state": "published", "to_resend": False})
         sending = (
             self.env["pan.planning.sending"]
             .sudo()
@@ -180,6 +191,18 @@ class ResourceResource(models.Model):
             or False
         )
 
+    def _pan_get_lang(self, company):
+        """The language to write somebody in."""
+        self.ensure_one()
+        resource = self.sudo()
+        return (
+            resource.user_id.lang
+            or resource.with_context(active_test=False).employee_id[:1].lang
+            or company.sudo().partner_id.lang
+            or self.env.user.lang
+            or "en_US"
+        )
+
 
 class PlanningSending(models.Model):
     _inherit = "pan.planning.sending"
@@ -188,28 +211,53 @@ class PlanningSending(models.Model):
         """One mail with everything there is to tell, in the language and by the clock of who gets it."""
         self.ensure_one()
         user = resource.sudo().user_id
-        lang = (
-            user.lang
-            or self.company_id.partner_id.lang
-            or self.env.user.lang
-            or "en_US"
-        )
+        lang = resource._pan_get_lang(self.company_id)
         tz = resource.tz or "UTC"
         self = self.with_context(lang=lang)
-        shift_model = self.env["pan.planning.shift"]
 
         def line(shift):
             shift = shift.sudo().with_context(lang=lang)
             return {
-                "times": shift._get_times(tz, lang),
+                "times": get_times(self.env, shift.start, shift.stop, tz, lang),
                 "role": shift.role_id.name,
                 "note": shift.note,
             }
 
+        def changed_line(shift):
+            """With what it was, of what is not the same."""
+            now, old = line(shift), items["told"][shift]
+            was = {
+                "times": get_times(self.env, old["start"], old["stop"], tz, lang),
+                "role": old["role_id"].with_context(lang=lang).name
+                or self.env._("No role"),
+                "note": old["note"] or self.env._("No note"),
+            }
+            if not now["role"]:
+                now["role"] = ""
+            differs = [
+                now["times"] != was["times"],
+                (shift.role_id.id or False) != (old["role_id"].id or False),
+                (shift.note or "") != (old["note"] or ""),
+            ]
+            parts = [
+                part
+                for part, is_other in zip(was.values(), differs, strict=True)
+                if is_other
+            ]
+            hours = [
+                round(value, 2)
+                for value in (old["allocated_hours"], shift.allocated_hours)
+            ]
+            if not differs[0] and hours[0] != hours[1]:
+                parts.append(self.env._("%s hours", format_duration(hours[0])))
+                now["times"] = (
+                    f"{now['times']} ({self.env._('%s hours', format_duration(hours[1]))})"
+                )
+            return {**now, "was": ", ".join(parts)}
+
         def cancelled_line(start, stop, role):
-            shift = shift_model.new({"start": start, "stop": stop})
             return {
-                "times": shift._get_times(tz, lang),
+                "times": get_times(self.env, start, stop, tz, lang),
                 "role": role.with_context(lang=lang).name,
                 "note": False,
             }
@@ -226,7 +274,10 @@ class PlanningSending(models.Model):
             url = link.filtered(lambda link: link.state == "open")[:1].url
         sections = [
             (self.env._("New"), [line(shift) for shift in items["new"]]),
-            (self.env._("Changed"), [line(shift) for shift in items["changed"]]),
+            (
+                self.env._("Changed"),
+                [changed_line(shift) for shift in items["changed"]],
+            ),
             (
                 self.env._("Cancelled"),
                 [

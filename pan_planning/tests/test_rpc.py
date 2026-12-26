@@ -72,6 +72,11 @@ class TestRpc(HttpCase):
     def shift(self, login, method, *args, **kwargs):
         return self.call(login, "pan.planning.shift", method, *args, **kwargs)
 
+    def seen(self, login, method, shift=None, *args, **kwargs):
+        """The same on the schedule, for employees."""
+        ids = [[shift.id * 2]] if shift else []
+        return self.call(login, "pan.planning.schedule", method, *ids, *args, **kwargs)
+
     def test_nobody_writes(self):
         values = {
             "resource_id": self.people["ann"].id,
@@ -89,6 +94,15 @@ class TestRpc(HttpCase):
                 self.assertEqual(
                     self.shift(login, "action_reset_to_draft", shift.ids), "AccessError"
                 )
+                self.assertEqual(
+                    self.seen(login, "write", shift, {"note": "Hi"}), "AccessError"
+                )
+                self.assertEqual(self.seen(login, "unlink", shift), "AccessError")
+            self.assertEqual(self.seen(login, "create", None, [values]), "AccessError")
+            self.assertEqual(
+                self.call(login, "resource.resource", "action_pan_new_employee"),
+                "AccessError",
+            )
             context = {"pan_gantt_scale": "week", "pan_gantt_first_day": "2030-01-07"}
             self.assertEqual(
                 self.shift(login, "action_copy_previous_week", [], context=context),
@@ -108,31 +122,31 @@ class TestRpc(HttpCase):
             "_start_repeat",
         ):
             self.assertEqual(self.shift("ann", method, self.mine.ids), "AccessError")
+        self.assertEqual(
+            self.seen("ann", "_claim_mine", self.mine, "is_mine", ""), "AccessError"
+        )
 
     def test_reads_only_what_is_theirs(self):
         self.assertEqual(
-            {row["id"] for row in self.shift("ann", "search_read", [], ["id"])},
-            {self.mine.id, self.free.id},
+            {row["id"] for row in self.seen("ann", "search_read", None, [], ["id"])},
+            {self.mine.id * 2, self.free.id * 2},
         )
+        self.assertEqual(self.seen("ann", "read", self.bobs, ["start"]), "AccessError")
+        self.assertEqual(self.seen("ann", "read", self.draft, ["start"]), [])
+        for name in ("shift_id", "planner_note"):
+            self.assertNotIn(name, self.seen("ann", "read", self.mine)[0])
+        for method, args in (
+            ("read", [["shift_id"]]),
+            ("search_count", [[("shift_id.planner_note", "=", "Secret")]]),
+            ("search", [[], 0, 1, "shift_id"]),
+        ):
+            shift = self.mine if method == "read" else None
+            self.assertEqual(self.seen("ann", method, shift, *args), "AccessError")
         self.assertEqual(
-            self.shift("ann", "read", self.bobs.ids, ["start"]), "AccessError"
+            self.seen("portal", "search_read", None, [], ["id"]), "AccessError"
         )
-        self.assertEqual(
-            self.shift("ann", "read", self.draft.ids, ["start"]), "AccessError"
-        )
-        self.assertEqual(
-            self.shift("ann", "read", self.mine.ids, ["planner_note"]), "AccessError"
-        )
-        self.assertEqual(
-            self.shift("ann", "search_count", [("planner_note", "=", "Secret")]),
-            "AccessError",
-        )
-        for order in ("planner_note", "sent_resource_id"):
-            self.assertEqual(
-                self.shift("ann", "search", [], order=order), "AccessError"
-            )
-        self.assertEqual(self.shift("portal", "search_read", [], ["id"]), "AccessError")
         for model in (
+            "shift",
             "repeat",
             "sending",
             "sending.line",
@@ -157,34 +171,55 @@ class TestRpc(HttpCase):
             "last_day": "",
         }
         args = ([], ["resource_id"], "start", "stop", ["resource_id"], period)
-        result = self.shift("ann", "pan_gantt_load", *args)
+        result = self.seen("ann", "pan_gantt_load", None, *args)
         self.assertEqual(
-            {record["id"] for record in result["records"]}, {self.mine.id, self.free.id}
+            {record["id"] for record in result["records"]},
+            {self.mine.id * 2, self.free.id * 2},
         )
         self.assertIsNone(result["rows"])
-        self.assertEqual(self.shift("portal", "pan_gantt_load", *args), "AccessError")
-        hidden = ([], ["planner_note"], *args[2:])
-        self.assertEqual(self.shift("ann", "pan_gantt_load", *hidden), "AccessError")
+        for login in ("ann", "portal"):
+            self.assertEqual(self.shift(login, "pan_gantt_load", *args), "AccessError")
+        self.assertEqual(
+            self.seen("portal", "pan_gantt_load", None, *args), "AccessError"
+        )
+        hidden = ([], ["shift_id"], *args[2:])
+        self.assertEqual(
+            self.seen("ann", "pan_gantt_load", None, *hidden), "AccessError"
+        )
+
+    def test_a_change_is_not_there_before_it_is_published(self):
+        self.mine.write({"note": "Not yet", "resource_id": self.people["bob"].id})
+        self.free.unlink()
+        self.env.flush_all()
+        fields_ = ["note", "resource_id"]
+        rows = self.seen("ann", "search_read", None, [], fields_)
+        self.assertEqual(
+            [
+                (row["note"], row["resource_id"] and row["resource_id"][1])
+                for row in rows
+            ],
+            [(False, "ann")],
+        )
+        rows = self.seen("bob", "search_read", None, [], ["id"])
+        self.assertEqual([row["id"] for row in rows], [self.bobs.id * 2])
 
     def test_acts_only_for_themselves(self):
         self.env.company.pan_planning_change = "swap"
-        self.assertEqual(
-            self.shift("ann", "action_ask_swap", self.bobs.ids), "AccessError"
-        )
-        self.assertEqual(self.shift("ann", "action_take", self.bobs.ids), "AccessError")
-        self.assertEqual(
-            self.shift("portal", "action_take", self.free.ids), "AccessError"
-        )
-        self.assertIs(self.shift("ann", "action_take", self.free.ids), True)
+        self.assertEqual(self.seen("ann", "action_ask_swap", self.bobs), "AccessError")
+        self.assertEqual(self.seen("ann", "action_take", self.bobs), "AccessError")
+        for name in (
+            "action_take",
+            "action_ask_swap",
+            "action_keep",
+            "action_give_back",
+        ):
+            self.assertEqual(self.seen("portal", name, self.free), "AccessError")
+        self.assertIs(self.seen("ann", "action_take", self.free), True)
         self.assertEqual(self.free.resource_id, self.people["ann"])
         self.assertEqual(
-            self.shift("ann", "action_take", self.free.ids),
-            "UserError",
-            "a second click",
+            self.seen("ann", "action_take", self.free), "UserError", "a second click"
         )
-        self.assertIs(self.shift("ann", "action_ask_swap", self.mine.ids), True)
-        self.assertEqual(
-            self.shift("bob", "action_ask_swap", self.mine.ids), "UserError"
-        )
-        self.assertEqual(self.shift("bob", "action_keep", self.mine.ids), "UserError")
+        self.assertIs(self.seen("ann", "action_ask_swap", self.mine), True)
+        self.assertEqual(self.seen("bob", "action_ask_swap", self.mine), "UserError")
+        self.assertEqual(self.seen("bob", "action_keep", self.mine), "UserError")
         self.assertEqual(self.mine.resource_id, self.people["ann"])

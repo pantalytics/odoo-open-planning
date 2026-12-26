@@ -12,6 +12,7 @@
                     <tr t-foreach="section[1]" t-as="line">
                         <td style="padding: 6px 8px 6px 0; border-top: 1px solid #ddd; vertical-align: top;">
                             <span t-out="line['times']" />
+                            <div t-if="line.get('was')" style="color: #666;">Was: <t t-out="line['was']" /></div>
                             <div t-if="line['note']" style="color: #666; white-space: pre-line;" t-out="line['note']" />
                         </td>
                         <td style="padding: 6px 0; border-top: 1px solid #ddd; vertical-align: top;" t-out="line['role'] or ''" />

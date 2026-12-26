@@ -15,7 +15,7 @@ WEEK = {
 @tagged("post_install", "-at_install")
 class TestGantt(PlanningCase):
     def load(self, user=None, domain=(), group_by="resource_id", period=WEEK):
-        shifts = self.Shift.with_user(user or self.planner)
+        shifts = self.seen(user) if user else self.Shift
         return shifts.pan_gantt_load(
             list(domain), ["resource_id"], "start", "stop", [group_by], period
         )

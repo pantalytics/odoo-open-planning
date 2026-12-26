@@ -10,7 +10,7 @@ from .common import PlanningCase
 @tagged("post_install", "-at_install")
 class TestEmployee(PlanningCase):
     def as_ann(self, shift):
-        return shift.with_user(self.ann.user_id)
+        return self.seen(self.ann, shift)
 
     def test_sees_own_and_open_ones_that_are_published(self):
         mine = self.published(self.ann, "2030-01-07 08:00", "17:00")
@@ -18,10 +18,11 @@ class TestEmployee(PlanningCase):
         bobs = self.published(self.bob, "2030-01-07 08:00", "17:00")
         self.shift(self.ann, "2030-01-09 08:00", "17:00")
         self.shift(None, "2030-01-09 08:00", "17:00")
-        Shift = self.env["pan.planning.shift"].with_user(self.ann.user_id)
-        self.assertEqual(Shift.search([]), mine | free)
+        self.assertEqual(self.seen(self.ann).search([]), self.as_ann(mine | free))
         self.company.pan_planning_open_all = True
-        self.assertEqual(Shift.search([]), mine | free | bobs)
+        self.assertEqual(
+            self.seen(self.ann).search([]), self.as_ann(mine | bobs | free)
+        )
 
     def test_the_menu_everybody(self):
         menu = self.env.ref("pan_planning.menu_everybody")
@@ -42,9 +43,11 @@ class TestEmployee(PlanningCase):
             (shift.resource_id, shift.state, shift.to_resend),
             (self.ann, "published", False),
         )
-        self.assertFalse(mails)
+        self.assertEqual(
+            [mail.email_to for mail in mails if mail.email_to], [], "nobody lost it"
+        )
         with self.assertRaises(UserError):
-            shift.with_user(self.bob.user_id).action_take()
+            self.seen(self.bob, shift).action_take()
         self.assertEqual(shift.resource_id, self.ann)
         with self.assertRaises(UserError):
             self.wizard_finds_nothing()
@@ -93,16 +96,18 @@ class TestEmployee(PlanningCase):
         self.as_ann(shift).action_ask_swap()
         self.assertEqual(shift.resource_id, self.ann, "hers until somebody takes it")
         with self.mails() as mails:
-            shift.with_user(self.bob.user_id).action_take()
+            self.seen(self.bob, shift).action_take()
         self.assertEqual((shift.resource_id, shift.swap_requested), (self.bob, False))
-        self.assertEqual([mail.email_to for mail in mails], ["ann@example.com"])
+        self.assertEqual(
+            [mail.email_to for mail in mails if mail.email_to], ["ann@example.com"]
+        )
 
     def test_keep(self):
         self.company.pan_planning_change = "swap"
         shift = self.published(self.ann, "2030-01-07 08:00", "17:00")
         self.as_ann(shift).action_ask_swap()
         with self.assertRaises(UserError):
-            shift.with_user(self.bob.user_id).action_keep()
+            self.seen(self.bob, shift).action_keep()
         self.as_ann(shift).action_keep()
         self.assertFalse(shift.swap_requested)
 
@@ -118,23 +123,71 @@ class TestEmployee(PlanningCase):
             self.assertRaises(AccessError),
             mute_logger("odoo.addons.base.models.ir_rule"),
         ):
-            later.with_user(self.bob.user_id).action_give_back()
+            self.seen(self.bob, later).action_give_back()
         self.as_ann(later).action_give_back()
         self.assertFalse(later.resource_id)
         self.assertEqual((later.state, later.role_id), ("published", self.bar))
+
+    def told(self, act):
+        """Who Odoo tells what, while something is done."""
+        before = self.env["mail.notification"].search([])
+        act()
+        found = self.env["mail.notification"].search([]) - before
+        return [(note.res_partner_id, note.mail_message_id.subject) for note in found]
+
+    def test_the_planner_hears_of_it(self):
+        self.company.pan_planning_change = "swap"
+        shift = self.published(self.ann, "2030-01-07 08:00", "17:00")
+        self.bob.pan_role_ids |= self.bar
+        when = "the shift of Monday 7 January, 08:00 AM - 05:00 PM"
+        planner = self.planner.partner_id
+        self.assertEqual(
+            self.told(self.as_ann(shift).action_ask_swap),
+            [(planner, f"Ann asks to swap {when}")],
+        )
+        self.assertEqual(
+            self.told(self.seen(self.bob, shift).action_take),
+            [(planner, f"Bob took {when}")],
+        )
+        self.company.pan_planning_change = "give_back"
+        self.assertEqual(
+            self.told(self.seen(self.bob, shift).action_give_back),
+            [(planner, f"Bob gave back {when}")],
+        )
+
+    def test_without_a_maker_the_one_who_published_hears_it_or_all_planners(self):
+        self.company.pan_planning_change = "give_back"
+        other = self.make_user("other", "pan_planning.group_planner")
+        self.Shift = self.Shift.with_user(other)
+        shift = self.shift(self.ann, "2030-01-07 08:00", "17:00")
+        second = self.shift(self.ann, "2030-01-08 08:00", "17:00")
+        shift.with_user(self.planner)._publish()
+        other.active = False
+        planner = self.planner.partner_id
+        found = self.told(self.as_ann(shift).action_give_back)
+        self.assertEqual([who for who, __ in found], [planner])
+        self.env["pan.planning.sending"].search([]).unlink()
+        second.write({"state": "published"})
+        found = self.told(self.as_ann(second).action_give_back)
+        self.assertIn(planner, [who for who, __ in found])
 
     def test_does_not_see_why_or_what_the_planner_wrote(self):
         shift = self.published(
             self.ann, "2030-01-07 08:00", "17:00", planner_note="Late twice"
         )
         self.leave(self.ann, "2030-01-07 00:00", "2030-01-08 00:00")
-        with self.assertRaises(AccessError):
-            self.as_ann(shift).read(["planner_note"])
         Shift = self.env["pan.planning.shift"].with_user(self.ann.user_id)
+        with (
+            self.assertRaises(AccessError),
+            mute_logger("odoo.addons.base.models.ir_model"),
+        ):
+            Shift.search([])
         with self.assertRaises(AccessError):
-            Shift.search([("planner_note", "ilike", "late")])
-        self.assertFalse(self.as_ann(shift).conflict)
-        self.assertFalse(Shift.search([("has_conflict", "=", True)]))
+            self.as_ann(shift).read(["shift_id"])
+        self.assertFalse(
+            self.env["pan.planning.shift"].with_user(self.ann.user_id)._sees_conflicts()
+        )
+        self.assertFalse({"planner_note", "conflict"} & set(self.as_ann(shift)._fields))
         self.assertTrue(shift.is_on_leave)
 
     def test_the_planner_stays_in_the_company(self):
@@ -173,10 +226,9 @@ class TestEmployee(PlanningCase):
             "action_ask_swap",
             "action_keep",
             "action_give_back",
-            "action_publish",
         ):
             with (
                 self.assertRaises(AccessError),
                 mute_logger("odoo.addons.base.models.ir_model"),
             ):
-                getattr(shift.with_user(portal), name)()
+                getattr(self.seen(portal, shift), name)()

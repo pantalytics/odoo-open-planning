@@ -34,6 +34,18 @@ class ResourceResource(models.Model):
             if resource.pan_default_role_id not in resource.pan_role_ids:
                 resource.pan_default_role_id = resource.pan_role_ids[:1]
 
+    @api.model
+    def action_pan_new_employee(self):
+        """A person to plan is an employee; making one needs the right to do so in Employees."""
+        self.env["hr.employee"].check_access("create")
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("New Employee"),
+            "res_model": "hr.employee",
+            "views": [(False, "form")],
+            "target": "current",
+        }
+
     def write(self, vals):
         leaving = (
             self.filtered("active") if vals.get("active") is False else self.browse()
@@ -42,6 +54,8 @@ class ResourceResource(models.Model):
         if leaving:
             # What somebody who is gone still had to do is open again.
             shifts = self.env["pan.planning.shift"].sudo()
+            # It is still what its repeat says: who takes over the repeat gets it too.
+            shifts = shifts.with_context(pan_planning_generating=True)
             shifts.search(
                 [
                     ("resource_id", "in", leaving.ids),
@@ -52,10 +66,15 @@ class ResourceResource(models.Model):
                     "resource_id": False,
                     "state": "draft",
                     "swap_requested": False,
-                    "sent_resource_id": False,
                 }
             )
         return result
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_pan_forget(self):
+        """Nobody can be told any more that a shift went to somebody else."""
+        shifts = self.env["pan.planning.shift"].sudo()
+        shifts.search([("sent_resource_id", "in", self.ids)])._forget_sent()
 
     def _pan_get_leaves(self, start, stop):
         """Time off and closing days: ``{resource id: [(start, stop, reason)]}``, moments in UTC."""

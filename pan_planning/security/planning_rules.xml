@@ -7,12 +7,16 @@
         <field name="model_id" ref="model_pan_planning_shift" />
         <field name="domain_force">[("company_id", "in", company_ids)]</field>
     </record>
-    <record id="rule_shift_user" model="ir.rule">
-        <field name="name">Shifts: own, open and shared ones that are published</field>
-        <field name="model_id" ref="model_pan_planning_shift" />
+    <record id="rule_schedule_company" model="ir.rule">
+        <field name="name">Schedule: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_schedule" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_schedule_user" model="ir.rule">
+        <field name="name">Schedule: own, open and shared shifts</field>
+        <field name="model_id" ref="model_pan_planning_schedule" />
         <field name="groups" eval="[Command.link(ref('base.group_user'))]" />
         <field name="domain_force">[
-            ("state", "=", "published"),
             "|", "|", "|",
             ("user_id", "=", user.id),
             ("resource_id", "=", False),
@@ -20,9 +24,9 @@
             ("company_id.pan_planning_open_all", "=", True),
         ]</field>
     </record>
-    <record id="rule_shift_planner" model="ir.rule">
-        <field name="name">Shifts: planners all</field>
-        <field name="model_id" ref="model_pan_planning_shift" />
+    <record id="rule_schedule_planner" model="ir.rule">
+        <field name="name">Schedule: planners all</field>
+        <field name="model_id" ref="model_pan_planning_schedule" />
         <field name="groups" eval="[Command.link(ref('group_planner'))]" />
         <field name="domain_force">[(1, "=", 1)]</field>
     </record>

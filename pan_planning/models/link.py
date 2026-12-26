@@ -9,7 +9,7 @@ from odoo.tools import consteq
 
 
 class PlanningLink(models.Model):
-    """The published shifts of one person, for who has the link. It shows, it does not change anything."""
+    """The schedule of one person, as it was sent, for who has the link. It shows, it does not change anything."""
 
     _name = "pan.planning.link"
     _description = "Schedule Link"
@@ -24,7 +24,12 @@ class PlanningLink(models.Model):
         domain="[('resource_type', '=', 'user')]",
     )
     company_id = fields.Many2one(
-        "res.company", required=True, default=lambda self: self.env.company, index=True
+        "res.company",
+        compute="_compute_company_id",
+        store=True,
+        required=True,
+        precompute=True,
+        index=True,
     )
     token = fields.Char(
         copy=False,
@@ -45,6 +50,13 @@ class PlanningLink(models.Model):
     state = fields.Selection(
         [("open", "Open"), ("ended", "Ended")], compute="_compute_state"
     )
+
+    @api.depends("resource_id")
+    def _compute_company_id(self):
+        for link in self:
+            link.company_id = (
+                link.resource_id.company_id or link.company_id or self.env.company
+            )
 
     @api.depends("token")
     def _compute_url(self):
@@ -103,11 +115,10 @@ class PlanningLink(models.Model):
     def _get_shifts(self):
         self.ensure_one()
         now = fields.Datetime.now()
-        return self.env["pan.planning.shift"].search(
+        return self.env["pan.planning.schedule"].search(
             [
                 ("resource_id", "=", self.resource_id.id),
                 ("company_id", "=", self.company_id.id),
-                ("state", "=", "published"),
                 ("stop", ">", now - timedelta(days=1)),
                 ("start", "<", now + timedelta(days=92)),
             ],

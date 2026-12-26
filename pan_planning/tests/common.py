@@ -103,6 +103,14 @@ class PlanningCase(TransactionCase):
         shift._publish()
         return shift
 
+    def seen(self, person, shifts=None):
+        """The schedule as a person sees it, or what they are shown as these shifts."""
+        user = person.user_id if person._name == "resource.resource" else person
+        schedule = self.env["pan.planning.schedule"].with_user(user)
+        return (
+            schedule.browse([shift.id * 2 for shift in shifts]) if shifts else schedule
+        )
+
     def leave(self, resource, start, stop, **values):
         return self.env["resource.calendar.leaves"].create(
             {

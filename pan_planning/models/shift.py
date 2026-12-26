@@ -6,17 +6,14 @@ import pytz
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
-from odoo.tools import SQL, format_datetime, format_time
+from odoo.tools import SQL
 
-from ..tools import aware, hours, to_local, to_utc
-
-PLANNER = "pan_planning.group_planner"
-# A change to one of these is something the person has to hear about.
-TOLD_FIELDS = {"start", "stop", "resource_id", "role_id", "note"}
+from ..tools import PLANNER, aware, get_times, hours, to_local, to_utc
 
 
 class PlanningShift(models.Model):
     _name = "pan.planning.shift"
+    _inherit = ["pan.planning.timeline"]
     _description = "Shift"
     _order = "start, id"
 
@@ -106,18 +103,6 @@ class PlanningShift(models.Model):
         copy=True,
     )
     swap_requested = fields.Boolean("Swap Asked", copy=False)
-    # Whom the shift was last told to, and when it was then.
-    sent_resource_id = fields.Many2one(
-        "resource.resource",
-        "Sent To",
-        copy=False,
-        readonly=True,
-        groups=PLANNER,
-        index="btree_not_null",
-    )
-    sent_start = fields.Datetime(copy=False, readonly=True, groups=PLANNER)
-    sent_stop = fields.Datetime(copy=False, readonly=True, groups=PLANNER)
-    is_mine = fields.Boolean(compute="_compute_is_mine")
     times = fields.Char("When", compute="_compute_times")
 
     _check_moments = models.Constraint(
@@ -178,18 +163,16 @@ class PlanningShift(models.Model):
             ):
                 shift.role_id = shift.resource_id.pan_default_role_id or shift.role_id
 
-    @api.depends_context("uid")
-    @api.depends("user_id")
-    def _compute_is_mine(self):
-        for shift in self:
-            shift.is_mine = shift.user_id == self.env.user
-
     @api.depends_context("tz", "lang")
     @api.depends("start", "stop")
     def _compute_times(self):
         for shift in self:
             tz = self.env.context.get("tz") or self.env.user.tz or "UTC"
-            shift.times = shift.start and shift.stop and shift._get_times(tz)
+            shift.times = (
+                shift.start
+                and shift.stop
+                and get_times(self.env, shift.start, shift.stop, tz)
+            )
 
     @api.depends("resource_id", "role_id")
     def _compute_display_name(self):
@@ -230,24 +213,6 @@ class PlanningShift(models.Model):
             or self.company_id.resource_calendar_id.tz
             or "UTC"
         )
-
-    def _get_times(self, tz, lang_code=None):
-        """When, in words: Monday 4 January, 9:00 - 17:00."""
-        self.ensure_one()
-        start, stop = (to_local(moment, tz) for moment in (self.start, self.stop))
-        time = [
-            format_time(self.env, m, tz=tz, time_format="short", lang_code=lang_code)
-            for m in (self.start, self.stop)
-        ]
-        day = format_datetime(
-            self.env, self.start, tz=tz, dt_format="EEEE d MMMM", lang_code=lang_code
-        )
-        if (stop - start) < timedelta(days=1):
-            return f"{day}, {time[0]} - {time[1]}"
-        last = format_datetime(
-            self.env, self.stop, tz=tz, dt_format="EEEE d MMMM", lang_code=lang_code
-        )
-        return f"{day}, {time[0]} - {last}, {time[1]}"
 
     # -------------------------------------------------------------------------------------------------- hours
 
@@ -351,6 +316,7 @@ class PlanningShift(models.Model):
         for shift, repeat in zip(shifts, repeats, strict=True):
             if repeat.get("is_repeated"):
                 shift._start_repeat(repeat)
+        self.env["pan.planning.schedule"].invalidate_model(flush=False)
         return shifts
 
     def write(self, vals):
@@ -372,21 +338,14 @@ class PlanningShift(models.Model):
         vals = dict(vals)
         if vals.get("resource_id") and "swap_requested" not in vals:
             vals["swap_requested"] = False
-        before = (
-            {shift: shift._get_told_values() for shift in self}
-            if TOLD_FIELDS & set(vals)
-            else {}
-        )
+        # Who says what was sent takes care of it; anything else is something people have not heard of yet.
+        is_told = "to_resend" in vals
+        if not is_told:
+            self._keep_sent()
         result = super().write(vals)
-        changed = self.filtered(
-            lambda shift: (
-                shift in before
-                and shift.state == "published"
-                and before[shift] != shift._get_told_values()
-            )
-        )
-        if changed and "to_resend" not in vals:
-            super(PlanningShift, changed).write({"to_resend": True})
+        if not is_told:
+            self._mark_changed()
+        self.env["pan.planning.schedule"].invalidate_model(flush=False)
         if not self.env.context.get("pan_planning_generating"):
             single = self.filtered(
                 lambda shift: shift.repeat_id and not shift.repeat_changed
@@ -397,10 +356,6 @@ class PlanningShift(models.Model):
                 super(PlanningShift, single).write({"repeat_changed": True})
         return result
 
-    def _get_told_values(self):
-        self.ensure_one()
-        return [self[name] for name in sorted(TOLD_FIELDS)]
-
     def copy_data(self, default=None):
         """A copy is a draft on its own."""
         default = {
@@ -410,28 +365,6 @@ class PlanningShift(models.Model):
             **(default or {}),
         }
         return super().copy_data(default)
-
-    @api.ondelete(at_uninstall=False)
-    def _unlink_tell(self):
-        """Who was told about a shift that is still to come hears that it is gone."""
-        now = fields.Datetime.now()
-        told = self.sudo().filtered(
-            lambda shift: (
-                shift.sent_resource_id and shift.sent_stop and shift.sent_stop > now
-            )
-        )
-        self.env["pan.planning.cancelled"].sudo().create(
-            [
-                {
-                    "company_id": shift.company_id.id,
-                    "resource_id": shift.sent_resource_id.id,
-                    "role_id": shift.role_id.id,
-                    "start": shift.sent_start,
-                    "stop": shift.sent_stop,
-                }
-                for shift in told
-            ]
-        )
 
     def unlink(self):
         if self.env.context.get("repeat_scope") == "later" and self.repeat_id:
@@ -454,7 +387,8 @@ class PlanningShift(models.Model):
             self.invalidate_recordset()
 
     def action_reset_to_draft(self):
-        self.write({"state": "draft", "to_resend": False})
+        """Employees keep seeing it as it was, until the planner publishes."""
+        self.write({"state": "draft"})
 
     @api.constrains("start", "stop")
     def _check_length(self):

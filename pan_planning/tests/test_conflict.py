@@ -113,6 +113,50 @@ class TestConflict(PlanningCase):
         night = self.shift(self.ann, "2030-01-13 22:00", "2030-01-14 06:00")
         self.assertIn("is_over_contract", self.flags(night))
 
+    def test_the_week_is_that_of_the_person_not_of_utc(self):
+        """Sunday evening in New York is Monday in UTC, and Monday morning in Tokyo is Sunday."""
+        for name, tz, day, clock in (
+            ("York", "America/New_York", 13, ("20:00", "22:00")),
+            ("Toki", "Asia/Tokyo", 7, ("06:00", "08:00")),
+        ):
+            with self.subTest(tz):
+                person = self.make_person(name, tz=tz)
+                person.write(
+                    {"tz": tz, "calendar_id": self.calendar.copy({"tz": tz}).id}
+                )
+
+                def make(day, start, stop, person=person, tz=tz):
+                    return self.Shift.create(
+                        {
+                            "resource_id": person.id,
+                            "start": self.at(f"2030-01-{day:02} {start}", tz),
+                            "stop": self.at(f"2030-01-{day:02} {stop}", tz),
+                        }
+                    )
+
+                for each in range(7, 12):
+                    make(each, "08:00", "17:00")
+                extra = make(day, *clock)
+                next_week = make(14, "08:00", "17:00")
+                # Alone, as in a form: the rest of the week has to be looked up.
+                self.assertIn("is_over_contract", self.flags(extra))
+                self.assertNotIn("is_over_contract", self.flags(next_week))
+
+    def test_a_machine_has_no_contract(self):
+        machine = self.env["resource.resource"].create(
+            {
+                "name": "Lathe",
+                "resource_type": "material",
+                "company_id": self.company.id,
+                "calendar_id": self.calendar.id,
+            }
+        )
+        shifts = [
+            self.shift(machine, f"2030-01-{day:02} 08:00", "17:00")
+            for day in range(7, 13)
+        ]
+        self.assertNotIn("is_over_contract", self.flags(shifts[0]))
+
     def test_a_form_shows_it_before_it_is_saved(self):
         self.shift(self.ann, "2030-01-07 08:00", "12:00")
         draft = self.Shift.new(

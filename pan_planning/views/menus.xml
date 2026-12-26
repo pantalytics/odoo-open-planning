@@ -21,6 +21,7 @@
         <menuitem id="menu_settings" name="Settings" action="action_settings" sequence="10" groups="base.group_system" />
         <menuitem id="menu_roles" action="action_role" sequence="20" />
         <menuitem id="menu_templates" action="action_template" sequence="30" />
-        <menuitem id="menu_resources" action="action_resource" sequence="40" />
+        <menuitem id="menu_employees" action="action_employee" sequence="40" />
+        <menuitem id="menu_materials" action="action_material" sequence="50" />
     </menuitem>
 </odoo>

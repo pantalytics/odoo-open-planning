@@ -3,7 +3,7 @@
      License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
 <odoo>
     <record id="shift_employee_kanban" model="ir.ui.view">
-        <field name="model">pan.planning.shift</field>
+        <field name="model">pan.planning.schedule</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
             <kanban string="My Schedule" highlight_color="color" create="0" edit="0" delete="0" default_order="start" class="o_kanban_mobile">
@@ -35,7 +35,7 @@
     </record>
 
     <record id="shift_employee_list" model="ir.ui.view">
-        <field name="model">pan.planning.shift</field>
+        <field name="model">pan.planning.schedule</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
             <list string="My Schedule" create="0" edit="0" delete="0" default_order="start">
@@ -58,7 +58,7 @@
     </record>
 
     <record id="shift_employee_form" model="ir.ui.view">
-        <field name="model">pan.planning.shift</field>
+        <field name="model">pan.planning.schedule</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
             <form string="Shift" create="0" edit="0" delete="0">
@@ -89,7 +89,7 @@
     </record>
 
     <record id="shift_employee_calendar" model="ir.ui.view">
-        <field name="model">pan.planning.shift</field>
+        <field name="model">pan.planning.schedule</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
             <calendar string="My Schedule" date_start="start" date_stop="stop" color="role_id" mode="week" create="0" edit="0" delete="0" form_view_id="%(shift_employee_form)d">
@@ -101,17 +101,17 @@
     </record>
 
     <record id="shift_employee_gantt" model="ir.ui.view">
-        <field name="model">pan.planning.shift</field>
+        <field name="model">pan.planning.schedule</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
-            <pan_gantt string="Everybody" date_start="start" date_stop="stop" default_group_by="resource_id" default_scale="week" color="color" label="resource_id,role_id" show_time="1" create="0" edit="0" delete="0" form_view_id="%(shift_employee_form)d">
+            <pan_gantt string="Everybody" date_start="start" date_stop="stop" default_group_by="resource_id" default_scale="week" week_start="1" color="color" label="resource_id,role_id" show_time="1" create="0" edit="0" delete="0" form_view_id="%(shift_employee_form)d">
                 <field name="note" />
             </pan_gantt>
         </field>
     </record>
 
     <record id="shift_employee_search" model="ir.ui.view">
-        <field name="model">pan.planning.shift</field>
+        <field name="model">pan.planning.schedule</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
             <search string="Shifts">
@@ -131,10 +131,10 @@
     <record id="action_my_schedule" model="ir.actions.act_window">
         <field name="name">My Schedule</field>
         <field name="path">my-schedule</field>
-        <field name="res_model">pan.planning.shift</field>
+        <field name="res_model">pan.planning.schedule</field>
         <field name="view_mode">calendar,kanban,list,form</field>
         <field name="mobile_view_mode">kanban</field>
-        <field name="domain">[("user_id", "=", uid), ("state", "=", "published")]</field>
+        <field name="domain">[("user_id", "=", uid)]</field>
         <field name="context">{"search_default_from_today": 1}</field>
         <field name="search_view_id" ref="shift_employee_search" />
         <field name="view_ids" eval="[Command.clear(),
@@ -148,9 +148,9 @@
     <record id="action_open_shifts" model="ir.actions.act_window">
         <field name="name">Open Shifts</field>
         <field name="path">open-shifts</field>
-        <field name="res_model">pan.planning.shift</field>
+        <field name="res_model">pan.planning.schedule</field>
         <field name="view_mode">kanban,list,form</field>
-        <field name="domain">[("state", "=", "published"), "|", ("resource_id", "=", False), ("swap_requested", "=", True)]</field>
+        <field name="domain">["|", ("resource_id", "=", False), ("swap_requested", "=", True)]</field>
         <field name="context">{"search_default_from_today": 1}</field>
         <field name="search_view_id" ref="shift_employee_search" />
         <field name="view_ids" eval="[Command.clear(),
@@ -163,10 +163,9 @@
     <record id="action_everybody" model="ir.actions.act_window">
         <field name="name">Everybody</field>
         <field name="path">everybody</field>
-        <field name="res_model">pan.planning.shift</field>
+        <field name="res_model">pan.planning.schedule</field>
         <field name="view_mode">pan_gantt,list,form</field>
         <field name="mobile_view_mode">pan_gantt</field>
-        <field name="domain">[("state", "=", "published")]</field>
         <field name="search_view_id" ref="shift_employee_search" />
         <field name="view_ids" eval="[Command.clear(),
             Command.create({'view_mode': 'pan_gantt', 'view_id': ref('shift_employee_gantt'), 'sequence': 1}),

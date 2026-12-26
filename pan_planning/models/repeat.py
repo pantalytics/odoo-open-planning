@@ -17,7 +17,7 @@ BATCH = 200
 
 
 class PlanningRepeat(models.Model):
-    """What repeated shifts have in common. Occurrence 0 is the first shift; every other one is counted from it
+    """What repeated shifts have in common. Every occurrence is counted from the first start
     by the clock of ``tz``, so a shift of the 31st comes back on the 31st after a short month."""
 
     _name = "pan.planning.repeat"
@@ -40,6 +40,10 @@ class PlanningRepeat(models.Model):
     repeat_number = fields.Integer("Number")
     first_start = fields.Datetime(required=True)
     first_stop = fields.Datetime(required=True)
+    first_step = fields.Integer(
+        default=0,
+        help="How many units after the first start occurrence 0 is, for a repeat that goes on with another one.",
+    )
     last_index = fields.Integer(default=0, help="The last occurrence that was made.")
     next_start = fields.Datetime(
         index=True, help="The next occurrence to make; empty when there is none."
@@ -71,7 +75,9 @@ class PlanningRepeat(models.Model):
     def _get_occurrence(self, index):
         """Start and stop in UTC of an occurrence, or None when the repeat has ended before it."""
         self.ensure_one()
-        step = relativedelta(**{f"{self.repeat_unit}s": self.repeat_interval * index})
+        step = relativedelta(
+            **{f"{self.repeat_unit}s": self.first_step + self.repeat_interval * index}
+        )
         start, stop = (
             to_local(moment, self.tz) for moment in (self.first_start, self.first_stop)
         )

@@ -11,6 +11,7 @@
                 date_stop="stop"
                 default_group_by="resource_id"
                 default_scale="week"
+                week_start="1"
                 color="color"
                 capacity="allocated_hours"
                 label="resource_id,role_id"
@@ -41,7 +42,7 @@
             <form string="Shift">
                 <header>
                     <button name="action_publish" type="object" string="Publish" class="btn-primary" invisible="not id or (state != 'draft' and not to_resend)" data-hotkey="q" />
-                    <button name="action_reset_to_draft" type="object" string="Reset to Draft" invisible="state == 'draft'" />
+                    <button name="action_reset_to_draft" type="object" string="Reset to Draft" invisible="state == 'draft'" confirm="Employees keep seeing this shift until you publish. Reset it to draft?" />
                     <field name="state" widget="statusbar" />
                 </header>
                 <field name="has_conflict" invisible="1" />

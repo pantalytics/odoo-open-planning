@@ -3,7 +3,7 @@
 from odoo import http
 from odoo.http import request
 
-from ..tools import to_local
+from ..tools import get_times, to_local
 
 
 class PlanningController(http.Controller):
@@ -19,20 +19,23 @@ class PlanningController(http.Controller):
         link = request.env["pan.planning.link"]._get_by_token(token)
         if not link:
             raise request.not_found()
-        lang = (
-            link.resource_id.user_id.lang or link.company_id.partner_id.lang or "en_US"
-        )
+        lang = link.resource_id._pan_get_lang(link.company_id)
+        # The words of the page itself too.
+        request.update_context(lang=lang)
         tz = link.resource_id.tz or "UTC"
         shifts = link.with_context(lang=lang)._get_shifts()
         response = request.render(
             "pan_planning.schedule_page",
             {
+                "html_data": {"lang": lang.replace("_", "-")},
                 "name": link.resource_id.name,
                 "company": link.company_id,
                 "tz": tz,
                 "shifts": [
                     {
-                        "times": shift._get_times(tz, lang),
+                        "times": get_times(
+                            shift.env, shift.start, shift.stop, tz, lang
+                        ),
                         "week": to_local(shift.start, tz).isocalendar().week,
                         "role": shift.role_id.name,
                         "note": shift.note,

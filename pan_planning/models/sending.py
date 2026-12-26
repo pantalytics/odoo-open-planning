@@ -41,7 +41,8 @@ class PlanningSendingLine(models.Model):
 
 
 class PlanningCancelled(models.Model):
-    """A shift somebody was told about and that was deleted: the next sending tells them."""
+    """A shift somebody was told about and that was deleted: it stays on their schedule until the next sending tells
+    them."""
 
     _name = "pan.planning.cancelled"
     _description = "Deleted Shift to Tell About"
@@ -54,3 +55,6 @@ class PlanningCancelled(models.Model):
     role_id = fields.Many2one("pan.planning.role", ondelete="set null")
     start = fields.Datetime(required=True)
     stop = fields.Datetime(required=True)
+    note = fields.Text()
+    allocated_hours = fields.Float("Hours")
+    properties = fields.Json()

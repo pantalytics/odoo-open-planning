@@ -83,13 +83,11 @@ class PlanningPublish(models.TransientModel):
     def _compute_counts(self):
         for wizard in self:
             shifts, cancelled = wizard._get_shifts(), wizard._get_cancelled()
-            now = fields.Datetime.now()
-            people = shifts.filtered(lambda shift: shift.stop > now).resource_id
-            people |= shifts.filtered(
-                lambda shift: shift.sent_stop and shift.sent_stop > now
-            ).sent_resource_id
-            people |= cancelled.resource_id
-            people = people.filtered(lambda resource: resource.resource_type == "user")
+            people = (
+                self.env["resource.resource"]
+                .union(*shifts._get_news(cancelled))
+                .filtered(lambda resource: resource.resource_type == "user")
+            )
             wizard.shift_count = len(shifts)
             wizard.open_count = len(
                 shifts.filtered(lambda shift: not shift.resource_id)

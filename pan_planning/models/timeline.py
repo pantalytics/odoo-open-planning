@@ -7,7 +7,7 @@ import pytz
 from odoo import api, models
 from odoo.fields import Domain
 
-from .shift import PLANNER
+from ..tools import PLANNER
 
 # Which field of a resource a filter on shifts is about.
 RESOURCE_FIELDS = {
@@ -24,10 +24,11 @@ RESOURCE_FIELDS = {
 }
 
 
-class PlanningShift(models.Model):
+class PlanningTimeline(models.AbstractModel):
     """The timeline: rows for who can be planned, with their hours and when they are not there."""
 
-    _inherit = "pan.planning.shift"
+    _name = "pan.planning.timeline"
+    _description = "Planning Timeline"
 
     def _sees_everybody(self):
         return self.env.user.has_group(PLANNER) or any(

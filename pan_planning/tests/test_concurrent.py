@@ -177,7 +177,7 @@ class TestConcurrent(BaseCase):
         ids = self.make_shifts(resource_id=False, state="published")
 
         def take(env):
-            return env["pan.planning.shift"].browse(ids).action_take()
+            return env["pan.planning.schedule"].browse(ids[0] * 2).action_take()
 
         results = self.together(*((uid, take) for uid in self.user_ids))
         self.assertEqual(sum(result is True for result in results), 1, results)
@@ -190,7 +190,9 @@ class TestConcurrent(BaseCase):
             self.make_shifts(resource_id=False, state="published") for __ in range(2)
         )
         takes = [
-            lambda env, ids=ids: env["pan.planning.shift"].browse(ids).action_take()
+            lambda env, ids=ids: (
+                env["pan.planning.schedule"].browse(ids[0] * 2).action_take()
+            )
             for ids in (first, second)
         ]
         results = self.together(*((self.user_ids[0], take) for take in takes))

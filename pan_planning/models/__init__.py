@@ -6,12 +6,14 @@ from . import resource_resource
 from . import hr_employee
 from . import repeat
 from . import sending
+from . import timeline
 from . import shift
+from . import shift_sent
 from . import shift_conflict
-from . import shift_gantt
 from . import shift_repeat
 from . import shift_copy
 from . import shift_send
-from . import shift_employee
+from . import schedule
+from . import planner
 from . import link
 from . import ir_ui_menu

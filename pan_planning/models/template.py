@@ -3,6 +3,7 @@
 from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
+from odoo.fields import Domain
 from odoo.tools import format_duration
 
 
@@ -11,7 +12,7 @@ class PlanningTemplate(models.Model):
     _description = "Shift Template"
     _order = "sequence, id"
 
-    name = fields.Char(compute="_compute_name")
+    name = fields.Char(compute="_compute_name", search="_search_name")
     sequence = fields.Integer(default=10)
     active = fields.Boolean(default=True)
     role_id = fields.Many2one("pan.planning.role", "Role", index="btree_not_null")
@@ -40,6 +41,21 @@ class PlanningTemplate(models.Model):
             template.name = (
                 f"{name} {template.role_id.name}" if template.role_id else name
             )
+
+    @api.model
+    def _search_name(self, operator, value):
+        """The name is made of the times and the role, in the language of who reads it; there are a few dozen at most."""
+        if operator in Domain.NEGATIVE_OPERATORS:
+            return NotImplemented
+        templates = self.with_context(active_test=False).search([])
+        field = self._fields["name"]
+        return Domain(
+            "id",
+            "in",
+            templates.filtered(
+                field.filter_function(templates, "name", operator, value)
+            ).ids,
+        )
 
     @api.depends("name")
     def _compute_display_name(self):
