@@ -41,6 +41,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P23 | Planner | Types in the field for a template | Finds it by time or role | must | unit |
 | P24 | Planner | Adds a person from Planning | Made in Employees; machines have a list of their own | | unit |
 | P20 | Planner | Prints the week | One page to hang on the wall | | todo |
+| P26 | Planner | Drags a shift that somebody else changed meanwhile | Refused, and the timeline shows it as it is now | must | E28, js, unit, both |
 
 ## Conflicts
 
@@ -95,6 +96,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | U14 | Planner | Somebody takes, gives back or asks to swap | Told in Odoo or by mail, once | must | unit |
 | U09 | Employee | Reads the mail in Outlook, Gmail, a phone | Looks right | must | todo |
 | U10 | Planner | Looks up what was sent to whom | A list per sending | | unit |
+| U15 | Planner | Deletes a published shift | The row of that person says that it was not sent | | unit |
 
 ## Employees
 
@@ -113,6 +115,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | M11 | Stranger | Opens an ended, withdrawn or guessed link | Not found | must | E19, http |
 | M12 | Employee | Puts the schedule in their own calendar app | Follows changes | | ✗: not built |
 | M13 | Portal user | Opens Planning | Nothing there | must | http |
+| M14 | Employee | Opens My Schedule on a desk, with shifts from next week on | Their coming shifts | must | E29 |
 
 ## Rights over RPC
 
@@ -139,3 +142,6 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | A07 | Planner | Plans a shift on a task | Hours on the task and the project, next to the worked ones in a report; the employee sees both names | | E26, unit |
 | A08 | Planner | Opens To Plan | Services of confirmed orders until all their hours are planned; planned hours on the order | | E25, unit |
 | A06 | Admin | Moves an Enterprise database here | Nothing lost | must | todo: Migrate's part |
+| A09 | Planner | Presses Plan in To Plan | On the delivery date, else the next working day, for the hours to plan | | E25, unit |
+| A10 | Planner | Has shifts for an order that is cancelled | Is told; they stay until somebody removes them | must | unit |
+| A11 | Planner | Moves a task to another project | Its shifts go along | | unit |

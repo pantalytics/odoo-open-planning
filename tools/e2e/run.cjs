@@ -402,6 +402,37 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         clean();
         return same([Math.round(x - place[0]), await said()], [0, stored]);
     });
+    await check("E28", "on two screens: what somebody else changed meanwhile is not dragged over", async () => {
+        await timeline();
+        await next(4);
+        const [mine] = await shifts([["resource_id", "=", people.Anna]]);
+        const box = await page.locator(`.o_pan_gantt_bar[data-id="${mine.id}"]`).boundingBox();
+        const other = await open(`planner-${RUN}`);
+        await other.go(`odoo/${SHIFT}/${mine.id}`);
+        await other.page.locator(".o_field_widget[name=resource_id] input").fill(`Bram ${RUN}`);
+        await other.page.locator(".o-autocomplete--dropdown-item", {hasText: `Bram ${RUN}`}).first().click();
+        await other.page.locator(".o_form_button_save").click();
+        await other.settle(500);
+        await other.close();
+        const from = [box.x + box.width / 2, box.y + box.height / 2];
+        await drag(from, [from[0] + day, from[1]]);
+        await shot("changed-meanwhile-1440");
+        const text = await page.locator(".modal, .o_notification").last().innerText();
+        const [now] = await shifts([["id", "=", mine.id]]);
+        const shown = await row("Bram").locator(`.o_pan_gantt_bar[data-id="${mine.id}"]`).count();
+        await planner.call(SHIFT, "write", [[mine.id], {resource_id: people.Anna}]);
+        clean();
+        return same([text.includes("Somebody changed this"), now.resource_id[0], now.start, shown], [true, people.Bram, mine.start, 1]);
+    });
+    await check("E29", "somebody whose shifts are weeks away sees them on a desk too", async () => {
+        const desk = await open(`anna-${RUN}`);
+        await desk.go("odoo/my-schedule");
+        const cards = await desk.page.locator(".o_kanban_record:not(.o_kanban_ghost)").count();
+        await shot("my-schedule-1440", desk);
+        const errors = clean(desk);
+        await desk.close();
+        return (cards > 0 && errors) || cards;
+    });
     // From here what the modules for Time Off, Projects and Sales add.
     await check("E24", "time off that is asked for is on the timeline, lighter, and no conflict", async () => {
         const type = await admin.create("hr.leave.type", {name: `Leave ${RUN}`, requires_allocation: false, leave_validation_type: "hr"});
@@ -432,21 +463,16 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await u.dialog().locator(".o_field_widget[name=sale_line_id]").waitFor();
         await u.dialog().locator(".o_field_widget[name=resource_id] input").fill(`Bram ${RUN}`);
         await page.locator(".o-autocomplete--dropdown-item", {hasText: `Bram ${RUN}`}).first().click();
-        const shown = new Intl.DateTimeFormat("en-US", {timeZone: "UTC", month: "2-digit", day: "2-digit", year: "numeric"}).format(new Date(monday.getTime() + 2 * 86400000));
-        for (const [name, hour] of [["start", "08:00:00"], ["stop", "17:00:00"]]) {
-            const field = u.dialog().locator(`.o_field_widget[name=${name}]`);
-            await field.locator("button, input").first().click();
-            await field.locator("input").first().fill(`${shown} ${hour}`);
-            await page.keyboard.press("Tab");
-        }
         await u.settle();
         await shot("plan-sold-1440");
         await save();
         const left = await line.count();
+        const [planned] = await planner.call(SHIFT, "search_read", [[["sale_order_id", "=", order]], ["start", "allocated_hours"]]);
+        const later = new Date(`${planned.start.replace(" ", "T")}Z`) > new Date() && planned.allocated_hours === 8;
         await u.go(`odoo/sales/${order}`);
         const button = await page.locator("button[name=action_pan_shifts]").innerText();
         await shot("order-1440");
-        return same([left, button.replace(/\s+/g, " ").trim()], [0, "08:00 / 08:00 Planned"]) === true ? clean() : [left, button];
+        return same([left, later, button.replace(/\s+/g, " ").trim()], [0, true, "08:00 / 08:00 Planned"]) === true ? clean() : [left, planned, button];
     });
     await check("E26", "a shift for a task counts on the task, and she sees the task", async () => {
         const project = await admin.create("project.project", {name: `Extension ${RUN}`, privacy_visibility: "employees"});

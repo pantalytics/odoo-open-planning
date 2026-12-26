@@ -53,7 +53,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Repeats | A person chooses up to 999 times; a longer one that is ended or changed ends on a day. Changing every shift of a repeat is This and later on its first one. Made 6 months ahead (1 to 24, per company). The 31st is the last day of a shorter month. One changed or deleted by itself stays so when later ones are changed |
 | Employees can | Nothing, ask to swap, or give back, until some days before (2). A swap stays theirs until a colleague takes it |
 | Taking an open shift | At once, without a planner's yes, when the role fits and the person is free. No role on either side fits everything |
-| Cancelled | Who had a published shift that moved to somebody else or was deleted is told at the next Publish, and sees it until then. What is over is no news |
+| Cancelled | Who had a published shift that moved to somebody else or was deleted is told at the next Publish, and sees it until then; until that Publish the row of that person says how many. What is over is no news |
 | Reset to Draft | Asks first. The shift stays on the schedule as it was sent, and the next Publish of its period sends it again: no mail when it is the same, Changed when it is not |
 | Changed | The mail says what it is and what it was. Back to what was sent is no news |
 | The planner is told | When somebody takes, gives back or asks to swap, in Odoo or by mail as their preference is: who made the shift or its repeat, else who last published, else every planner. An employee can do none of the three while a change waits to be published |
@@ -62,7 +62,12 @@ The simplest that a small company expects. Changing one is a change to this list
 | Employees and Materials | Two lists in the settings of Planning. A new person is made in Employees, and needs the right for that |
 | Language | A mail and a link are in the language of the user, else of the employee, else of the company |
 | Time off that is asked for | On the timeline, lighter; no conflict, and no fewer hours until it is approved |
-| Hours sold | A unit is an hour, days go by the ratio of the units. Only services with Plan Shifts on the product, of confirmed orders |
+| Hours sold | A unit is an hour, days go by the ratio of the units. Only services with Plan Shifts on the product, of confirmed orders. What was delivered without a shift needs none |
+| Plan, from To Plan | Starts at the first working hour of the delivery date of the order, else of the next working day, by the working hours of the company, for as many of them as there are to plan |
+| An order that is cancelled | Its shifts stay, as somebody may already be on the way: the planner is told how many are still to come, and there is a filter Order Cancelled |
+| Planned hours on a task and project | For planners and who approves timesheets: they count drafts, and on a task they are often of one person |
+| Two planners on one shift | Who drags what somebody changed meanwhile is refused, and the timeline is read again |
+| My Schedule | Opens with cards of what is coming, on a desk too: a calendar of this week is empty for who works next week |
 | Settings | Need Odoo's own Settings right, as in every app |
 | Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
 
