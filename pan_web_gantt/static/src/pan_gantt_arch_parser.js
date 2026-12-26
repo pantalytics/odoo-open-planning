@@ -36,7 +36,9 @@ export class PanGanttArchParser {
         let scales = list(attr("scales")).filter((scale) => scale in SCALES);
         scales = scales.length ? scales : Object.keys(SCALES);
         const scale = scales.includes(attr("default_scale")) ? attr("default_scale") : scales[0];
-        const readonlyDates = fields[attr("date_start")].readonly || fields[attr("date_stop")].readonly;
+        // An end that the server works out from the start: a bar can move, when the view says its length is fixed.
+        const isStopReadonly = fields[attr("date_stop")].readonly;
+        const readonlyDates = fields[attr("date_start")].readonly || (isStopReadonly && !attr("fixed_length"));
         return {
             dateStart: attr("date_start"),
             dateStop: attr("date_stop"),

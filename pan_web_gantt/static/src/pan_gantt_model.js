@@ -139,7 +139,8 @@ export class PanGanttModel extends Model {
     }
 
     canResize(record) {
-        return this.canMove(record) && !this.is(this.meta.fixedLength, record);
+        const { dateStop, fields, fixedLength } = this.meta;
+        return this.canMove(record) && !fields[dateStop].readonly && !this.is(fixedLength, record);
     }
 
     /** Whether an empty spot can be filled: with a new record, or with one that has no time yet. */
@@ -467,7 +468,7 @@ export class PanGanttModel extends Model {
         if (start !== record.start) {
             values[dateStart] = this.fromMillis(dateStart, start);
         }
-        if (stop !== record.stop) {
+        if (stop !== record.stop && !fields[dateStop].readonly) {
             values[dateStop] = this.fromMillis(dateStop, stop);
         }
         if (from && to && from !== to) {
@@ -511,8 +512,12 @@ export class PanGanttModel extends Model {
 
     /** Shows a change that is not saved yet. */
     preview(record, values) {
-        const { fields } = this.meta;
+        const { dateStart, dateStop, fields } = this.meta;
         const shown = { ...values };
+        if (dateStart in values && fields[dateStop].readonly) {
+            const moved = this.toMillis(dateStart, values[dateStart]) - record.start;
+            shown[dateStop] = this.fromMillis(dateStop, record.stop + moved);
+        }
         for (const [name, value] of Object.entries(values)) {
             if (fields[name].type === "many2one" && value) {
                 const step = this.rows.find((other) => other.path.some((s) => s.name === name && s.value === value));

@@ -44,7 +44,7 @@ not stored or a missing date is an error, not an empty screen.
 | `progress` | A field from 0 to 100, drawn in the bar | |
 | `capacity` | A field to add up: per row next to its name, per column below. A field with `hours` or `time` in its name reads as hours | |
 | `capacity_split` | `1`: on the rows of a many2many the amount is divided over the values, so that two people do not both get all the hours | no |
-| `dashed`, `warning`, `danger`, `readonly`, `fixed_length` | Python expressions over the record: dashed border, warning sign, red, cannot be dragged or deleted, can be moved but not made longer or shorter | |
+| `dashed`, `warning`, `danger`, `readonly`, `fixed_length` | Python expressions over the record: dashed border, warning sign, red, cannot be dragged or deleted, can be moved but not made longer or shorter. A `date_stop` that is readonly, as the server works it out from the start, needs `fixed_length="1"`: without it no bar can be dragged | |
 | `depends_on` | A field with the records of the same model that come first: a line from the end of the one to the start of the other, red when the other starts before the first ends. A line shows, it moves nothing | |
 | `swap` | Many2many fields, by comma. A drag from the row of one value to that of another swaps that one value and keeps the rest. Without it such a bar stays on its row | |
 | `plan` | A domain. An empty spot then opens the records it finds without one of the two dates, within the search and for that row (or for nobody yet), and the one chosen gets the time and the row. New is there for who may create | |

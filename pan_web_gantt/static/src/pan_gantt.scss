@@ -170,6 +170,15 @@
         align-content: center;
     }
 
+    // The name of a group has the whole width.
+    .o_pan_gantt_row_group .o_pan_gantt_label {
+        flex-wrap: nowrap;
+
+        .o_pan_gantt_name {
+            flex: 0 1 auto;
+        }
+    }
+
     .o_pan_gantt_image {
         display: none;
     }

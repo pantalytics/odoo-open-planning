@@ -13,6 +13,7 @@ import {
     mountView,
     mockService,
     onRpc,
+    patchWithCleanup,
     toggleMenuItem,
     toggleSearchBarMenu,
 } from "@web/../tests/web_test_helpers";
@@ -579,6 +580,29 @@ test("fixed_length: a bar moves, but has no ends to drag", async () => {
     await drop(1, 1.5);
     await animationFrame();
     expect.verifySteps([[[1], { start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00" }]]);
+});
+
+test.tags("desktop");
+test("an end the server works out: a bar moves by its start alone, when the view says so", async () => {
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
+    patchWithCleanup(Shift._fields.stop, { readonly: true });
+    await mount(`fixed_length="1"`);
+    expect(".o_pan_gantt_handle").toHaveCount(0);
+    await dragTo(bar(1), at(1, 0.5), 1, 1.5);
+    await drop(1, 1.5);
+    await animationFrame();
+    expect.verifySteps([[[1], { start: "2026-12-22 08:00:00" }]]);
+});
+
+test.tags("desktop");
+test("an end the server works out, and a view that does not know: nothing moves", async () => {
+    onRpc("shift", "pan_gantt_write", () => expect.step("write"));
+    patchWithCleanup(Shift._fields.stop, { readonly: true });
+    await mount();
+    await dragTo(bar(1), at(1, 0.5), 1, 1.5);
+    await drop(1, 1.5);
+    await animationFrame();
+    expect.verifySteps([]);
 });
 
 test("a line from what comes first, red when the other starts too early", async () => {
