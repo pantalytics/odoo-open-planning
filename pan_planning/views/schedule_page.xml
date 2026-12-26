@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <template id="schedule_page">
+        <t t-call="web.frontend_layout">
+            <t t-set="title">Schedule</t>
+            <t t-set="no_header" t-value="True" />
+            <t t-set="no_footer" t-value="True" />
+            <main class="container py-4" style="max-width: 640px;">
+                <h1 class="h3 mb-0" t-out="name" />
+                <p class="text-muted"><t t-out="company.name" />, <t t-out="tz" /></p>
+                <p t-if="not shifts" class="o_pan_planning_empty">No shifts</p>
+                <t t-set="last_week" t-value="0" />
+                <t t-foreach="shifts" t-as="shift">
+                    <h2 t-if="shift['week'] != last_week" class="h6 text-muted mt-4">Week <t t-out="shift['week']" /></h2>
+                    <t t-set="last_week" t-value="shift['week']" />
+                    <div class="card mb-2 o_pan_planning_shift">
+                        <div class="card-body py-2">
+                            <div class="fw-bold" t-out="shift['times']" />
+                            <div t-if="shift['role']" t-out="shift['role']" />
+                            <div t-if="shift['note']" class="text-muted" style="white-space: pre-line;" t-out="shift['note']" />
+                        </div>
+                    </div>
+                </t>
+            </main>
+        </t>
+    </template>
+</odoo>

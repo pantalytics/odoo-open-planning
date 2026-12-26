@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="publish_form" model="ir.ui.view">
+        <field name="model">pan.planning.publish</field>
+        <field name="arch" type="xml">
+            <form string="Publish">
+                <field name="shift_ids" invisible="1" />
+                <sheet>
+                    <group>
+                        <group>
+                            <label for="first_day" string="Period" invisible="shift_ids" />
+                            <div class="o_row" invisible="shift_ids">
+                                <field name="first_day" widget="daterange" options="{'end_date_field': 'last_day'}" required="not shift_ids" />
+                                <field name="last_day" invisible="1" />
+                            </div>
+                            <field name="include_open" invisible="not open_count" />
+                        </group>
+                        <group>
+                            <field name="shift_count" />
+                            <field name="person_count" />
+                            <field name="open_count" invisible="not open_count" />
+                            <field name="conflict_count" invisible="not conflict_count" decoration-danger="True" />
+                            <field name="without_email" invisible="not without_email" decoration-danger="True" />
+                        </group>
+                    </group>
+                    <field name="note" placeholder="Message..." />
+                </sheet>
+                <footer>
+                    <button name="action_publish" type="object" string="Publish &amp; Send" class="btn-primary" data-hotkey="q" />
+                    <button special="cancel" string="Discard" class="btn-secondary" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

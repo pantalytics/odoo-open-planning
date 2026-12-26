@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo noupdate="1">
+    <record id="rule_shift_company" model="ir.rule">
+        <field name="name">Shifts: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_shift" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_shift_user" model="ir.rule">
+        <field name="name">Shifts: own, open and shared ones that are published</field>
+        <field name="model_id" ref="model_pan_planning_shift" />
+        <field name="groups" eval="[Command.link(ref('base.group_user'))]" />
+        <field name="domain_force">[
+            ("state", "=", "published"),
+            "|", "|", "|",
+            ("user_id", "=", user.id),
+            ("resource_id", "=", False),
+            ("swap_requested", "=", True),
+            ("company_id.pan_planning_open_all", "=", True),
+        ]</field>
+    </record>
+    <record id="rule_shift_planner" model="ir.rule">
+        <field name="name">Shifts: planners all</field>
+        <field name="model_id" ref="model_pan_planning_shift" />
+        <field name="groups" eval="[Command.link(ref('group_planner'))]" />
+        <field name="domain_force">[(1, "=", 1)]</field>
+    </record>
+    <record id="rule_repeat_company" model="ir.rule">
+        <field name="name">Repeats: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_repeat" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_sending_company" model="ir.rule">
+        <field name="name">Sendings: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_sending" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_sending_line_company" model="ir.rule">
+        <field name="name">Sending recipients: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_sending_line" />
+        <field name="domain_force">[("sending_id.company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_cancelled_company" model="ir.rule">
+        <field name="name">Deleted shifts: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_cancelled" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_link_company" model="ir.rule">
+        <field name="name">Links: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_link" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_hours_report_company" model="ir.rule">
+        <field name="name">Hours: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_hours_report" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+</odoo>

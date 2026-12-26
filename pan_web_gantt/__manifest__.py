@@ -3,6 +3,7 @@
 {
     "name": "Open Gantt View",
     "summary": "A timeline for any model: rows by group, drag, resize and make by dragging, capacity per row, touch and keyboard",
+    "description": "A Gantt view type for other modules. See README.md in the module.",
     "version": "19.0.1.0.0",
     "category": "Hidden",
     "author": "Pantalytics B.V.",

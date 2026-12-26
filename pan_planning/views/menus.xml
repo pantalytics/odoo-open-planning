@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <menuitem id="menu_root" name="Planning" web_icon="pan_planning,static/description/icon.png" sequence="96" groups="base.group_user" />
+    <menuitem id="menu_schedule" parent="menu_root" name="Schedule" sequence="10" groups="group_planner">
+        <menuitem id="menu_schedule_resource" name="By Resource" action="action_shift_planner" sequence="10" />
+        <menuitem id="menu_schedule_role" name="By Role" action="action_shift_planner_role" sequence="20" />
+        <menuitem id="menu_schedule_list" name="Shifts" action="action_shift_list" sequence="30" />
+        <menuitem id="menu_schedule_sent" name="Sent" action="action_sending" sequence="40" />
+        <menuitem id="menu_schedule_links" name="Schedule Links" action="action_link" sequence="50" />
+    </menuitem>
+    <menuitem id="menu_mine" parent="menu_root" action="action_my_schedule" sequence="20" />
+    <menuitem id="menu_open" parent="menu_root" action="action_open_shifts" sequence="30" />
+    <menuitem id="menu_everybody" parent="menu_root" action="action_everybody" sequence="40" />
+    <menuitem id="menu_report" parent="menu_root" name="Reporting" sequence="50" groups="group_planner">
+        <menuitem id="menu_report_shifts" action="action_shift_analysis" sequence="10" />
+        <menuitem id="menu_report_hours" action="action_hours_report" sequence="20" />
+    </menuitem>
+    <menuitem id="menu_config" parent="menu_root" name="Configuration" sequence="90" groups="group_manager">
+        <menuitem id="menu_settings" name="Settings" action="action_settings" sequence="10" groups="base.group_system" />
+        <menuitem id="menu_roles" action="action_role" sequence="20" />
+        <menuitem id="menu_templates" action="action_template" sequence="30" />
+        <menuitem id="menu_resources" action="action_resource" sequence="40" />
+    </menuitem>
+</odoo>

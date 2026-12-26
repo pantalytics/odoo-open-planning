@@ -1,0 +1,172 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import new_test_user, tagged
+from odoo.tools import mute_logger
+
+from .common import PlanningCase
+
+
+@tagged("post_install", "-at_install")
+class TestEmployee(PlanningCase):
+    def as_ann(self, shift):
+        return shift.with_user(self.ann.user_id)
+
+    def test_sees_own_and_open_ones_that_are_published(self):
+        mine = self.published(self.ann, "2030-01-07 08:00", "17:00")
+        free = self.published(None, "2030-01-08 08:00", "17:00")
+        bobs = self.published(self.bob, "2030-01-07 08:00", "17:00")
+        self.shift(self.ann, "2030-01-09 08:00", "17:00")
+        self.shift(None, "2030-01-09 08:00", "17:00")
+        Shift = self.env["pan.planning.shift"].with_user(self.ann.user_id)
+        self.assertEqual(Shift.search([]), mine | free)
+        self.company.pan_planning_open_all = True
+        self.assertEqual(Shift.search([]), mine | free | bobs)
+
+    def test_take(self):
+        shift = self.published(None, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
+        self.assertTrue(self.as_ann(shift).can_take)
+        with self.mails() as mails:
+            self.as_ann(shift).action_take()
+        self.assertEqual(
+            (shift.resource_id, shift.state, shift.to_resend),
+            (self.ann, "published", False),
+        )
+        self.assertFalse(mails)
+        with self.assertRaises(UserError):
+            shift.with_user(self.bob.user_id).action_take()
+        self.assertEqual(shift.resource_id, self.ann)
+        with self.assertRaises(UserError):
+            self.wizard_finds_nothing()
+
+    def wizard_finds_nothing(self):
+        values = {"first_day": "2030-01-07", "last_day": "2030-01-13"}
+        self.env["pan.planning.publish"].with_user(self.planner).create(
+            values
+        ).action_publish()
+
+    def test_takes_only_what_fits(self):
+        other_role = self.published(
+            None, "2030-01-07 08:00", "17:00", role_id=self.kitchen.id
+        )
+        past = self.published(None, "2030-01-02 08:00", "09:30")
+        draft = self.shift(None, "2030-01-07 08:00", "17:00")
+        bobs = self.published(self.bob, "2030-01-07 08:00", "17:00")
+        for shift in (other_role, past):
+            with self.assertRaises(UserError):
+                self.as_ann(shift).action_take()
+        for shift in (draft, bobs):
+            with (
+                self.assertRaises(AccessError),
+                mute_logger("odoo.addons.base.models.ir_rule"),
+            ):
+                self.as_ann(shift).action_take()
+
+    def test_takes_nothing_when_busy_or_off(self):
+        free = self.published(None, "2030-01-07 08:00", "17:00")
+        busy = self.shift(self.ann, "2030-01-07 16:00", "18:00")
+        with self.assertRaisesRegex(UserError, "already have a shift"):
+            self.as_ann(free).action_take()
+        busy.unlink()
+        leave = self.leave(self.ann, "2030-01-07 00:00", "2030-01-08 00:00")
+        with self.assertRaisesRegex(UserError, "off then"):
+            self.as_ann(free).action_take()
+        leave.unlink()
+        self.as_ann(free).action_take()
+
+    def test_swap(self):
+        shift = self.published(self.ann, "2030-01-07 08:00", "17:00")
+        self.bob.pan_role_ids |= self.bar
+        with self.assertRaises(UserError):
+            self.as_ann(shift).action_ask_swap()
+        self.company.pan_planning_change = "swap"
+        self.as_ann(shift).action_ask_swap()
+        self.assertEqual(shift.resource_id, self.ann, "hers until somebody takes it")
+        with self.mails() as mails:
+            shift.with_user(self.bob.user_id).action_take()
+        self.assertEqual((shift.resource_id, shift.swap_requested), (self.bob, False))
+        self.assertEqual([mail.email_to for mail in mails], ["ann@example.com"])
+
+    def test_keep(self):
+        self.company.pan_planning_change = "swap"
+        shift = self.published(self.ann, "2030-01-07 08:00", "17:00")
+        self.as_ann(shift).action_ask_swap()
+        with self.assertRaises(UserError):
+            shift.with_user(self.bob.user_id).action_keep()
+        self.as_ann(shift).action_keep()
+        self.assertFalse(shift.swap_requested)
+
+    def test_give_back(self):
+        self.company.write(
+            {"pan_planning_change": "give_back", "pan_planning_change_days": 3}
+        )
+        soon = self.published(self.ann, "2030-01-04 08:00", "17:00")
+        later = self.published(self.ann, "2030-01-07 08:00", "17:00")
+        with self.assertRaises(UserError):
+            self.as_ann(soon).action_give_back()
+        with (
+            self.assertRaises(AccessError),
+            mute_logger("odoo.addons.base.models.ir_rule"),
+        ):
+            later.with_user(self.bob.user_id).action_give_back()
+        self.as_ann(later).action_give_back()
+        self.assertFalse(later.resource_id)
+        self.assertEqual((later.state, later.role_id), ("published", self.bar))
+
+    def test_does_not_see_why_or_what_the_planner_wrote(self):
+        shift = self.published(
+            self.ann, "2030-01-07 08:00", "17:00", planner_note="Late twice"
+        )
+        self.leave(self.ann, "2030-01-07 00:00", "2030-01-08 00:00")
+        with self.assertRaises(AccessError):
+            self.as_ann(shift).read(["planner_note"])
+        Shift = self.env["pan.planning.shift"].with_user(self.ann.user_id)
+        with self.assertRaises(AccessError):
+            Shift.search([("planner_note", "ilike", "late")])
+        self.assertFalse(self.as_ann(shift).conflict)
+        self.assertFalse(Shift.search([("has_conflict", "=", True)]))
+        self.assertTrue(shift.is_on_leave)
+
+    def test_the_planner_stays_in_the_company(self):
+        other = self.env["res.company"].create({"name": "Other"})
+        shift = self.env["pan.planning.shift"].create(
+            {
+                "company_id": other.id,
+                "start": self.at("2030-01-07 08:00"),
+                "stop": self.at("2030-01-07 17:00"),
+            }
+        )
+        self.assertFalse(self.Shift.search([("id", "=", shift.id)]))
+        with (
+            self.assertRaises(AccessError),
+            mute_logger("odoo.addons.base.models.ir_rule"),
+        ):
+            shift.with_user(self.planner).write({"note": "x"})
+
+    def test_only_the_manager_sets_up(self):
+        with (
+            self.assertRaises(AccessError),
+            mute_logger("odoo.addons.base.models.ir_model"),
+        ):
+            self.env["pan.planning.role"].with_user(self.planner).create(
+                {"name": "Door"}
+            )
+        manager = self.make_user("manager", "pan_planning.group_manager")
+        self.env["pan.planning.role"].with_user(manager).create({"name": "Door"})
+        self.ann.with_user(manager).pan_role_ids = self.kitchen
+
+    def test_a_portal_user_has_nothing(self):
+        portal = new_test_user(self.env, "plan_portal", groups="base.group_portal")
+        shift = self.published(None, "2030-01-07 08:00", "17:00")
+        for name in (
+            "action_take",
+            "action_ask_swap",
+            "action_keep",
+            "action_give_back",
+            "action_publish",
+        ):
+            with (
+                self.assertRaises(AccessError),
+                mute_logger("odoo.addons.base.models.ir_model"),
+            ):
+                getattr(shift.with_user(portal), name)()

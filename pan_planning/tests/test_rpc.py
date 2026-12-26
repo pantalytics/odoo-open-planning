@@ -1,0 +1,190 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import json
+from datetime import timedelta
+
+from odoo import fields
+from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tools import mute_logger
+
+
+@tagged("post_install", "-at_install")
+class TestRpc(HttpCase):
+    """What somebody gets done who leaves the screen alone and calls the server."""
+
+    def setUp(self):
+        super().setUp()
+        self.users = {
+            "ann": new_test_user(self.env, "rpc_ann", groups="base.group_user"),
+            "bob": new_test_user(self.env, "rpc_bob", groups="base.group_user"),
+            "portal": new_test_user(self.env, "rpc_portal", groups="base.group_portal"),
+        }
+        self.people = {
+            name: self.env["hr.employee"]
+            .create({"name": name, "user_id": self.users[name].id})
+            .resource_id
+            for name in ("ann", "bob")
+        }
+        start = fields.Datetime.now() + timedelta(days=7)
+        times = {
+            "start": start,
+            "stop": start + timedelta(hours=8),
+            "planner_note": "Secret",
+        }
+        self.mine, self.bobs, self.free, self.draft = self.env[
+            "pan.planning.shift"
+        ].create(
+            [
+                {**times, "resource_id": self.people["ann"].id},
+                {**times, "resource_id": self.people["bob"].id},
+                {
+                    **times,
+                    "resource_id": False,
+                    "start": start + timedelta(days=1),
+                    "stop": start + timedelta(days=2),
+                },
+                {**times, "resource_id": self.people["ann"].id},
+            ]
+        )
+        (self.mine | self.bobs | self.free)._publish()
+        self.env.flush_all()
+
+    def call(self, login, model, method, *args, **kwargs):
+        """The result, or the name of the error."""
+        self.authenticate(f"rpc_{login}", f"rpc_{login}")
+        params = {"model": model, "method": method, "args": args, "kwargs": kwargs}
+        with mute_logger(
+            "odoo.http",
+            "odoo.addons.base.models.ir_model",
+            "odoo.addons.base.models.ir_rule",
+        ):
+            response = self.url_open(
+                f"/web/dataset/call_kw/{model}/{method}",
+                data=json.dumps({"jsonrpc": "2.0", "method": "call", "params": params}),
+                headers={"Content-Type": "application/json"},
+            ).json()
+        return (
+            response["error"]["data"]["name"].rsplit(".")[-1]
+            if "error" in response
+            else response["result"]
+        )
+
+    def shift(self, login, method, *args, **kwargs):
+        return self.call(login, "pan.planning.shift", method, *args, **kwargs)
+
+    def test_nobody_writes(self):
+        values = {
+            "resource_id": self.people["ann"].id,
+            "start": "2030-01-07 08:00:00",
+            "stop": "2030-01-07 09:00:00",
+        }
+        for login in ("ann", "portal"):
+            self.assertEqual(self.shift(login, "create", [values]), "AccessError")
+            for shift in (self.mine, self.bobs, self.free):
+                self.assertEqual(
+                    self.shift(login, "write", shift.ids, {"note": "Hi"}), "AccessError"
+                )
+                self.assertEqual(self.shift(login, "unlink", shift.ids), "AccessError")
+                self.assertEqual(self.shift(login, "copy", shift.ids), "AccessError")
+                self.assertEqual(
+                    self.shift(login, "action_reset_to_draft", shift.ids), "AccessError"
+                )
+            context = {"pan_gantt_scale": "week", "pan_gantt_first_day": "2030-01-07"}
+            self.assertEqual(
+                self.shift(login, "action_copy_previous_week", context=context),
+                "AccessError",
+            )
+            self.assertEqual(
+                self.shift(login, "action_publish", self.mine.ids), "AccessError"
+            )
+
+    def test_what_starts_with_an_underscore_is_not_there(self):
+        for method in (
+            "_publish",
+            "_write_shifts",
+            "_claim",
+            "_copy_week",
+            "_mail_taken",
+            "_start_repeat",
+        ):
+            self.assertEqual(self.shift("ann", method, self.mine.ids), "AccessError")
+
+    def test_reads_only_what_is_theirs(self):
+        self.assertEqual(
+            {row["id"] for row in self.shift("ann", "search_read", [], ["id"])},
+            {self.mine.id, self.free.id},
+        )
+        self.assertEqual(
+            self.shift("ann", "read", self.bobs.ids, ["start"]), "AccessError"
+        )
+        self.assertEqual(
+            self.shift("ann", "read", self.draft.ids, ["start"]), "AccessError"
+        )
+        self.assertEqual(
+            self.shift("ann", "read", self.mine.ids, ["planner_note"]), "AccessError"
+        )
+        self.assertEqual(
+            self.shift("ann", "search_count", [("planner_note", "=", "Secret")]),
+            "AccessError",
+        )
+        for order in ("planner_note", "sent_resource_id"):
+            self.assertEqual(
+                self.shift("ann", "search", [], order=order), "AccessError"
+            )
+        self.assertEqual(self.shift("portal", "search_read", [], ["id"]), "AccessError")
+        for model in (
+            "repeat",
+            "sending",
+            "sending.line",
+            "cancelled",
+            "link",
+            "publish",
+            "hours.report",
+        ):
+            for login in ("ann", "portal"):
+                self.assertEqual(
+                    self.call(
+                        login, f"pan.planning.{model}", "search_read", [], ["id"]
+                    ),
+                    "AccessError",
+                )
+
+    def test_the_timeline_tells_no_more(self):
+        period = {
+            "start": "2000-01-01 00:00:00",
+            "stop": "2100-01-01 00:00:00",
+            "first_day": "",
+            "last_day": "",
+        }
+        args = ([], ["resource_id"], "start", "stop", ["resource_id"], period)
+        result = self.shift("ann", "pan_gantt_load", *args)
+        self.assertEqual(
+            {record["id"] for record in result["records"]}, {self.mine.id, self.free.id}
+        )
+        self.assertIsNone(result["rows"])
+        self.assertEqual(self.shift("portal", "pan_gantt_load", *args), "AccessError")
+        hidden = ([], ["planner_note"], *args[2:])
+        self.assertEqual(self.shift("ann", "pan_gantt_load", *hidden), "AccessError")
+
+    def test_acts_only_for_themselves(self):
+        self.env.company.pan_planning_change = "swap"
+        self.assertEqual(
+            self.shift("ann", "action_ask_swap", self.bobs.ids), "AccessError"
+        )
+        self.assertEqual(self.shift("ann", "action_take", self.bobs.ids), "AccessError")
+        self.assertEqual(
+            self.shift("portal", "action_take", self.free.ids), "AccessError"
+        )
+        self.assertIs(self.shift("ann", "action_take", self.free.ids), True)
+        self.assertEqual(self.free.resource_id, self.people["ann"])
+        self.assertEqual(
+            self.shift("ann", "action_take", self.free.ids),
+            "UserError",
+            "a second click",
+        )
+        self.assertIs(self.shift("ann", "action_ask_swap", self.mine.ids), True)
+        self.assertEqual(
+            self.shift("bob", "action_ask_swap", self.mine.ids), "UserError"
+        )
+        self.assertEqual(self.shift("bob", "action_keep", self.mine.ids), "UserError")
+        self.assertEqual(self.mine.resource_id, self.people["ann"])

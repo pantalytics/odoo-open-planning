@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="link_list" model="ir.ui.view">
+        <field name="model">pan.planning.link</field>
+        <field name="arch" type="xml">
+            <list string="Schedule Links" editable="top" decoration-muted="state == 'ended'">
+                <field name="resource_id" readonly="id" options="{'no_create': True}" />
+                <field name="date_end" />
+                <field name="url" widget="CopyClipboardChar" />
+                <field name="state" widget="badge" decoration-success="state == 'open'" />
+                <button name="action_withdraw" type="object" string="Withdraw" invisible="not id or state == 'ended'" />
+            </list>
+        </field>
+    </record>
+    <record id="link_search" model="ir.ui.view">
+        <field name="model">pan.planning.link</field>
+        <field name="arch" type="xml">
+            <search string="Schedule Links">
+                <field name="resource_id" />
+                <filter name="withdrawn" string="Withdrawn" domain="[('active', '=', False)]" />
+            </search>
+        </field>
+    </record>
+    <record id="action_link" model="ir.actions.act_window">
+        <field name="name">Schedule Links</field>
+        <field name="res_model">pan.planning.link</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Create a link</p></field>
+    </record>
+</odoo>

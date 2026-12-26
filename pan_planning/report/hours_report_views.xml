@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="hours_report_pivot" model="ir.ui.view">
+        <field name="model">pan.planning.hours.report</field>
+        <field name="arch" type="xml">
+            <pivot string="Planned and Contract Hours" sample="1">
+                <field name="resource_id" type="row" />
+                <field name="week" interval="week" type="col" />
+                <field name="planned_hours" type="measure" widget="float_time" />
+                <field name="contract_hours" type="measure" widget="float_time" />
+                <field name="difference" type="measure" widget="float_time" />
+            </pivot>
+        </field>
+    </record>
+    <record id="hours_report_list" model="ir.ui.view">
+        <field name="model">pan.planning.hours.report</field>
+        <field name="arch" type="xml">
+            <list string="Planned and Contract Hours" sample="1" decoration-danger="contract_hours and difference &gt; 0">
+                <field name="week" />
+                <field name="resource_id" />
+                <field name="department_id" optional="show" />
+                <field name="shift_count" />
+                <field name="planned_hours" widget="float_time" />
+                <field name="published_hours" widget="float_time" />
+                <field name="contract_hours" widget="float_time" />
+                <field name="difference" widget="float_time" />
+            </list>
+        </field>
+    </record>
+    <record id="hours_report_search" model="ir.ui.view">
+        <field name="model">pan.planning.hours.report</field>
+        <field name="arch" type="xml">
+            <search string="Planned and Contract Hours">
+                <field name="resource_id" />
+                <field name="department_id" />
+                <filter name="over" string="More Than the Contract" domain="[('contract_hours', '&gt;', 0), ('difference', '&gt;', 0)]" />
+                <filter name="week" string="Date" date="week" />
+                <group>
+                    <filter name="group_resource" string="Resource" context="{'group_by': 'resource_id'}" />
+                    <filter name="group_department" string="Department" context="{'group_by': 'department_id'}" />
+                    <filter name="group_week" string="Week" context="{'group_by': 'week:week'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_hours_report" model="ir.actions.act_window">
+        <field name="name">Planned and Contract Hours</field>
+        <field name="res_model">pan.planning.hours.report</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="context">{"search_default_week": 1}</field>
+    </record>
+</odoo>

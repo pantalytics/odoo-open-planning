@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo noupdate="1">
+    <record id="demo_role_bar" model="pan.planning.role">
+        <field name="name">Bar</field>
+        <field name="color">3</field>
+        <field name="resource_ids" eval="[Command.link(obj().env.ref('hr.employee_admin').resource_id.id), Command.link(obj().env.ref('hr.employee_ngh').resource_id.id)]" model="hr.employee" />
+    </record>
+    <record id="demo_role_kitchen" model="pan.planning.role">
+        <field name="name">Kitchen</field>
+        <field name="color">2</field>
+        <field name="resource_ids" eval="[Command.link(obj().env.ref('hr.employee_qdp').resource_id.id), Command.link(obj().env.ref('hr.employee_al').resource_id.id)]" model="hr.employee" />
+    </record>
+    <record id="demo_role_service" model="pan.planning.role">
+        <field name="name">Service</field>
+        <field name="color">4</field>
+        <field name="resource_ids" eval="[Command.link(obj().env.ref('hr.employee_vad').resource_id.id), Command.link(obj().env.ref('hr.employee_hne').resource_id.id)]" model="hr.employee" />
+    </record>
+    <record id="demo_template_morning" model="pan.planning.template">
+        <field name="start_time">8</field>
+        <field name="end_time">12</field>
+    </record>
+    <record id="demo_template_day" model="pan.planning.template">
+        <field name="start_time">9</field>
+        <field name="end_time">17</field>
+    </record>
+    <record id="demo_template_evening" model="pan.planning.template">
+        <field name="start_time">17</field>
+        <field name="end_time">1</field>
+    </record>
+    <record id="demo_shift_0_0" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_admin').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_0_2" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_admin').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_0_4" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_admin').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_1_0" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_ngh').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_1_1" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_ngh').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 1)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 1)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_1_2" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_ngh').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_1_3" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_ngh').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 3)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 3)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_1_4" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_ngh').resource_id.id" />
+        <field name="role_id" ref="demo_role_bar" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_2_0" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_qdp').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_2_2" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_qdp').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_2_4" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_qdp').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_3_0" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_al').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_3_1" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_al').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 1)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 1)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_3_2" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_al').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_3_3" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_al').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 3)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 3)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_3_4" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_al').resource_id.id" />
+        <field name="role_id" ref="demo_role_kitchen" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">draft</field>
+    </record>
+    <record id="demo_shift_4_0" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_vad').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_4_2" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_vad').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_4_4" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_vad').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_5_0" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_hne').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 0)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_5_1" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_hne').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 1)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 1)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_5_2" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_hne').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 2)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_5_3" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_hne').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 3)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 3)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+    <record id="demo_shift_5_4" model="pan.planning.shift">
+        <field name="resource_id" model="hr.employee" eval="obj().env.ref('hr.employee_hne').resource_id.id" />
+        <field name="role_id" ref="demo_role_service" />
+        <field name="start" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 08:00:00')" />
+        <field name="stop" eval="(DateTime.today() - timedelta(days=DateTime.today().weekday() - 4)).strftime('%Y-%m-%d 16:00:00')" />
+        <field name="state">published</field>
+    </record>
+</odoo>

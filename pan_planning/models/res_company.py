@@ -1,0 +1,46 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from odoo import fields, models
+
+
+class ResCompany(models.Model):
+    _inherit = "res.company"
+
+    pan_planning_months_ahead = fields.Integer(
+        "Months Ahead", default=6, help="How far ahead repeated shifts are made."
+    )
+    pan_planning_open_all = fields.Boolean(
+        "Everybody's Shifts",
+        help="Employees see the published shifts of their colleagues too.",
+    )
+    pan_planning_change = fields.Selection(
+        [
+            ("no", "Nothing"),
+            ("swap", "Ask to swap a shift"),
+            ("give_back", "Give back a shift"),
+        ],
+        "Employees Can",
+        default="no",
+        required=True,
+    )
+    pan_planning_change_days = fields.Integer(
+        "Days Before",
+        default=2,
+        help="Until how many days before the shift an employee can do so.",
+    )
+    pan_planning_links = fields.Boolean(
+        "Schedule Links",
+        help="Planners can share a schedule with somebody who has no login.",
+    )
+    pan_planning_link_days = fields.Integer(
+        "Link Ends After", default=30, help="Days until a new link ends."
+    )
+
+    _pan_planning_months_ahead_check = models.Constraint(
+        "CHECK(pan_planning_months_ahead BETWEEN 1 AND 24)",
+        "Choose 1 to 24 months ahead.",
+    )
+    _pan_planning_link_days_check = models.Constraint(
+        "CHECK(pan_planning_link_days BETWEEN 1 AND 366)",
+        "A link ends after 1 to 366 days.",
+    )
