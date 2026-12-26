@@ -10,9 +10,10 @@
                        default_group_by="user_ids" swap="user_ids" default_scale="week"
                        capacity="allocated_hours" capacity_split="1" color="project_id"
                        label_fields="name,project_id" depends_on="pan_blocked_by_ids"
-                       danger="pan_is_late" warning="pan_conflict" readonly="pan_has_orders" delete="0"
+                       danger="pan_is_late" warning="pan_conflict or pan_on_leave" readonly="pan_has_orders" delete="0"
                        plan="[('is_closed', '=', False), ('has_template_ancestor', '=', False), ('has_project_template', '=', False)]">
                 <field name="pan_conflict"/>
+                <field name="pan_on_leave"/>
                 <field name="project_id"/>
                 <field name="portal_user_names" string="Assignees"/>
                 <field name="stage_id"/>
@@ -77,6 +78,7 @@
                 <field name="pan_has_orders" invisible="1"/>
                 <field name="pan_planned_start" readonly="pan_has_orders"/>
                 <field name="pan_conflict" class="text-danger" invisible="not pan_conflict"/>
+                <field name="pan_on_leave" class="text-danger" invisible="not pan_on_leave"/>
             </xpath>
         </field>
     </record>

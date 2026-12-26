@@ -40,6 +40,11 @@ msgid "ID"
 msgstr ""
 
 #. module: pan_project_timeline
+#: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__pan_on_leave
+msgid "On Leave"
+msgstr ""
+
+#. module: pan_project_timeline
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__pan_planned_start
 #: model_terms:ir.ui.view,arch_db:pan_project_timeline.project_task_search
 msgid "Planned Start"

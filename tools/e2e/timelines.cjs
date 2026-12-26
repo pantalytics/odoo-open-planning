@@ -67,6 +67,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         type_ids: [[0, 0, {name: "To Do"}], [0, 0, {name: "Done"}]],
     });
     await admin.call("project.milestone", "create", [[{name: "Roof on", deadline: day(3), project_id: project}]]);
+    const other = await admin.create("project.project", {name: `Barn ${RUN}`, privacy_visibility: "employees"});
     const task = (name, who, start, stop, values = {}) =>
         admin.create(TASK, {
             name, project_id: project, user_ids: [[6, 0, who.map((one) => people[one])]],
@@ -75,6 +76,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
     const walls = await task("Walls", ["Anna"], at(0, 9), at(1, 17));
     const roof = await task("Roof", ["Bram"], at(2, 9), at(3, 17), {depend_on_ids: [[6, 0, [walls]]]});
     const paint = await task("Paint", [], false, false, {allocated_hours: 8});
+    const floor = await task("Floor", [], false, false, {project_id: other, allocated_hours: 16});
     const read = async (id) => {
         const [found] = await admin.call(TASK, "read", [[id], ["pan_planned_start", "date_deadline", "user_ids", "pan_conflict"]]);
         const who = found.user_ids.map((one) => Object.keys(people).find((name) => people[name] === one));
@@ -218,6 +220,27 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         const said = h.clean();
         await a.close();
         return said && (names.some((name) => name.includes(`House ${RUN}`)) || names) && (shown === 2 || shown);
+    });
+
+    await check("E41", "a task of 16 hours takes two days, and more where somebody is away: there it says so", async () => {
+        await u.go(`odoo/project.project/${other}/action-project.act_project_project_2_project_task_all`);
+        await page.click(".o_switch_view.o_pan_gantt");
+        await toWeek();
+        await page.mouse.click(...(await spot(`Bram ${RUN}`, 3.5)));
+        await page.locator(".modal .o_data_row", {hasText: "Floor"}).locator(".o_data_cell").first().click();
+        await page.waitForSelector(".modal", {state: "detached"});
+        await u.settle(500);
+        // Bram is off on Friday.
+        const times = await read(floor);
+        const marks = await bar(floor).locator(".o_pan_gantt_mark").count();
+        await bar(floor).first().click();
+        const said = await page.locator(".o_pan_gantt_popover").innerText();
+        await shot("project-timeline-leave");
+        await page.keyboard.press("Escape");
+        const wanted = [Number(day(4).slice(5, 7)), Number(day(4).slice(8))];
+        return clean() && (same([...times, marks > 0], ["Thu 09:00", "Mon 17:00", "Bram", true]) === true
+            ? (said.includes("On Leave") && wanted.every((part) => said.includes(String(part))) && !said.includes("Surgery")) || said
+            : [...times, marks]);
     });
 
     // ------------------------------------------------------------------------------------------- manufacturing

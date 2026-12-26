@@ -211,12 +211,15 @@ class ProjectTask(models.Model):
     # ---------------------------------------------------------------------------------------------- timeline
 
     def _pan_gantt_plan(self, vals):
-        """A deadline is a promise: it stays, unless the task is planned after it."""
+        """A deadline is a promise: it stays, unless the task is planned after it. Without one a task of more than a day
+        takes the days its people need for the allocated hours."""
         self.ensure_one()
         vals = dict(vals)
         start = fields.Datetime.to_datetime(vals["pan_planned_start"])
         if self.date_deadline and self.date_deadline > start:
             vals.pop("date_deadline")
+        elif not self.pan_has_orders:
+            self._pan_set_end(vals, start)
         if self.pan_has_orders:
             vals.pop("pan_planned_start")
         return super()._pan_gantt_plan(vals)
