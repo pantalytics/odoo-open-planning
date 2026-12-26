@@ -21,6 +21,20 @@
         </field>
     </record>
 
+    <!-- In a project its name is not on every bar. -->
+    <record id="project_task_gantt_project" model="ir.ui.view">
+        <field name="name">project.task.pan.gantt.project</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project_task_gantt"/>
+        <field name="mode">primary</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <xpath expr="//pan_gantt" position="attributes">
+                <attribute name="label_fields">name</attribute>
+            </xpath>
+        </field>
+    </record>
+
     <record id="project_task_gantt_my" model="ir.ui.view">
         <field name="name">project.task.pan.gantt.my</field>
         <field name="model">project.task</field>
@@ -38,7 +52,7 @@
     <record id="project_task_gantt_action_project" model="ir.actions.act_window.view">
         <field name="sequence">45</field>
         <field name="view_mode">pan_gantt</field>
-        <field name="view_id" ref="project_task_gantt"/>
+        <field name="view_id" ref="project_task_gantt_project"/>
         <field name="act_window_id" ref="project.act_project_project_2_project_task_all"/>
     </record>
     <record id="project_task_gantt_action_all" model="ir.actions.act_window.view">
