@@ -44,6 +44,11 @@ msgid "Manufacturing Orders"
 msgstr ""
 
 #. module: pan_mrp_timeline
+#: model_terms:ir.ui.view,arch_db:pan_mrp_timeline.mrp_production_gantt
+msgid "Planned"
+msgstr ""
+
+#. module: pan_mrp_timeline
 #: model:ir.actions.act_window,name:pan_mrp_timeline.action_production_timeline
 #: model:ir.ui.menu,name:pan_mrp_timeline.menu_production_timeline
 msgid "Planning by Product"

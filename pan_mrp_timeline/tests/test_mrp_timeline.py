@@ -2,10 +2,13 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from datetime import datetime
 
+from lxml import etree
+
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Command
-from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tests import Form, TransactionCase, new_test_user, tagged
 from odoo.tools import mute_logger
+from odoo.tools.safe_eval import safe_eval
 
 DATES = ("date_start", "date_finished")
 WEEK = {
@@ -246,6 +249,121 @@ class TestMrpTimeline(TransactionCase):
         loose = self.order(plan=False)
         loose.pan_gantt_write({"date_start": "2030-01-10 08:00:00"}, {})
         self.assertFalse(loose.is_planned or loose.pan_is_planned)
+
+    def test_a_planned_order_without_work_orders_stays_planned(self):
+        self.bom.operation_ids.unlink()
+        order = self.order()
+        self.assertTrue(order.is_planned)
+        self.assertFalse(order.workorder_ids)
+        order.with_user(self.user).pan_gantt_write(
+            {
+                "date_start": "2030-01-10 08:00:00",
+                "date_finished": "2030-01-10 09:00:00",
+            },
+            {},
+        )
+        self.assertTrue(order.is_planned)
+        self.assertEqual(order.date_start, datetime(2030, 1, 10, 8))
+        self.assertEqual(order.date_finished, datetime(2030, 1, 10, 9))
+
+    def test_an_order_to_plan_looks_different(self):
+        """Dashed, as a draft, where Odoo's form has the button Plan."""
+        arch = etree.fromstring(
+            self.env.ref("pan_mrp_timeline.mrp_production_gantt").arch
+        )
+        planned, loose, draft = self.order(), self.order(plan=False), self.order()
+        draft = draft.copy()
+        self.bom.operation_ids.unlink()
+        simple = self.order(plan=False)
+        looks = [
+            bool(
+                safe_eval(
+                    arch.get("dashed"),
+                    {"state": order.state, "pan_to_plan": order.pan_to_plan},
+                )
+            )
+            for order in (planned, loose, draft, simple)
+        ]
+        self.assertEqual(looks, [False, True, True, False])
+
+    def test_moving_an_order_with_a_backorder(self):
+        """What is made stays where it was made; the rest is moved, and its work orders with it."""
+        order = self.order()
+        order.button_unplan()
+        order.write({"product_qty": 3})
+        order.button_plan()
+        order.qty_producing = 1
+        order._set_qty_producing()
+        action = order.button_mark_done()
+        wizard = Form(
+            self.env[action["res_model"]].with_context(**action["context"])
+        ).save()
+        wizard.action_backorder()
+        rest = order.production_group_id.production_ids - order
+        self.assertEqual((order.state, rest.product_qty), ("done", 2))
+        made = (order.date_start, order.date_finished)
+        self.assertTrue(order.pan_is_fixed)
+        self.assertFalse(rest.pan_is_fixed)
+        if not rest.is_planned:
+            rest.button_plan()
+        rest.with_user(self.user).pan_gantt_write(
+            {
+                "date_start": "2030-01-15 08:00:00",
+                "date_finished": "2030-01-15 12:00:00",
+            },
+            {},
+        )
+        open_ones = rest.workorder_ids.filtered(lambda one: one.state != "cancel")
+        self.assertTrue(rest.is_planned)
+        self.assertEqual(rest.date_start, datetime(2030, 1, 15, 8))
+        self.assertEqual(rest.date_start, min(open_ones.mapped("date_start")))
+        self.assertEqual(rest.date_finished, max(open_ones.mapped("date_finished")))
+        self.assertEqual(rest.move_finished_ids.date, rest.date_finished)
+        self.assertEqual((order.date_start, order.date_finished), made)
+        # And a work order of it.
+        last = open_ones[-1]
+        last.pan_gantt_write(
+            {
+                "date_start": "2030-01-17 08:00:00",
+                "date_finished": "2030-01-17 12:00:00",
+            },
+            {},
+        )
+        self.assertEqual(rest.date_finished, last.date_finished)
+        self.assertEqual((order.date_start, order.date_finished), made)
+
+    def test_over_the_change_of_the_clock(self):
+        """Eight in the morning is eight in the morning, in March and in October, and a night in between is no work."""
+        calendar = self.saw.resource_calendar_id
+        calendar.tz = "Europe/Amsterdam"
+        for center in (self.saw, self.paint):
+            center.resource_id.tz = "Europe/Amsterdam"
+        for friday, before, monday, after in (
+            ("2030-03-29", 1, "2030-04-01", 2),
+            ("2030-10-25", 2, "2030-10-28", 1),
+        ):
+            order = self.order(f"{friday} {8 - before:02}:00:00")
+            cut, coat = order.workorder_ids
+            self.assertEqual(str(cut.date_start), f"{friday} {8 - before:02}:00:00")
+            # The two hours of Coat start at 16:00 on Friday: one is left for Monday.
+            coat.pan_gantt_write(
+                {
+                    "date_start": f"{friday} {16 - before:02}:00:00",
+                    "date_finished": f"{friday} {18 - before:02}:00:00",
+                },
+                {},
+            )
+            self.assertEqual(str(coat.date_finished), f"{monday} {9 - after:02}:00:00")
+            self.assertEqual(order.date_finished, coat.date_finished)
+            order.pan_gantt_write(
+                {
+                    "date_start": f"{monday} {8 - after:02}:00:00",
+                    "date_finished": f"{monday} {12 - after:02}:00:00",
+                },
+                {},
+            )
+            self.assertEqual(str(cut.date_start), f"{monday} {8 - after:02}:00:00")
+            self.assertEqual(str(coat.date_start), f"{monday} {10 - after:02}:00:00")
 
     def test_an_order_that_has_started_stays(self):
         order = self.order()

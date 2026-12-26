@@ -27,11 +27,12 @@
         <field name="arch" type="xml">
             <pan_gantt string="Manufacturing Orders" date_start="date_start" date_stop="date_finished"
                        default_group_by="product_id" default_scale="week" scales="day,week,month,year"
-                       label_fields="name,product_id" fixed_rows="1" dashed="state == 'draft'"
+                       label_fields="name,product_id" fixed_rows="1" dashed="state == 'draft' or pan_to_plan"
                        danger="is_delayed" readonly="pan_is_fixed" fixed_length="1" delete="0">
                 <field name="product_id"/>
                 <field name="product_qty"/>
                 <field name="state"/>
+                <field name="is_planned" string="Planned"/>
                 <field name="date_deadline"/>
             </pan_gantt>
         </field>
