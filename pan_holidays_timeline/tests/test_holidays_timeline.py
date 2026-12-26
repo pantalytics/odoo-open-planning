@@ -2,10 +2,13 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from datetime import datetime
 
+from lxml import etree
+
 from odoo.exceptions import AccessError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import mute_logger
+from odoo.tools.safe_eval import safe_eval
 
 DATES = ("start_datetime", "stop_datetime")
 OFFICER = "hr_holidays.group_hr_holidays_user"
@@ -130,6 +133,21 @@ class TestHolidaysTimeline(TransactionCase):
         records = self.load(self.officer)["records"]
         self.assertEqual(
             [record["pan_reason"] for record in records], ["Surgery", "Surgery"]
+        )
+
+    def test_a_refused_one_is_red(self):
+        """With the filters away the refused ones are there too, and those people are at work."""
+        self.approved.action_refuse()
+        Calendar = self.env["hr.leave.report.calendar"]
+        view = self.env.ref("pan_holidays_timeline.hr_leave_report_calendar_gantt")
+        arch = etree.fromstring(Calendar.get_view(view.id, "pan_gantt")["arch"])
+        records = self.load(self.colleague, ["state"])["records"]
+        self.assertEqual(
+            {
+                record["employee_id"][1]: safe_eval(arch.get("danger"), record)
+                for record in records
+            },
+            {"Ann": True, "Bob": False},
         )
 
     def test_nobody_from_another_company(self):

@@ -3,7 +3,7 @@
 {
     "name": "Open Planning: Time Off Timeline",
     "summary": "A timeline of who is away, per department",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Human Resources/Time Off",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",
