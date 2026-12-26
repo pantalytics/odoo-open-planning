@@ -65,6 +65,21 @@ class TestRowInfo(TransactionCase):
             ["Closed for stock count"],
         )
 
+    def test_the_end_of_more_than_a_day_of_work(self):
+        """Tuesday at 9:00, by the clock of who works; what fits in a day, or never ends, has none."""
+        start = datetime(2030, 1, 8, 8)
+        self.assertFalse(self.resource._pan_get_end(start, 8, whole_day=True))
+        for amount, whole_day, end in (
+            (16, True, datetime(2030, 1, 9, 16)),
+            (16, False, datetime(2030, 1, 10, 16)),
+            (400, True, datetime(2030, 3, 18, 16)),
+        ):
+            self.assertEqual(
+                self.resource._pan_get_end(start, amount, whole_day=whole_day), end
+            )
+        self.leave(self.resource, date_to="2036-01-08 16:00:00")
+        self.assertFalse(self.resource._pan_get_end(start, 16, whole_day=True))
+
     def test_nothing_for_a_year(self):
         self.assertEqual(
             self.resource._pan_get_row_info(START, START + timedelta(days=365)), {}

@@ -4,7 +4,7 @@
     "name": "Open Gantt View",
     "summary": "A timeline for any model: rows by group, drag, resize and make by dragging, capacity per row, touch and keyboard",
     "description": "A Gantt view type for other modules. See README.md in the module.",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.3.1",
     "category": "Hidden",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",

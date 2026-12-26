@@ -664,14 +664,14 @@ test("plan: an empty spot is filled with a record that has no time yet", async (
     );
     Shift._views.list = `<list><field name="name"/></list>`;
     onRpc("has_group", () => true);
-    onRpc("shift", "pan_gantt_plan", ({ args }) => expect.step(args));
+    onRpc("shift", "pan_gantt_plan", ({ args, kwargs }) => expect.step([...args, kwargs.context.pan_gantt_scale]));
     await mount(`plan="[('state', '=', 'draft')]" day_start="8" day_stop="16"`);
     await contains(cells(3)).click(at(3, 2.5));
     expect(".modal .modal-title").toHaveText("Plan");
     expect(queryAllTexts(".modal .o_data_row")).toEqual(["No time"]);
     await contains(".modal .o_data_cell").click();
     await animationFrame();
-    expect.verifySteps([[[5], { start: "2026-12-23 08:00:00", stop: "2026-12-23 16:00:00" }, "start", "stop"]]);
+    expect.verifySteps([[[5], { start: "2026-12-23 08:00:00", stop: "2026-12-23 16:00:00" }, "start", "stop", "week"]]);
     expect(`.o_pan_gantt_row:eq(3) ${bar(5)}`).toHaveCount(1);
     // Something new is one more click.
     await contains(cells(3)).click(at(3, 4.5));

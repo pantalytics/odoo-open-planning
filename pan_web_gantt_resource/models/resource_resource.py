@@ -12,6 +12,10 @@ from ..tools import aware, hours, naive
 
 # A year is too far away to draw days off in.
 LONGEST = timedelta(days=62)
+# How far ahead to look for the hours a piece of work needs.
+AHEAD = (LONGEST, timedelta(days=366), timedelta(days=3 * 366))
+# What is off by less than this is rounding.
+TOLERANCE = 0.02
 
 
 class ResourceResource(models.Model):
@@ -111,6 +115,49 @@ class ResourceResource(models.Model):
                     )
                 )
         return work, breaks
+
+    def _pan_get_end(self, start, amount, whole_day=False):
+        """The end of the working day on which this many hours are worked, days off left out, or False: for what fits in
+        a day, for who has no working hours, and for what is not done in three years.
+
+        :param whole_day: ``start`` stands for its day, and all hours of that day count
+        """
+        self.ensure_one()
+        # Flexible hours are not on any day: those of the company then.
+        calendar = (
+            self.company_id.resource_calendar_id
+            if self._is_flexible()
+            else self.calendar_id
+        )
+        if not calendar or calendar.flexible_hours or not amount:
+            return False
+        if amount <= calendar.hours_per_day + TOLERANCE:
+            return False
+        tz = pytz.timezone(self.tz or "UTC")
+        if whole_day:
+            day = aware(start).astimezone(tz).date()
+            start = naive(tz.localize(datetime.combine(day, time.min)))
+        for ahead in AHEAD:
+            stop = start + ahead
+            if self._is_flexible():
+                work = calendar._attendance_intervals_batch(
+                    aware(start), aware(stop), tz=tz
+                )[False]
+            else:
+                work = self._pan_get_work(start, stop)[0][self.id]
+            leaves = self._pan_get_leaves(start, stop)[self.id]
+            work -= Intervals([(aware(a), aware(b), self) for a, b, __ in leaves])
+            days = {}
+            for first, last, __ in work:
+                day = first.astimezone(tz).date()
+                total, __ = days.get(day, (0, None))
+                days[day] = (total + hours(last - first), naive(last))
+            done = 0
+            for total, end in days.values():
+                done += total
+                if done >= amount - TOLERANCE:
+                    return end
+        return False
 
     def _pan_get_capacity(self, start, stop, work, leaves):
         """The hours that fit in a period, by resource id; nothing for who has no calendar."""

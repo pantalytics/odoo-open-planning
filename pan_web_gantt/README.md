@@ -89,7 +89,8 @@ Methods to override on the model:
   `[{"at": ..., "name": ...}]`: a flag with a name over all rows, or with `row` on
   the row of that id. A date is the end of that day, a moment is in UTC.
   `danger` draws it red, `done` as passed.
-- `_pan_gantt_plan(vals)`: what choosing a record for an empty spot writes.
+- `_pan_gantt_plan(vals)`: what choosing a record for an empty spot writes. The context has
+  `pan_gantt_scale`: in every scale but `day` the spot stands for its whole day.
 
 The first two, and what a search or a computed field does meanwhile, see
 `pan_gantt_start` and `pan_gantt_stop` in the context.

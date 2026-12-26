@@ -616,7 +616,9 @@ export class PanGanttModel extends Model {
         }
         try {
             await this.saving.exec(() =>
-                this.orm.call(resModel, "pan_gantt_plan", [[id], values, dateStart, dateStop], { context })
+                this.orm.call(resModel, "pan_gantt_plan", [[id], values, dateStart, dateStop], {
+                    context: { ...context, pan_gantt_scale: this.scale },
+                })
             );
         } finally {
             await this.load();
