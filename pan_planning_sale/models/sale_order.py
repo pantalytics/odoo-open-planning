@@ -1,6 +1,12 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from collections import defaultdict
+from datetime import datetime, time, timedelta
+
+import pytz
+
 from odoo import api, fields, models
+from odoo.addons.pan_planning.tools import naive, to_local, to_utc
 from odoo.fields import Domain
 
 
@@ -20,7 +26,9 @@ class SaleOrderLine(models.Model):
         search="_search_pan_to_plan_hours",
     )
 
-    @api.depends("product_id", "product_uom_id", "product_uom_qty", "state")
+    @api.depends(
+        "product_id", "product_uom_id", "product_uom_qty", "qty_delivered", "state"
+    )
     def _compute_pan_hours(self):
         rows = self.env["pan.planning.shift"]._read_group(
             [("sale_line_id", "in", self.ids)],
@@ -31,7 +39,12 @@ class SaleOrderLine(models.Model):
         for line in self:
             line.pan_sold_hours = line._get_pan_sold_hours()
             line.pan_planned_hours = planned.get(line._origin.id, 0.0)
-            is_open = line.state == "sale" and line.product_id.pan_is_planned
+            # What was delivered without a shift needs none any more, such as orders from before Planning.
+            is_open = (
+                line.state == "sale"
+                and line.product_id.pan_is_planned
+                and line.qty_delivered < line.product_uom_qty
+            )
             line.pan_to_plan_hours = (
                 max(line.pan_sold_hours - line.pan_planned_hours, 0.0)
                 if is_open
@@ -70,6 +83,7 @@ class SaleOrderLine(models.Model):
     def action_pan_plan(self):
         """A shift for what is still to be planned."""
         self.ensure_one()
+        start, stop = self._get_pan_times()
         return {
             "type": "ir.actions.act_window",
             "name": self.env._("Plan"),
@@ -80,8 +94,35 @@ class SaleOrderLine(models.Model):
                 "default_sale_line_id": self.id,
                 "default_company_id": self.company_id.id,
                 "default_role_id": self.product_id.pan_planning_role_id.id,
+                "default_start": start,
+                "default_stop": stop,
             },
         }
+
+    def _get_pan_times(self):
+        """When to plan it, to begin with: on the delivery date of the order when that is still to come, else on the
+        next working day of the company, for as many working hours as there are to plan."""
+        self.ensure_one()
+        calendar = self.company_id.sudo().resource_calendar_id
+        tz = calendar.tz or self.env.user.tz or "UTC"
+        today = to_local(fields.Datetime.now(), tz).date()
+        delivery = self.order_id.commitment_date
+        delivery = delivery and to_local(delivery, tz).date()
+        day = delivery if delivery and delivery > today else today + timedelta(days=1)
+        amount = self.pan_to_plan_hours or self.pan_sold_hours or 8
+        midnight = pytz.timezone(tz).localize(datetime.combine(day, time.min))
+        work = []
+        if calendar and not calendar.flexible_hours:
+            days = timedelta(days=1 if day == delivery else 60)
+            work = calendar._work_intervals_batch(midnight, midnight + days)[False]
+        for first, __, __ in work:
+            last = calendar.plan_hours(amount, first)
+            if last:
+                last = min(last, first + timedelta(days=365))
+                return naive(first), naive(last).replace(microsecond=0)
+        # A day nobody works, or no working hours at all.
+        start = datetime.combine(day, time(9))
+        return to_utc(start, tz), to_utc(start + timedelta(hours=min(amount, 8)), tz)
 
 
 class SaleOrder(models.Model):
@@ -95,6 +136,36 @@ class SaleOrder(models.Model):
         for order in self:
             order.pan_sold_hours = sum(order.order_line.mapped("pan_sold_hours"))
             order.pan_planned_hours = sum(order.order_line.mapped("pan_planned_hours"))
+
+    def _action_cancel(self):
+        """The shifts stay: whether somebody still goes is for the planner, who has to hear of it."""
+        result = super()._action_cancel()
+        self._pan_tell_planners()
+        return result
+
+    def _pan_tell_planners(self):
+        shifts = (
+            self.env["pan.planning.shift"]
+            .sudo()
+            .search(
+                [
+                    ("sale_order_id", "in", self.ids),
+                    ("stop", ">", fields.Datetime.now()),
+                ]
+            )
+        )
+        told = defaultdict(shifts.browse)
+        for shift in shifts:
+            for user in shift._get_planners():
+                told[shift.sale_order_id, user] |= shift
+        for (order, user), mine in told.items():
+            env = self.with_context(lang=user.lang).env
+            text = env._(
+                "%(order)s is cancelled, shifts still planned: %(count)s",
+                order=order.name,
+                count=len(mine),
+            )
+            mine[0]._notify_planner(user, text)
 
     def action_pan_shifts(self):
         self.ensure_one()

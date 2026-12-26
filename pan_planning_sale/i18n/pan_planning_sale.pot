@@ -13,6 +13,12 @@ msgstr ""
 
 #. module: pan_planning_sale
 #. odoo-python
+#: code:addons/pan_planning_sale/models/sale_order.py:0
+msgid "%(order)s is cancelled, shifts still planned: %(count)s"
+msgstr ""
+
+#. module: pan_planning_sale
+#. odoo-python
 #: code:addons/pan_planning_sale/models/shift.py:0
 msgid "%s is of another company."
 msgstr ""
@@ -47,6 +53,11 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:pan_planning_sale.sale_line_to_plan_search
 #: model_terms:ir.ui.view,arch_db:pan_planning_sale.shift_search
 msgid "Order"
+msgstr ""
+
+#. module: pan_planning_sale
+#: model_terms:ir.ui.view,arch_db:pan_planning_sale.shift_search
+msgid "Order Cancelled"
 msgstr ""
 
 #. module: pan_planning_sale

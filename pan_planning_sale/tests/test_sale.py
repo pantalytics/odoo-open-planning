@@ -92,17 +92,78 @@ class TestSale(PlanningCase):
         self.assertIn(draft, found)
         self.assertNotIn(line, found)
 
-    def test_plan_from_the_list(self):
-        line = self.order(8)
+    def plan(self, line):
+        """The form behind Plan, saved as it opens."""
         action = line.with_user(self.planner).action_pan_plan()
-        shift = self.Shift.with_context(**action["context"])
-        with Form(shift) as form:
-            form.start = self.at("2030-01-07 08:00")
-            form.stop = self.at("2030-01-07 17:00")
+        with Form(self.Shift.with_context(**action["context"])) as form:
+            pass
+        return form.record
+
+    def assertPlanned(self, shift, start, stop, hours):
         self.assertEqual(
-            (form.record.sale_line_id, form.record.role_id), (line, self.kitchen)
+            (shift.start, shift.stop, shift.allocated_hours),
+            (self.at(start), self.at(stop), hours),
         )
+
+    def test_plan_from_the_list(self):
+        """Today is Wednesday 2 January."""
+        line = self.order(8)
+        shift = self.plan(line)
+        self.assertEqual((shift.sale_line_id, shift.role_id), (line, self.kitchen))
+        self.assertPlanned(shift, "2030-01-03 08:00", "2030-01-03 17:00", 8)
         self.assertFalse(self.to_plan())
+
+    def test_plan_on_the_delivery_date(self):
+        line = self.order(12)
+        line.order_id.commitment_date = self.at("2030-01-10 23:30")
+        self.assertPlanned(self.plan(line), "2030-01-10 08:00", "2030-01-11 12:00", 12)
+        line = self.order(12)
+        line.order_id.commitment_date = self.at("2030-01-12 10:00")
+        self.assertPlanned(self.plan(line), "2030-01-12 09:00", "2030-01-12 17:00", 8)
+        line = self.order(4)
+        line.order_id.commitment_date = self.at("2029-12-20 10:00")
+        self.assertPlanned(self.plan(line), "2030-01-03 08:00", "2030-01-03 12:00", 4)
+
+    def test_plan_after_a_closing_day_and_the_weekend(self):
+        self.leave(None, "2030-01-03 00:00", "2030-01-05 00:00")
+        shift = self.plan(self.order(40))
+        self.assertPlanned(shift, "2030-01-07 08:00", "2030-01-11 17:00", 40)
+
+    def test_plan_without_working_hours(self):
+        self.calendar.attendance_ids.unlink()
+        shift = self.plan(self.order(40))
+        self.assertEqual(shift.start, self.at("2030-01-03 09:00"))
+        self.assertEqual(shift.stop, self.at("2030-01-03 17:00"))
+
+    def test_what_is_delivered_needs_no_shift(self):
+        line, half = self.order(8), self.order(8)
+        line.qty_delivered = 8
+        half.qty_delivered = 4
+        self.assertEqual(self.to_plan(), half)
+        self.assertEqual((line.pan_to_plan_hours, half.pan_to_plan_hours), (0, 8))
+
+    def test_the_planner_hears_of_a_cancelled_order(self):
+        line = self.order(24)
+        shifts = self.Shift.union(
+            *(
+                self.shift(self.bob, f"{day} 08:00", "17:00", sale_line_id=line.id)
+                for day in ("2030-01-07", "2030-01-08", "2030-01-01")
+            )
+        )
+        shifts._publish()
+        self.order(8).order_id._action_cancel()
+        told = self.env["mail.message"].search([], order="id desc", limit=1)
+        self.assertNotIn("cancelled", told.subject or "")
+        line.order_id._action_cancel()
+        told = self.env["mail.message"].search([("subject", "ilike", "still planned")])
+        self.assertEqual(
+            told.mapped("subject"),
+            [f"{line.order_id.name} is cancelled, shifts still planned: 2"],
+        )
+        self.assertEqual(told.notified_partner_ids, self.planner.partner_id)
+        self.assertEqual(shifts.mapped("state"), ["published"] * 3)
+        found = self.Shift.search([("sale_order_id.state", "=", "cancel")])
+        self.assertEqual(found, shifts)
 
     def test_an_order_of_another_company(self):
         line = self.order(8)

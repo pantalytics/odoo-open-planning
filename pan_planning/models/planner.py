@@ -32,7 +32,7 @@ class PlanningShift(models.Model):
     def _tell_planner(self, what, name):
         """Tell the planner in Odoo, or by mail for who has notifications by mail."""
         self.ensure_one()
-        for user in self._get_planners() - self.env.user:
+        for user in self._get_planners():
             shift = self.with_context(lang=user.lang)
             tz = user.tz or self._get_tz()
             values = {
@@ -48,6 +48,12 @@ class PlanningShift(models.Model):
                     "%(name)s gave back the shift of %(times)s", **values
                 ),
             }[what]
+            self._notify_planner(user, text)
+
+    def _notify_planner(self, user, text):
+        """With the shift to open. Who does it themselves is not told."""
+        self.ensure_one()
+        if user != self.env.user:
             self.env["mail.thread"].with_context(lang=user.lang).message_notify(
                 subject=text,
                 body=plaintext2html(text),

@@ -36,6 +36,9 @@
             <field name="role_id" position="after">
                 <field name="sale_order_id" groups="sales_team.group_sale_salesman" />
             </field>
+            <filter name="swap" position="after">
+                <filter name="order_cancelled" string="Order Cancelled" domain="[('sale_order_id.state', '=', 'cancel')]" groups="sales_team.group_sale_salesman" />
+            </filter>
             <filter name="group_role" position="after">
                 <filter name="group_sale_order" string="Order" context="{'group_by': 'sale_order_id'}" groups="sales_team.group_sale_salesman" />
             </filter>
