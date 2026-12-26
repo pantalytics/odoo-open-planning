@@ -14,14 +14,23 @@ shifts of an Odoo that comes from Enterprise.
 2. An employee sees their own published shifts on a phone, takes an open one, and asks to swap where the company allows it.
 3. Shifts keep their local time over the clock change, and work over time zones, nights and weekends.
 4. Migrate puts an Enterprise backup's shifts, roles, templates, repeats, materials and sending history here.
+5. Tasks, work orders, manufacturing orders and time off have a timeline too, with the other views of their own app,
+   also in an Odoo without Planning.
 
 ## Parts
 
 | Module | What | Licence |
 |---|---|---|
 | `pan_web_gantt` | A Gantt view for any model: rows by group, day to year, drag, resize, make by dragging, progress and capacity, keyboard and touch. A building block for Planning, Rental, Field Service, Projects and Manufacturing. Own code: OCA `web_timeline` opened a month in 4 seconds, on a phone in 11 to 13 ([spike](spikes/timeline.md)) | LGPL-3 |
+| `pan_web_gantt_resource` | Working hours, days off and closing days of a person or a machine on the rows of a timeline. What Planning and the timelines below share | LGPL-3 |
 | `pan_planning` | Shifts, roles, templates, repeats, publishing, own schedule, reports. Depends on `hr`, `resource`, `mail` | LGPL-3 |
 | `pan_planning_holidays`, `pan_planning_project`, `pan_planning_sale` | Install themselves: time off on the timeline; planned hours on a task and against timesheets; hours sold on an order | LGPL-3 |
+| `pan_project_timeline` | A planned start on tasks, and a timeline of them per person and per project | LGPL-3 |
+| `pan_mrp_timeline` | Work orders per work center, manufacturing orders per product | LGPL-3 |
+| `pan_holidays_timeline` | Who is away, per department | LGPL-3 |
+
+The last three do not need `pan_planning`. They install themselves when their app and `pan_web_gantt_resource` are there, so
+with Planning, and can be installed by hand without it.
 
 ## Decisions
 
@@ -71,13 +80,42 @@ The simplest that a small company expects. Changing one is a change to this list
 | Settings | Need Odoo's own Settings right, as in every app |
 | Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
 
+## The timelines of other apps
+
+| About | Choice |
+|---|---|
+| Where | In the view switcher after the calendar, and Manufacturing > Planning, where Odoo has its lists of the same. Records of their own: Odoo's actions are as before once a module is gone |
+| Hours on a row | Of a task its allocated hours, divided over its people, against the working hours of that week. Shifts of Planning are not added: `pan_planning_project` compares the two |
+| Rows of people | Who is a user of Project in the company, also with nothing to do, and who has a task in the search |
+| Time off on tasks | Approved, grey, without a reason. What is only asked for is for planners of Planning |
+| Start and end of a task | Planned Start is ours, the end is Odoo's Deadline. A task without one of the two is not on the timeline, and is chosen for an empty spot |
+| A deadline is a promise | Choosing a task for a spot keeps its deadline, unless the spot is after it. Dragging or resizing the bar does change it |
+| What waits for what | Odoo's Blocked By, as lines between bars on the screen. Only what is still open counts |
+| Conflict of a task | It starts before the deadline of one it waits for. Red line, a sign on the bar, words on the form. Nothing moves and nothing is asked |
+| Late | Red: a task that is open after its deadline |
+| Milestones | A flag on the end of their day: over all rows in one project, on the row of the project when there are more |
+| A repeated task | The next one starts as much later as its deadline is |
+| Moving a work order | Odoo's own write: the length follows the work center's hours, and so do the reservation and the dates of the order. One that has started stays |
+| Conflict of a work order | What Odoo says of it in the list, and a start while the one before it is not finished. Red |
+| Moving a manufacturing order | Odoo drops the plan of its work orders then. The timeline plans them again from the new start, by Odoo's own Plan. It moves in time only: its product is its product |
+| A work order without a plan | Not on the timeline: Odoo plans the whole order with Plan |
+| Time off | Odoo's own Overview, so who sees whom is up to Odoo. The type only for officers of Time Off, everybody else reads Time Off. Nothing is changed there |
+
+**One start for a task that is done in the field.** Looked at 2026-12-26: Open Field Service plans the work orders of OCA's
+`fieldservice` (`fsm.order`, `scheduled_date_start` and `scheduled_date_end`), not tasks. OCA's `fieldservice_project`
+puts such orders on a task, so a task could get a start here and another one there. Choice: the work order decides. A task with
+planned work orders takes its Planned Start from the first of them, and on the form and the timeline it cannot be changed; its deadline
+stays its own. Without `fieldservice_project` there is nothing to compare, and there is no dependency either way.
+
 ## For the modules that connect
 
-What `pan_planning_holidays`, `_project` and `_sale` need is here, so they override and copy nothing:
+What `pan_planning_holidays`, `_project` and `_sale` need is here, so they override and copy nothing. The methods of
+`resource.resource` are in `pan_web_gantt_resource`, those of the view in its [README](../pan_web_gantt/README.md):
 
 | Hook | For |
 |---|---|
-| `resource.resource._pan_get_leaves(start, stop)` | Everything that keeps somebody away, `{id: [(start, stop, reason)]}`; conflicts, capacity and grey days follow |
+| `resource.resource._pan_get_row_info(start, stop)` | Working hours and grey days per resource, up to 62 days; `res.users._pan_get_user_row_info` the same per user |
+| `resource.resource._pan_get_leaves(start, stop, own=True)` | Everything that keeps somebody away, `{id: [(start, stop, reason)]}`; conflicts, capacity and grey days follow |
 | `resource.resource._pan_get_closed(...)` | What is only drawn, such as a request that waits for approval: `(start, stop, reason, True)` is drawn lighter |
 | `resource.resource._pan_get_leave_reason(leave)` | What a planner reads of one |
 | `pan.planning.shift._get_copied_fields()` | Fields a copy, a repeat and a duplicate take along, such as a task or an order line |
@@ -116,6 +154,14 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | | `start_datetime`, `end_datetime` | `first_day`, `last_day`, by the clock of the company |
 | | `include_unassigned` | `include_open` |
 | | `access_token` | None, as above |
+
+Of the timelines of other apps, one column has a new place. What Manufacturing and Time Off show are columns of Community, which
+are there already:
+
+| Table | Column | Place, or why not |
+|---|---|---|
+| `project_task` | `planned_date_begin` | `pan_planned_start`. One after the deadline cannot be: leave it empty and say so |
+| | `date_deadline` | Community's own, the end |
 
 ## Rules
 

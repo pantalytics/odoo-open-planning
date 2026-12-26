@@ -15,6 +15,7 @@ proven, so do not count on it.
 |---|---|---|
 | `pan_planning` | The app: shifts, roles, templates, repeats, publishing, own schedule, reports | LGPL-3 |
 | `pan_web_gantt` | The timeline, a view for any model. [How to use it](pan_web_gantt/README.md) | LGPL-3 |
+| `pan_web_gantt_resource` | Working hours and days off on the rows of a timeline | LGPL-3 |
 
 These install themselves once both apps are there:
 
@@ -23,6 +24,14 @@ These install themselves once both apps are there:
 | `pan_planning_holidays` | Time off that was asked for on the timeline, before it is approved | LGPL-3 |
 | `pan_planning_project` | Shifts on a project and a task, planned hours next to worked hours | LGPL-3 |
 | `pan_planning_sale` | Sold services that are still to be planned, planned hours on the order | LGPL-3 |
+
+These do too, and also work without Planning: install the one you want.
+
+| Module | What | Licence |
+|---|---|---|
+| `pan_project_timeline` | A planned start on tasks, and a timeline of them per person and per project | LGPL-3 |
+| `pan_mrp_timeline` | Work orders per work center, manufacturing orders per product | LGPL-3 |
+| `pan_holidays_timeline` | Who is away, per department | LGPL-3 |
 
 ## What it does
 
@@ -34,6 +43,15 @@ These install themselves once both apps are there:
 - **Open shifts** can be taken by who has the role. Swapping and giving back only when the company allows it.
 - **Links** to a schedule for who has no login: off by default, and they end by themselves.
 - **Reports**: hours by person, role and week, and against the contract.
+
+With the timelines of the other apps, each beside the other views of that app:
+
+- **Tasks**: drag them in time and to somebody else, choose one without a time for an empty spot, see milestones, what
+  waits for what, and allocated hours against the week. Nothing else moves along; a conflict is red.
+- **Work orders and manufacturing orders**: Odoo keeps the plan right when you move one.
+- **Time off**: who is away. The type only for who handles time off.
+
+![Tasks per person](docs/screens/project-timeline-1440.png)
 
 ## Installing
 

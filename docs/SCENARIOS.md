@@ -6,7 +6,7 @@ one expectation somebody can check. `must`: a user leaves over it. The last colu
 - `todo`: not run yet
 - `unit`: an Odoo test; `js`: a JavaScript unit test; `http`: an Odoo test over HTTP or RPC
 - `both`: an Odoo test with two transactions at the same moment
-- `E01`: the check with that number in tools/e2e/run.cjs, in a browser
+- `E01`: the check with that number in a browser, up to E29 in tools/e2e/run.cjs, from E30 in tools/e2e/timelines.cjs
 - `hand`: run once on a lab database, not kept as a script
 - `✗`: does not do what is expected, with the reason
 
@@ -145,3 +145,53 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | A09 | Planner | Presses Plan in To Plan | On the delivery date, else the next working day, for the hours to plan | | E25, unit |
 | A10 | Planner | Has shifts for an order that is cancelled | Is told; they stay until somebody removes them | must | unit |
 | A11 | Planner | Moves a task to another project | Its shifts go along | | unit |
+
+## Tasks on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| T01 | Project manager | Looks for the timeline of a project | With the other views, tasks per person, hours against the week | must | E30, unit |
+| T02 | Project manager | Clicks an empty spot of somebody | The tasks without a time, and the chosen one is planned there | must | E31, unit, js |
+| T03 | Project manager | Plans a task before its deadline, or after it | The deadline stays, or moves along | must | unit |
+| T04 | Project manager | Drags a task that others wait for | Only that one moves; the other says what is wrong, with a red line | must | E32, unit, js |
+| T05 | Project manager | Drags a task of two people from one to a third | The other one keeps it | must | E33, js |
+| T06 | Two people | Drag or plan the same task | The second is refused and sees it as it is now | must | E34, unit |
+| T07 | Project user | Fills in Planned Start on the form | On the timeline, the list and the calendar; not after the deadline | must | E35, unit, js |
+| T08 | Project user | Opens My Tasks on a phone | Own tasks, per project | must | E36 |
+| T09 | Project manager | Is late with a task | Red | must | unit |
+| T10 | Project manager | Plans somebody who is off | The days are grey, without a reason | must | unit |
+| T11 | Project manager | Has milestones | A flag on their day, red when it has passed | | unit, js |
+| T12 | Project user | Has a task that repeats, over the clock change | The next one starts as much later as its deadline | must | unit |
+| T13 | Project user | Has a task that waits for one they may not see | Reads that it waits, not for what | must | unit |
+| T14 | Employee, portal, other company | Reads or plans tasks over RPC | What Odoo lets them read, plan nothing | must | http |
+| T15 | Planner | Has a task with work orders of Field Service | Starts with the first of them, and is moved there | must | hand, with fieldservice_project 19.0.1.0.0.9 |
+
+## Work orders and orders on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| W01 | Planner | Opens Manufacturing > Planning | Work orders per work center, hours against the week | must | E37, unit |
+| W02 | Planner | Drags a work order | Odoo keeps its length and the dates of the order right | must | E38, unit |
+| W03 | Planner | Drags it after the next one, or on top of another | Red, with why | must | E38, unit |
+| W04 | Planner | Drags it to another work center | The hours and the reservation go along | must | unit |
+| W05 | Planner | Drags a manufacturing order | Its work orders are planned again from there | must | E39, unit |
+| W06 | Planner | Drags one that has started | Stays | must | unit |
+| W07 | Employee, portal, other company | Reads or moves an order over RPC | Refused, or nothing there | must | http, unit |
+
+## Time off on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| V01 | Employee | Opens Time Off > Overview | Who is away, per department; asked for is dashed | must | E40, unit |
+| V02 | Employee | Wants to know why | Reads Time Off, also over RPC, by a filter or by a group | must | E40, http |
+| V03 | Officer | Looks at the same | The type | must | E40, http |
+| V04 | Other company, portal | Asks for it | Nothing, or refused | must | unit |
+
+## The timelines and the rest
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| Q01 | Admin | Uses them without Planning | They work | must | E30 to E40 on a database without it |
+| Q02 | Admin | Uninstalls them | Every action of Odoo opens as before, no field is left | must | hand; unit for the actions |
+| Q03 | Admin | Updates Planning from the version before | Gets the shared module by itself | must | hand, 19.0.1.2.0 to 19.0.1.3.0 |
+| Q04 | Planner | Opens a month with thousands of tasks | Within two seconds | | todo |
