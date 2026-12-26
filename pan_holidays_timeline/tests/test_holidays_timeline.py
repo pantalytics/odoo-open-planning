@@ -165,3 +165,5 @@ class TestHolidaysTimeline(TransactionCase):
     def test_the_timeline_is_beside_the_calendar(self):
         action = self.env.ref("hr_holidays.action_hr_holidays_dashboard")
         self.assertEqual([mode for __, mode in action.views], ["calendar", "pan_gantt"])
+        # Nothing on Odoo's own action that stays after this module is gone.
+        self.assertNotIn("pan_gantt", action.view_mode)

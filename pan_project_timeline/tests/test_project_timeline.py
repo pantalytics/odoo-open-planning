@@ -343,6 +343,8 @@ class TestProjectTimeline(TransactionCase):
             ("project.action_view_my_task", "kanban"),
         ):
             modes = [mode for __, mode in self.env.ref(action).views]
+            # Nothing on Odoo's own action that stays after this module is gone.
+            self.assertNotIn("pan_gantt", self.env.ref(action).view_mode)
             self.assertEqual(modes[0], first)
             self.assertEqual(modes.index("pan_gantt"), modes.index("calendar") + 1)
 

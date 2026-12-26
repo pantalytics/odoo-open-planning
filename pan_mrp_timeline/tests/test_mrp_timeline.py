@@ -230,6 +230,8 @@ class TestMrpTimeline(TransactionCase):
             ("mrp.action_mrp_workorder_production", "list"),
         ):
             views = self.env.ref(action).views
+            # Nothing on Odoo's own action that stays after this module is gone.
+            self.assertNotIn("pan_gantt", self.env.ref(action).view_mode)
             modes = [mode for __, mode in views]
             self.assertEqual(modes[0], first)
             self.assertEqual(modes.index("pan_gantt"), modes.index("calendar") + 1)
