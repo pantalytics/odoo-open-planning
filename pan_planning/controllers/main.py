@@ -24,6 +24,7 @@ class PlanningController(http.Controller):
         request.update_context(lang=lang)
         tz = link.resource_id.tz or "UTC"
         shifts = link.with_context(lang=lang)._get_shifts()
+        details = shifts.env["pan.planning.shift"]._get_mail_details
         response = request.render(
             "pan_planning.schedule_page",
             {
@@ -37,7 +38,7 @@ class PlanningController(http.Controller):
                             shift.env, shift.start, shift.stop, tz, lang
                         ),
                         "week": to_local(shift.start, tz).isocalendar().week,
-                        "role": shift.role_id.name,
+                        "role": ", ".join(details(shift)),
                         "note": shift.note,
                     }
                     for shift in shifts

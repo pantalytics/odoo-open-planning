@@ -35,6 +35,10 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P17 | Planner | Opens a month with 100 people and 5,000 shifts | Within two seconds | must | hand: 1.4 to 1.7 s |
 | P18 | Planner | Works on a phone | The same timeline, a tap opens the details | | E20 |
 | P19 | Planner | Works in the same week as another planner | Sees the other's shifts after a reload, not by itself | | ✗: not live |
+| P21 | Planner | Lets go of a shift outside the timeline | Nothing moves | must | E23, js |
+| P22 | Planner | Moves a shift while the network is gone | Back where it was | must | E23, js |
+| P23 | Planner | Types in the field for a template | Finds it by time or role | must | unit |
+| P24 | Planner | Adds a person from Planning | Made in Employees; machines have a list of their own | | unit |
 | P20 | Planner | Prints the week | One page to hang on the wall | | todo |
 
 ## Conflicts
@@ -49,7 +53,8 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | C06 | Planner | Filters on conflicts | Only those, in the period on the screen | must | E07, unit |
 | C07 | Planner | Plans somebody in another time zone | Judged by that person's clock | must | unit |
 | C08 | Planner | Plans somebody whose contract has not started | A row without hours, no error | must | unit |
-| C09 | Planner | Plans somebody whose leave was approved in Time Off | Marked with the leave | must | unit, with the working time off Odoo makes of it; with `hr_holidays` installed: todo |
+| C09 | Planner | Plans somebody whose leave was approved in Time Off | Marked with the leave | must | E24, unit |
+| C10 | Planner | Plans somebody who asked for leave, not approved yet | On the timeline, lighter; no conflict | | E24, unit |
 
 ## Repeating
 
@@ -65,6 +70,8 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | R08 | Planner | Changes later ones after one was changed by itself | That one stays | must | unit |
 | R09 | Planner | Deletes this and later | Gone, and they do not come back | must | E13, unit |
 | R10 | Planner | Deletes one | Does not come back | must | unit |
+| R13 | Planner | Changes later ones of a repeat on the 31st, or of one at 02:30 | The 31st and 02:30 stay | must | unit |
+| R14 | Planner | Gives this and later of somebody who left to a successor | All of them | must | unit |
 | R11 | Job | Runs twice, or two at once | No doubles | must | unit, both |
 | R12 | Job | One repeat fails | The others are made | must | unit |
 
@@ -74,12 +81,16 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 |---|---|---|---|---|---|
 | U01 | Planner | Publishes a week | Numbers first; one mail per person | must | E09, unit |
 | U02 | Planner | Publishes twice, or from two tabs | One mail | must | unit, both |
-| U03 | Planner | Changes a published shift | Marked until it is sent; the mail says it changed | must | E10, unit |
-| U04 | Planner | Gives it to somebody else, or deletes it | Who had it is told it is cancelled | must | unit |
+| U03 | Planner | Changes a published shift | Marked until it is sent; the employee sees the old one until then; the mail says what it was | must | E10, E21, unit |
+| U04 | Planner | Gives it to somebody else, or deletes it | Who had it sees it until the next Publish, and is then told it is cancelled | must | unit |
+| U11 | Planner | Resets a published shift to draft | Asked first; the employee keeps seeing it | must | E22, unit |
+| U12 | Planner | Changes a shift and changes it back | Nobody hears of it | | unit |
 | U05 | Planner | Publishes with a filter on | Only what is on the screen * | must | unit |
 | U06 | Planner | Publishes for somebody without an address | Named before and after | must | unit |
 | U07 | Planner | Mails open shifts too | Everybody with that role | | unit |
-| U08 | Employee | Reads the mail | Own language, own clock | must | unit |
+| U08 | Employee | Reads the mail | Own language, own clock | must | unit, on Dutch |
+| U13 | Employee | Uses the screens or a link in Dutch | Dutch, in the words of Odoo | | E27, http |
+| U14 | Planner | Somebody takes, gives back or asks to swap | Told in Odoo or by mail, once | must | unit |
 | U09 | Employee | Reads the mail in Outlook, Gmail, a phone | Looks right | must | todo |
 | U10 | Planner | Looks up what was sent to whom | A list per sending | | unit |
 
@@ -110,6 +121,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | S03 | Employee | Reads, filters or sorts on the planner's note | Refused | must | http |
 | S04 | Employee | Asks the timeline for more | Only their own and open shifts, no rows, no time off | must | http, unit |
 | S05 | Employee | Takes, swaps or keeps in another's name | Refused | must | http |
+| S08 | Employee | Reads or searches the shift itself, or what was sent | Refused | must | http |
 | S06 | Planner | Works in another company | Refused | must | unit |
 | S07 | Planner | Changes roles or templates | Refused; that is the manager's | | unit |
 
@@ -122,4 +134,6 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | A03 | Anybody | Opens every screen | No error in the browser | must | E14 |
 | A04 | Planner | Works from right to left, or in the dark theme | Reads well | | todo |
 | A05 | Blind user | Uses the timeline with a screen reader | Can read and move shifts | | todo; names, roles and keys are there |
+| A07 | Planner | Plans a shift on a task | Hours on the task and the project, next to the worked ones in a report; the employee sees both names | | E26, unit |
+| A08 | Planner | Opens To Plan | Services of confirmed orders until all their hours are planned; planned hours on the order | | E25, unit |
 | A06 | Admin | Moves an Enterprise database here | Nothing lost | must | todo: Migrate's part |

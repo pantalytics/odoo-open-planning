@@ -26,8 +26,9 @@ shifts of an Odoo that comes from Enterprise.
 ## Decisions
 
 1. Own model names (`pan.planning.shift`, `.role`, `.template`, `.repeat`), so nothing clashes with another planning app.
-2. **Draft and published.** People see published shifts only, their own and those the company opens to all. A change after publishing
-   marks the shift until it is sent again. Copy and repeat give drafts.
+2. **Draft and published.** People see what was sent to them and nothing newer: their own shifts and those the company opens to all.
+   Changed, reset to draft or deleted after that, a shift stays on their schedule and link as it was sent until the planner publishes.
+   They read `pan.planning.schedule`, never the shift itself. Copy and repeat give drafts.
 3. **A person or a material** (`resource.resource`), or nobody: an open shift. Allocated hours and percentage follow the working calendar.
 4. **Conflicts** (double booked, time off, outside working hours, more than the contract) are shown, never blocked, and can be filtered.
 5. **Repeats** are worked out in the resource's time zone, made ahead by a job in batches, and never twice. Changing one asks: this, or this and later.
@@ -43,18 +44,25 @@ The simplest that a small company expects. Changing one is a change to this list
 
 | About | Choice |
 |---|---|
-| A week | Monday to Sunday by the person's clock, for hours against the contract and the hours report. The timeline shows the week the user's language has, and Copy Previous Week copies what is seven days before it |
+| A week | Monday to Sunday by the person's clock, for hours against the contract and the hours report, and on the timeline of Planning whatever the language. Copy Previous Week copies what is seven days before it |
 | Outside working hours | Told on the shift and has its own filter, but does not count as a conflict: an evening is often on purpose |
 | Searching conflicts | In the period on the timeline; elsewhere from a month ago on |
 | Time off | The reason is never shown, only Time Off. A closing day shows its name. Only planners see either |
-| Copy week | Leaves out repeats that make that week themselves. Somebody who left becomes an open shift |
+| Copy week | Leaves out repeats that make that week themselves, and one shift for every one that is there already with the same person, role and times: a week copied in another Odoo has no mark of it. Two open shifts at once stay two. Somebody who left becomes an open shift |
 | Copy and Publish | Follow the filter of the timeline |
-| Repeats | Changing every shift of a repeat is This and later on its first one. Made 6 months ahead (1 to 24, per company). The 31st is the last day of a shorter month. One changed or deleted by itself stays so when later ones are changed |
+| Repeats | A person chooses up to 999 times; a longer one that is ended or changed ends on a day. Changing every shift of a repeat is This and later on its first one. Made 6 months ahead (1 to 24, per company). The 31st is the last day of a shorter month. One changed or deleted by itself stays so when later ones are changed |
 | Employees can | Nothing, ask to swap, or give back, until some days before (2). A swap stays theirs until a colleague takes it |
 | Taking an open shift | At once, without a planner's yes, when the role fits and the person is free. No role on either side fits everything |
-| Cancelled | Who had a published shift that moved to somebody else or was deleted is told at the next Publish. What is over is no news |
+| Cancelled | Who had a published shift that moved to somebody else or was deleted is told at the next Publish, and sees it until then. What is over is no news |
+| Reset to Draft | Asks first. The shift stays on the schedule as it was sent, and the next Publish of its period sends it again: no mail when it is the same, Changed when it is not |
+| Changed | The mail says what it is and what it was. Back to what was sent is no news |
+| The planner is told | When somebody takes, gives back or asks to swap, in Odoo or by mail as their preference is: who made the shift or its repeat, else who last published, else every planner. An employee can do none of the three while a change waits to be published |
 | Mail | In the queue, one per person, deleted once sent. The list Sent keeps who got how many new, changed and cancelled |
-| Somebody who leaves | Archiving keeps past shifts, coming ones become open drafts, links stop |
+| Somebody who leaves | Archiving keeps past shifts, coming ones become open drafts, links stop; they get no mail. Who takes over a shift of a repeat with This and later gets the whole rest of it |
+| Employees and Materials | Two lists in the settings of Planning. A new person is made in Employees, and needs the right for that |
+| Language | A mail and a link are in the language of the user, else of the employee, else of the company |
+| Time off that is asked for | On the timeline, lighter; no conflict, and no fewer hours until it is approved |
+| Hours sold | A unit is an hour, days go by the ratio of the units. Only services with Plan Shifts on the product, of confirmed orders |
 | Settings | Need Odoo's own Settings right, as in every app |
 | Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
 
@@ -64,10 +72,13 @@ What `pan_planning_holidays`, `_project` and `_sale` need is here, so they overr
 
 | Hook | For |
 |---|---|
-| `resource.resource._pan_get_leaves(start, stop)` | Everything that keeps somebody away, `{id: [(start, stop, reason)]}`; conflicts, capacity and grey days follow. Add requests that wait for approval here |
+| `resource.resource._pan_get_leaves(start, stop)` | Everything that keeps somebody away, `{id: [(start, stop, reason)]}`; conflicts, capacity and grey days follow |
+| `resource.resource._pan_get_closed(...)` | What is only drawn, such as a request that waits for approval: `(start, stop, reason, True)` is drawn lighter |
 | `resource.resource._pan_get_leave_reason(leave)` | What a planner reads of one |
 | `pan.planning.shift._get_copied_fields()` | Fields a copy, a repeat and a duplicate take along, such as a task or an order line |
-| `pan.planning.shift._pan_gantt_row_info(...)` | A note, an image or other capacity on a row, such as hours sold; `_pan_gantt_rows` for rows of its own |
+| `pan.planning.timeline._pan_gantt_row_info(...)` | A note, an image or other capacity on a row; `_pan_gantt_rows` for rows of its own. The shift and the schedule both inherit it |
+| `pan.planning.shift._get_told_fields()` | A field employees see, and the `sent_` field that keeps it as it was sent. The schedule and the cancelled shift need a field with the same name |
+| `pan.planning.shift._get_mail_details(values)` | What a mail and the page of a link say of a shift, besides when and the note |
 | `pan.planning.shift._write_shifts(values)` | Writing without the question about repeats |
 | `pan.planning.sending._mail(resource, email, items, open_shifts)` | The mail of one person |
 
@@ -84,12 +95,12 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | | `name` | `note` |
 | | `slot_properties` | `properties` |
 | | `request_to_switch` | `swap_requested` |
-| | `publication_warning` | `to_resend`. For a published shift also fill `sent_resource_id`, `sent_start` and `sent_stop`, or the next Publish calls it new |
-| | `recurrency_id` | `repeat_id`, with `repeat_index` counted from the first shift |
-| | `was_copied` | None: `copied_from_id` needs to know from which, and it only stops a second copy |
+| | `publication_warning` | `to_resend`. A published shift without it needs nothing more. With it, fill `sent_company_id`, `sent_resource_id`, `sent_start`, `sent_stop`, `sent_role_id`, `sent_note`, `sent_hours` and `sent_properties` with the same values as the shift, or its employee does not see it until the next Publish. That one mails Changed, without what it was: Enterprise does not keep that |
+| | `recurrency_id` | `repeat_id`, with `repeat_index` counted from the first shift; `first_step` of the repeat is 0 |
+| | `was_copied` | None: `copied_from_id` needs to know from which. Copy Previous Week sees that the same shift is there |
 | | `previous_template_id`, `template_reset` | None: they undo a choice on the form while it is open |
 | | `access_token` | None: old links stop. A new one is a `pan.planning.link` |
-| | `sale_line_id`, `sale_order_id` | `pan_planning_sale`; until that is there Migrate keeps them aside |
+| | `sale_line_id`, `sale_order_id` | `sale_line_id` of `pan_planning_sale`; `sale_order_id` follows from it but is stored: fill both in SQL |
 | `planning_role` | `id`, `name`, `color`, `sequence`, `active` | `pan.planning.role`, the field with that name |
 | | `slot_properties_definition` | `shift_properties_definition` |
 | `planning_slot_template` | `id`, `sequence`, `active`, `role_id`, `start_time`, `end_time`, `duration_days` | `pan.planning.template`, the field with that name |

@@ -76,7 +76,8 @@ class PlanningShift(models.Model):
         subject = shift.env._(
             "%(name)s takes your shift of %(times)s", name=taker.name, times=times
         )
-        line = {"times": times, "role": shift.role_id.name, "note": False}
+        details = ", ".join(shift._get_mail_details(shift))
+        line = {"times": times, "role": details, "note": False}
         body = self.env["ir.qweb"]._render(
             "pan_planning.mail_schedule",
             {

@@ -16,7 +16,13 @@ proven, so do not count on it.
 | `pan_planning` | The app: shifts, roles, templates, repeats, publishing, own schedule, reports | LGPL-3 |
 | `pan_web_gantt` | The timeline, a view for any model. [How to use it](pan_web_gantt/README.md) | LGPL-3 |
 
-Time Off, Project and Sales get a module each that connects them. Those are not in this repository yet.
+These install themselves once both apps are there:
+
+| Module | What | Licence |
+|---|---|---|
+| `pan_planning_holidays` | Time off that was asked for on the timeline, before it is approved | LGPL-3 |
+| `pan_planning_project` | Shifts on a project and a task, planned hours next to worked hours | LGPL-3 |
+| `pan_planning_sale` | Sold services that are still to be planned, planned hours on the order | LGPL-3 |
 
 ## What it does
 
@@ -24,7 +30,7 @@ Time Off, Project and Sales get a module each that connects them. Those are not 
   finger or the keyboard. With planned hours against the calendar.
 - **Conflicts** are marked and can be filtered: double booked, time off, more hours than the contract. Nothing is blocked.
 - **Copy Previous Week** in one click. **Repeats** by day, week, month or year keep their time over the clock change.
-- **Publish**: people see nothing until then, and get one mail with what is new, changed and cancelled.
+- **Publish**: people see nothing new until then, and get one mail with what is new, changed and cancelled.
 - **Open shifts** can be taken by who has the role. Swapping and giving back only when the company allows it.
 - **Links** to a schedule for who has no login: off by default, and they end by themselves.
 - **Reports**: hours by person, role and week, and against the contract.

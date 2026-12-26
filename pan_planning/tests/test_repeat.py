@@ -54,6 +54,38 @@ class TestRepeat(PlanningCase):
             to_local(first.sudo().repeat_id.next_start, TZ).strftime("%m-%d"), "02-04"
         )
 
+    def test_a_long_repeat_can_be_ended_and_changed(self):
+        """Every day since years ago, as it comes from another Odoo: more than the 999 a person may choose."""
+        self.company.pan_planning_months_ahead = 1
+        for do in ("change", "delete"):
+            with self.subTest(do):
+                first = self.repeat(repeat_unit="day")
+                repeat = first.sudo().repeat_id
+                last = self.of(repeat)[-1]
+                shifts = self.of(repeat)
+                # The same days, counted from 1500 days earlier.
+                repeat.write(
+                    {
+                        "first_start": self.at("2025-11-29 08:00"),
+                        "first_stop": self.at("2025-11-29 17:00"),
+                        "last_index": last.repeat_index + 1500,
+                    }
+                )
+                for shift in shifts:
+                    shift._write_shifts({"repeat_index": shift.repeat_index + 1500})
+                changed = shifts[3].with_context(repeat_scope="later")
+                if do == "change":
+                    changed.write({"note": "New"})
+                    self.assertEqual(self.of(changed.sudo().repeat_id)[0], shifts[3])
+                else:
+                    changed.unlink()
+                self.assertEqual(
+                    self.walls(self.of(repeat), "%m-%d"), ["01-07", "01-08", "01-09"]
+                )
+                self.assertFalse(repeat.next_start)
+                self.assertIsNone(repeat._get_occurrence(1503))
+                self.assertIsNotNone(repeat._get_occurrence(1502))
+
     def test_every_other_day_and_months_with_a_31st(self):
         days = self.repeat(
             repeat_unit="day", repeat_interval=2, repeat_type="number", repeat_number=3

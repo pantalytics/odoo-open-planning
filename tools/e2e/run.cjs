@@ -432,11 +432,11 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await u.dialog().locator(".o_field_widget[name=sale_line_id]").waitFor();
         await u.dialog().locator(".o_field_widget[name=resource_id] input").fill(`Bram ${RUN}`);
         await page.locator(".o-autocomplete--dropdown-item", {hasText: `Bram ${RUN}`}).first().click();
-        const shown = new Intl.DateTimeFormat("en-US", {timeZone: "UTC", month: "short", day: "numeric", year: "numeric"}).format(new Date(monday.getTime() + 2 * 86400000));
-        for (const [name, hour] of [["start", "8:00 AM"], ["stop", "5:00 PM"]]) {
+        const shown = new Intl.DateTimeFormat("en-US", {timeZone: "UTC", month: "2-digit", day: "2-digit", year: "numeric"}).format(new Date(monday.getTime() + 2 * 86400000));
+        for (const [name, hour] of [["start", "08:00:00"], ["stop", "17:00:00"]]) {
             const field = u.dialog().locator(`.o_field_widget[name=${name}]`);
             await field.locator("button, input").first().click();
-            await field.locator("input").first().fill(`${shown}, ${hour}`);
+            await field.locator("input").first().fill(`${shown} ${hour}`);
             await page.keyboard.press("Tab");
         }
         await u.settle();

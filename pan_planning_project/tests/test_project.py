@@ -1,8 +1,11 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from datetime import timedelta
+
+from odoo import fields
 from odoo.addons.pan_planning.tests.common import PlanningCase
 from odoo.exceptions import ValidationError
-from odoo.tests import Form, tagged
+from odoo.tests import Form, HttpCase, tagged
 
 
 @tagged("post_install", "-at_install")
@@ -10,6 +13,7 @@ class TestProject(PlanningCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.planner.group_ids |= cls.env.ref("project.group_project_user")
         cls.project, cls.other = cls.env["project.project"].create(
             [
                 {"name": name, "company_id": cls.company.id, "allow_timesheets": True}
@@ -124,3 +128,30 @@ class TestProject(PlanningCase):
         self.other.company_id = other
         with self.assertRaises(ValidationError):
             self.shift(self.ann, "2030-01-07 08:00", "17:00", project_id=self.other.id)
+
+
+@tagged("post_install", "-at_install")
+class TestProjectLink(HttpCase):
+    def test_the_link_shows_the_task(self):
+        company = self.env.company
+        company.pan_planning_links = True
+        employee = self.env["hr.employee"].create(
+            {"name": "Linda Link", "company_id": company.id}
+        )
+        project = self.env["project.project"].create({"name": "Extension"})
+        task = self.env["project.task"].create(
+            {"name": "Roof", "project_id": project.id}
+        )
+        start = fields.Datetime.now() + timedelta(days=2)
+        self.env["pan.planning.shift"].create(
+            {
+                "resource_id": employee.resource_id.id,
+                "start": start,
+                "stop": start + timedelta(hours=4),
+                "task_id": task.id,
+            }
+        )._publish()
+        link = self.env["pan.planning.link"].create(
+            {"resource_id": employee.resource_id.id}
+        )
+        self.assertIn("Extension, Roof", self.url_open(f"/planning/{link.token}").text)

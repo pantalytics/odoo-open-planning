@@ -23,7 +23,7 @@ class TestCopyWeek(PlanningCase):
         )
         self.shift(None, "2030-01-13 22:00", "2030-01-14 06:00", role_id=self.bar.id)
         self.shift(self.ann, "2030-01-06 08:00", "17:00")
-        self.shift(self.ann, "2030-01-14 08:00", "17:00")
+        self.shift(self.ann, "2030-01-14 07:00", "17:00")
         copies = self.copy()
         self.assertEqual(
             [
@@ -57,6 +57,35 @@ class TestCopyWeek(PlanningCase):
         self.assertEqual(
             len(self.copy()), 1, "a copy that was deleted can be made again"
         )
+
+    def test_what_is_there_already_without_a_mark(self):
+        """A week that was copied in the Odoo these shifts came from: they do not say of what they are a copy."""
+        for person in (self.ann, None, None):
+            self.shift(person, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
+        there = [
+            self.shift(person, "2030-01-14 08:00", "17:00", role_id=self.bar.id)
+            for person in (self.ann, None)
+        ]
+        # Not the same: another role, other times, another person.
+        self.shift(None, "2030-01-14 08:00", "17:00", role_id=self.kitchen.id)
+        self.shift(self.ann, "2030-01-14 08:00", "16:00", role_id=self.bar.id)
+        self.shift(self.bob, "2030-01-14 08:00", "17:00", role_id=self.bar.id)
+        copies = self.copy()
+        self.assertEqual(len(copies), 1, "two open shifts at once are two next week")
+        self.assertFalse(copies.resource_id)
+        self.assertFalse(self.copy())
+        there[0].unlink()
+        self.assertEqual(self.copy().resource_id, self.ann)
+
+    def test_a_copy_that_is_known_stands_for_its_own_shift_only(self):
+        """Two open shifts at once, copied one by one with a filter."""
+        shifts = self.Shift
+        for note in ("Front", "Back"):
+            shifts |= self.shift(None, "2030-01-07 08:00", "17:00", note=note)
+        monday = date(2030, 1, 14)
+        for shift in shifts:
+            copy = self.Shift._copy_week(monday, [("id", "=", shift.id)])
+            self.assertEqual(copy.copied_from_id, shift)
 
     def test_over_the_clock_change(self):
         self.shift(self.ann, "2030-03-26 08:00", "17:00")

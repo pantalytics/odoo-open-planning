@@ -14,6 +14,8 @@ from ..tools import to_local, to_utc
 _logger = logging.getLogger(__name__)
 
 BATCH = 200
+# The most times a person may choose.
+MOST = 999
 
 
 class PlanningRepeat(models.Model):
@@ -69,7 +71,7 @@ class PlanningRepeat(models.Model):
                 raise ValidationError(
                     self.env._("The repeat ends before the shift starts.")
                 )
-            if repeat.repeat_type == "number" and not 1 <= repeat.repeat_number <= 999:
+            if repeat.repeat_type == "number" and not 1 <= repeat.repeat_number <= MOST:
                 raise ValidationError(self.env._("A shift repeats 1 to 999 times."))
 
     def _get_occurrence(self, index):
@@ -155,10 +157,18 @@ class PlanningRepeat(models.Model):
     def _end_before(self, index):
         """No occurrence from ``index`` on."""
         self.ensure_one()
+        if index > MOST:
+            # A repeat without an end, or until a day, can be longer than the number a person may choose.
+            last = self._get_occurrence(index - 1)
+            end = {
+                "repeat_type": "until",
+                "repeat_until": to_local(last[0], self.tz).date(),
+            }
+        else:
+            end = {"repeat_type": "number", "repeat_number": max(index, 1)}
         self.write(
             {
-                "repeat_type": "number",
-                "repeat_number": max(index, 1),
+                **end,
                 "last_index": max(index - 1, 0),
                 "next_start": False,
             }

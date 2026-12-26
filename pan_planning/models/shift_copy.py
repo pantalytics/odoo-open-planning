@@ -1,6 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import timedelta
 
 from odoo import api, fields, models
@@ -52,7 +52,9 @@ class PlanningShift(models.Model):
         """Copy the shifts that start in the seven days that are ``weeks`` before ``first_day``, as drafts on the same
         day of the week at the same time on the clock.
 
-        Left out are shifts of a repeat that itself comes to the new week, and shifts that were copied there before.
+        Left out are shifts of a repeat that itself comes to the new week, shifts that were copied there before, and one
+        for every shift that is there already with the same person, role and times: a week that was copied in the Odoo
+        it came from has no mark.
         """
         self.check_access("create")
         first_source = first_day - timedelta(weeks=weeks)
@@ -88,6 +90,18 @@ class PlanningShift(models.Model):
                 for day in (first_day, first_day + timedelta(days=7))
             )
             runs[repeat.id] = repeat._runs_between(*(to_utc(day, tz) for day in days))
+        there = Counter(
+            other._get_copy_key(other.start, other.stop)
+            for other in self.sudo().search(
+                [
+                    ("company_id", "in", shifts.company_id.ids),
+                    ("start", ">=", midnight + timedelta(weeks=weeks, days=-1)),
+                    ("start", "<", midnight + timedelta(weeks=weeks, days=8)),
+                    # Of what this app copied is known what it stands for.
+                    ("copied_weeks", "!=", weeks),
+                ]
+            )
+        )
         vals_list = []
         for shift in shifts - done:
             if runs[shift.sudo().repeat_id.id]:
@@ -97,13 +111,23 @@ class PlanningShift(models.Model):
                 to_utc(to_local(moment, tz) + timedelta(weeks=weeks), tz)
                 for moment in (shift.start, shift.stop)
             )
+            stop = max(stop, start + timedelta(minutes=1))
+            key = shift._get_copy_key(start, stop)
+            if there[key]:
+                there[key] -= 1
+                continue
             vals_list.append(
                 {
                     **shift._get_copied_values(),
                     "start": start,
-                    "stop": max(stop, start + timedelta(minutes=1)),
+                    "stop": stop,
                     "copied_from_id": shift.id,
                     "copied_weeks": weeks,
                 }
             )
         return self.create(vals_list)
+
+    def _get_copy_key(self, start, stop):
+        """What makes a shift the same as another one, to who plans."""
+        self.ensure_one()
+        return self.company_id.id, self.resource_id.id, self.role_id.id, start, stop
