@@ -3,7 +3,7 @@
 {
     "name": "Open Planning: Project Timeline",
     "summary": "A planned start on tasks, and a timeline of them per person and per project",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Services/Project",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",

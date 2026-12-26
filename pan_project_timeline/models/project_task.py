@@ -1,5 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from collections import defaultdict
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
@@ -61,8 +63,10 @@ class ProjectTask(models.Model):
 
     @api.depends(lambda self: self._pan_get_start_depends())
     def _compute_pan_has_orders(self):
-        for task in self:
-            task.pan_has_orders = bool(task._pan_get_order_start())
+        self.pan_has_orders = False
+        if "fsm_order_ids" in self._fields:
+            for task in self:
+                task.pan_has_orders = bool(task._pan_get_order_start())
 
     # ------------------------------------------------------------------------------------------------- dates
 
@@ -89,10 +93,37 @@ class ProjectTask(models.Model):
     @api.depends("date_deadline", "state")
     def _compute_pan_is_late(self):
         now = fields.Datetime.now()
-        for task in self:
+        # Odoo asks for every value of a task whether this user may read it. In sudo it does not: it adds up.
+        for task, known in zip(self, self.sudo(), strict=True):
             task.pan_is_late = bool(
-                task.date_deadline and task.date_deadline < now and not task.is_closed
+                known.date_deadline
+                and known.date_deadline < now
+                and not known.is_closed
             )
+
+    def write(self, vals):
+        """A customer who sees no planned start can still set the deadline before it: the task has to be planned again."""
+        start = self._fields["pan_planned_start"]
+        if vals.get("date_deadline") and not self._has_field_access(start, "write"):
+            self.check_access("write")
+            self.sudo()._pan_drop_start_after(vals["date_deadline"])
+        return super().write(vals)
+
+    def plan_task_in_calendar(self, vals):
+        """The calendar knows a deadline only, and offers tasks that have a start and no deadline too."""
+        if vals.get("date_deadline") and "pan_planned_start" not in vals:
+            self._pan_drop_start_after(vals["date_deadline"])
+        return super().plan_task_in_calendar(vals)
+
+    def _pan_drop_start_after(self, deadline):
+        deadline = fields.Datetime.to_datetime(deadline)
+        self.filtered(
+            lambda task: (
+                task.pan_planned_start
+                and task.pan_planned_start > deadline
+                and not task.pan_has_orders
+            )
+        ).pan_planned_start = False
 
     def copy_data(self, default=None):
         vals_list = super().copy_data(default=default)
@@ -105,10 +136,14 @@ class ProjectTask(models.Model):
     # ------------------------------------------------------------------------------------------ dependencies
 
     @api.depends("depend_on_ids.state", "allow_task_dependencies")
+    @api.depends_context("uid")
     def _compute_pan_blocked_by_ids(self):
-        for task in self:
-            task.pan_blocked_by_ids = task.allow_task_dependencies and (
-                task.depend_on_ids.filtered(lambda other: not other.is_closed)
+        # Odoo looks at the followers of every task that is filled in, one by one unless they are there already.
+        self.depend_on_ids.sudo().mapped("message_partner_ids")
+        for task, known in zip(self, self.sudo(), strict=True):
+            # Only the ones this user sees.
+            task.pan_blocked_by_ids = known.allow_task_dependencies and (
+                task.depend_on_ids.sudo().filtered(lambda other: not other.is_closed)
             )
 
     @api.depends(
@@ -121,25 +156,52 @@ class ProjectTask(models.Model):
     @api.depends_context("uid", "lang")
     def _compute_pan_conflict(self):
         """What a task waits for and is not done when it starts. Nothing moves by itself."""
-        for task in self:
-            start = task.pan_planned_start
-            before = self.browse()
-            if start and task.allow_task_dependencies and not task.is_closed:
-                before = task.sudo().depend_on_ids.filtered(
-                    lambda other, start=start: (
-                        not other.is_closed
-                        and other.date_deadline
-                        and other.date_deadline > start
-                    )
+        # What was read of depend_on_ids before may hold only what this user sees.
+        waiting = self.sudo().filtered(
+            lambda task: (
+                task.pan_planned_start
+                and task.allow_task_dependencies
+                and not task.is_closed
+            )
+        )
+        depends, every = defaultdict(list), []
+        if waiting:
+            groups = waiting._read_group(
+                [("id", "in", waiting.ids), ("depend_on_ids", "!=", False)],
+                ["depend_on_ids"],
+                ["id:array_agg"],
+            )
+            for other, ids in groups:
+                every.append(other.id)
+                for id_ in ids:
+                    depends[id_].append(other.id)
+        conflicts = {}
+        for task in waiting:
+            # On a form that is not saved the tasks are not themselves either.
+            others = task.depend_on_ids._origin
+            if task.id in depends:
+                others = task.browse(depends[task.id]).with_prefetch(every)
+            conflicts[task.id] = others.filtered(
+                lambda other, start=task.pan_planned_start: (
+                    not other.is_closed
+                    and other.date_deadline
+                    and other.date_deadline > start
                 )
+            )
+        # Who may see what is one query: per task it is what makes a month of thousands slow.
+        ids = {other.id for others in conflicts.values() for other in others}
+        readable = self.browse()
+        if ids:
+            Task = self.with_context(active_test=False)
+            readable = Task.search([("id", "in", list(ids))], order="id")
+        for task in self:
+            before = conflicts.get(task.id)
             if not before:
                 task.pan_conflict = False
-                continue
-            readable = before.with_env(self.env)._filtered_access("read")
-            if len(readable) == len(before):
+            elif before <= readable:
                 task.pan_conflict = self.env._(
                     "Starts before %s is done",
-                    ", ".join(readable.mapped("display_name")),
+                    ", ".join(before.mapped("display_name")),
                 )
             else:
                 task.pan_conflict = self.env._(

@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from lxml import etree
 
 from odoo.addons.mail.tests.common import mail_new_test_user
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Command
 from odoo.tests import Form, TransactionCase, freeze_time, tagged
 
@@ -78,6 +78,45 @@ class TestProjectTimeline(TransactionCase):
             task.date_deadline = "2030-01-07 08:00:00"
         task.date_deadline = False
         task.pan_planned_start = "2030-01-10 08:00:00"
+
+    def test_the_calendar_plans_a_task_that_starts_later(self):
+        """It offers what has no deadline, and does not show the start."""
+        late = self.task(start="2030-01-20 08:00:00")
+        early = self.task(start="2030-01-08 08:00:00")
+        for task in (late, early):
+            task.plan_task_in_calendar({"date_deadline": "2030-01-10 16:00:00"})
+        self.assertEqual(late.date_deadline, datetime(2030, 1, 10, 16))
+        self.assertFalse(late.pan_planned_start)
+        self.assertEqual(early.pan_planned_start, datetime(2030, 1, 8, 8))
+
+    def test_a_customer_sets_the_deadline(self):
+        """They do not see the planned start, so it cannot be in their way."""
+        customer = mail_new_test_user(
+            self.env, "timeline_customer", groups="base.group_portal"
+        )
+        self.project.write(
+            {
+                "privacy_visibility": "portal",
+                "collaborator_ids": [
+                    Command.create({"partner_id": customer.partner_id.id})
+                ],
+            }
+        )
+        task = self.task(start="2030-01-08 08:00:00", stop="2030-01-20 16:00:00")
+        task.message_subscribe(partner_ids=customer.partner_id.ids)
+        theirs = task.with_user(customer)
+        theirs.write({"date_deadline": "2030-01-15 16:00:00"})
+        self.assertEqual(task.pan_planned_start, datetime(2030, 1, 8, 8))
+        theirs.write({"date_deadline": "2030-01-04 16:00:00"})
+        self.assertEqual(task.date_deadline, datetime(2030, 1, 4, 16))
+        self.assertFalse(task.pan_planned_start)
+        internal = self.project.copy(
+            {"name": "Internal", "privacy_visibility": "employees"}
+        )
+        other = self.task(start="2030-01-08 08:00:00", project_id=internal.id)
+        with self.assertRaises(AccessError):
+            other.with_user(customer).write({"date_deadline": "2030-01-04 16:00:00"})
+        self.assertTrue(other.pan_planned_start)
 
     def test_a_copy_has_no_dates_and_a_template_keeps_both(self):
         task = self.task(start="2030-01-08 08:00:00", stop="2030-01-09 16:00:00")
@@ -173,6 +212,44 @@ class TestProjectTimeline(TransactionCase):
         )
         self.assertEqual(seen["pan_blocked_by_ids"], [])
         self.assertEqual(second.with_user(self.ann).pan_conflict, seen["pan_conflict"])
+
+    def test_the_form_says_it_before_saving(self):
+        first = self.task("Walls", "2030-01-07 08:00:00", "2030-01-09 16:00:00")
+        second = self.task(
+            "Roof",
+            "2030-01-10 08:00:00",
+            "2030-01-11 16:00:00",
+            depend_on_ids=[Command.set(first.ids)],
+        )
+        with Form(second) as form:
+            self.assertFalse(form.pan_conflict)
+            form.pan_planned_start = "2030-01-08 08:00:00"
+            self.assertEqual(form.pan_conflict, "Starts before Walls is done")
+
+    def test_a_hidden_task_is_a_conflict_whatever_was_read_before(self):
+        hidden = self.project.copy(
+            {"name": "Hidden", "privacy_visibility": "followers"}
+        )
+        first = self.task(
+            "Secret",
+            "2030-01-07 08:00:00",
+            "2030-01-09 16:00:00",
+            project_id=hidden.id,
+            user_ids=False,
+        )
+        second = self.task(
+            "Roof",
+            "2030-01-08 08:00:00",
+            "2030-01-10 16:00:00",
+            depend_on_ids=[Command.set(first.ids)],
+        )
+        self.env.invalidate_all()
+        # As the form reads them.
+        (seen,) = second.with_user(self.ann).read(["depend_on_ids", "pan_conflict"])
+        self.assertEqual(seen["depend_on_ids"], [])
+        self.assertEqual(
+            seen["pan_conflict"], "Starts before a task it waits for is done"
+        )
 
     # ---------------------------------------------------------------------------------------------- timeline
 
@@ -347,6 +424,13 @@ class TestProjectTimeline(TransactionCase):
             self.assertNotIn("pan_gantt", self.env.ref(action).view_mode)
             self.assertEqual(modes[0], first)
             self.assertEqual(modes.index("pan_gantt"), modes.index("calendar") + 1)
+
+    def test_a_task_is_not_deleted_from_the_timeline(self):
+        """Who takes a task off the plan does not want to lose the task."""
+        for name in ("", "_project", "_my"):
+            view = self.env.ref(f"pan_project_timeline.project_task_gantt{name}")
+            arch = etree.fromstring(self.Task.get_view(view.id, "pan_gantt")["arch"])
+            self.assertEqual(arch.get("delete"), "0")
 
     def test_the_form_has_the_planned_start_and_the_hours(self):
         arch = etree.fromstring(

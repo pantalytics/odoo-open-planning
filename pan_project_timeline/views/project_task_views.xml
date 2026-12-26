@@ -10,7 +10,7 @@
                        default_group_by="user_ids" swap="user_ids" default_scale="week"
                        capacity="allocated_hours" capacity_split="1" color="project_id"
                        label_fields="name,project_id" depends_on="pan_blocked_by_ids"
-                       danger="pan_is_late" warning="pan_conflict" readonly="pan_has_orders"
+                       danger="pan_is_late" warning="pan_conflict" readonly="pan_has_orders" delete="0"
                        plan="[('is_closed', '=', False), ('has_template_ancestor', '=', False), ('has_project_template', '=', False)]">
                 <field name="pan_conflict"/>
                 <field name="project_id"/>
