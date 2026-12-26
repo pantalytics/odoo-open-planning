@@ -93,13 +93,15 @@ The simplest that a small company expects. Changing one is a change to this list
 | What waits for what | Odoo's Blocked By, as lines between bars on the screen. Only what is still open counts |
 | Conflict of a task | It starts before the deadline of one it waits for. Red line, a sign on the bar, words on the form. Nothing moves and nothing is asked |
 | Late | Red: a task that is open after its deadline |
+| A deadline before the start | Refused, with the name of the task. Where the start is not on the screen it is taken away, and the task is to plan again: a customer in the portal, and a task that the calendar gives a day |
+| Deleting a task | Not from the timeline, where it reads as taking it off the plan. On the form, as ever |
 | Milestones | A flag on the end of their day: over all rows in one project, on the row of the project when there are more |
 | A repeated task | The next one starts as much later as its deadline is |
-| Moving a work order | Odoo's own write: the length follows the work center's hours, and so do the reservation and the dates of the order. One that has started stays |
-| Conflict of a work order | What Odoo says of it in the list, and a start while the one before it is not finished. Red |
+| Moving a work order | Odoo's own write: the length follows the work center's hours, and so does the reservation. The order then lasts from its first work order to its last, as after Odoo's Plan, and its components and product with it. One that has started stays |
+| Conflict of a work order | What Odoo says of it in the list, and a start before one it waits for is finished. Red |
 | Moving a manufacturing order | Odoo drops the plan of its work orders then. The timeline plans them again from the new start, by Odoo's own Plan. It moves in time only: its product is its product |
 | A work order without a plan | Not on the timeline: Odoo plans the whole order with Plan |
-| Time off | Odoo's own Overview, so who sees whom is up to Odoo. The type only for officers of Time Off, everybody else reads Time Off. Nothing is changed there |
+| Time off | Odoo's own Overview, so who sees whom is up to Odoo. The type only for officers of Time Off, everybody else reads Time Off. A refused one, which the filters hide at first, is red. Nothing is changed there |
 
 **One start for a task that is done in the field.** Looked at 2026-12-26: Open Field Service plans the work orders of OCA's
 `fieldservice` (`fsm.order`, `scheduled_date_start` and `scheduled_date_end`), not tasks. OCA's `fieldservice_project`

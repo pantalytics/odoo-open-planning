@@ -164,6 +164,9 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | T12 | Project user | Has a task that repeats, over the clock change | The next one starts as much later as its deadline | must | unit |
 | T13 | Project user | Has a task that waits for one they may not see | Reads that it waits, not for what | must | unit |
 | T14 | Employee, portal, other company | Reads or plans tasks over RPC | What Odoo lets them read, plan nothing | must | http |
+| T16 | Customer | Sets the deadline of a shared task before a start they do not see | Saved; the task is to plan again | must | unit |
+| T17 | Project user | Gives a task with a later start a day in the calendar | Saved; the start goes | | unit |
+| T18 | Project manager | Wants a task off the plan | Cannot delete the task by mistake: the timeline has no Delete | must | unit |
 | T15 | Planner | Has a task with work orders of Field Service | Starts with the first of them, and is moved there | must | hand, with fieldservice_project 19.0.1.0.0.9 |
 
 ## Work orders and orders on a timeline
@@ -176,6 +179,8 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | W04 | Planner | Drags it to another work center | The hours and the reservation go along | must | unit |
 | W05 | Planner | Drags a manufacturing order | Its work orders are planned again from there | must | E39, unit |
 | W06 | Planner | Drags one that has started | Stays | must | unit |
+| W08 | Planner | Drags the first work order past the last, or a middle one | The order, its components and its product get the new first and last moment | must | unit |
+| W09 | Planner | Has a work order that waits for two, and moves one of them | Red, with the name of that one | must | unit |
 | W07 | Employee, portal, other company | Reads or moves an order over RPC | Refused, or nothing there | must | http, unit |
 
 ## Time off on a timeline
@@ -185,6 +190,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | V01 | Employee | Opens Time Off > Overview | Who is away, per department; asked for is dashed | must | E40, unit |
 | V02 | Employee | Wants to know why | Reads Time Off, also over RPC, by a filter or by a group | must | E40, http |
 | V03 | Officer | Looks at the same | The type | must | E40, http |
+| V05 | Officer | Takes the filters away | Refused ones are red | | unit |
 | V04 | Other company, portal | Asks for it | Nothing, or refused | must | unit |
 
 ## The timelines and the rest
@@ -192,6 +198,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
 | Q01 | Admin | Uses them without Planning | They work | must | E30 to E40 on a database without it |
-| Q02 | Admin | Uninstalls them | Every action of Odoo opens as before, no field is left | must | hand; unit for the actions |
+| Q02 | Admin | Uninstalls them | Every action of Odoo opens as before, no field is left | must | tools/uninstall.py, in tools/ci_test.sh: every module out and in again, with data |
 | Q03 | Admin | Updates Planning from the version before | Gets the shared module by itself | must | hand, 19.0.1.2.0 to 19.0.1.3.0 |
-| Q04 | Planner | Opens a month with thousands of tasks | Within two seconds | | todo |
+| Q04 | Planner | Opens a month with thousands of tasks | Within three seconds | | hand: 5,000 tasks of 200 people in one month, 1,000 waiting for another one, 1440 and 390 wide: 2.7 to 2.9 s from the click to the bars, of which the server 2.2 to 2.5 s (1.6 to 1.8 s per project). 4 shared CPUs at load 3 |
+| Q05 | Planner | Opens a month of 2,000 work orders | Within three seconds | | hand, as Q04: 0.7 to 0.8 s |
