@@ -1,0 +1,44 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_holidays_timeline
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Report-Msgid-Bugs-To: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pan_holidays_timeline
+#: model:ir.model.fields,field_description:pan_holidays_timeline.field_hr_leave_report_calendar__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pan_holidays_timeline
+#: model_terms:ir.ui.view,arch_db:pan_holidays_timeline.hr_leave_report_calendar_gantt
+msgid "Duration"
+msgstr ""
+
+#. module: pan_holidays_timeline
+#: model:ir.model.fields,field_description:pan_holidays_timeline.field_hr_leave_report_calendar__id
+msgid "ID"
+msgstr ""
+
+#. module: pan_holidays_timeline
+#: model:ir.model.fields,field_description:pan_holidays_timeline.field_hr_leave_report_calendar__pan_reason
+msgid "Reason"
+msgstr ""
+
+#. module: pan_holidays_timeline
+#. odoo-python
+#: code:addons/pan_holidays_timeline/models/hr_leave_report_calendar.py:0
+#: model_terms:ir.ui.view,arch_db:pan_holidays_timeline.hr_leave_report_calendar_gantt
+msgid "Time Off"
+msgstr ""
+
+#. module: pan_holidays_timeline
+#: model:ir.model,name:pan_holidays_timeline.model_hr_leave_report_calendar
+msgid "Time Off Calendar"
+msgstr ""

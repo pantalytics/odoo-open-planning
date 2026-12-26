@@ -193,6 +193,12 @@ msgstr "Ok"
 
 #. module: pan_web_gantt
 #. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Plan"
+msgstr "Plannen"
+
+#. module: pan_web_gantt
+#. odoo-javascript
 #: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
 msgid "Previous"
 msgstr "Vorige"
@@ -267,16 +273,34 @@ msgid "Yes"
 msgstr "Ja"
 
 #. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "depends_on: the field %s does not lead to records of the same model"
+msgstr "depends_on: het veld %s leidt niet naar records van hetzelfde model"
+
+#. module: pan_web_gantt
 #. odoo-javascript
 #: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
 msgid "of"
 msgstr "van"
 
 #. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "plan is not a domain: %s"
+msgstr "plan is geen domein: %s"
+
+#. module: pan_web_gantt
 #. odoo-javascript
 #: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
 msgid "shown. Choose a shorter period or a filter."
 msgstr "getoond. Kies een kortere periode of een filter."
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid "swap: the field %s is not a many2many"
+msgstr "swap: het veld %s is geen many2many"
 
 #. module: pan_web_gantt
 #. odoo-python

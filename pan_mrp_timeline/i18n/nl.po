@@ -1,0 +1,73 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_mrp_timeline
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: pan_mrp_timeline
+#: model:ir.model.fields,field_description:pan_mrp_timeline.field_mrp_workorder__pan_conflict
+msgid "Conflict"
+msgstr "Conflict"
+
+#. module: pan_mrp_timeline
+#: model:ir.model.fields,field_description:pan_mrp_timeline.field_mrp_production__display_name
+#: model:ir.model.fields,field_description:pan_mrp_timeline.field_mrp_workorder__display_name
+msgid "Display Name"
+msgstr "Schermnaam"
+
+#. module: pan_mrp_timeline
+#: model_terms:ir.ui.view,arch_db:pan_mrp_timeline.mrp_workorder_gantt
+msgid "Expected Duration"
+msgstr "Verwachte tijdsduur"
+
+#. module: pan_mrp_timeline
+#: model:ir.model.fields,field_description:pan_mrp_timeline.field_mrp_production__id
+#: model:ir.model.fields,field_description:pan_mrp_timeline.field_mrp_workorder__id
+msgid "ID"
+msgstr "ID"
+
+#. module: pan_mrp_timeline
+#: model:ir.model,name:pan_mrp_timeline.model_mrp_production
+msgid "Manufacturing Order"
+msgstr "Productieorder"
+
+#. module: pan_mrp_timeline
+#: model_terms:ir.ui.view,arch_db:pan_mrp_timeline.mrp_production_gantt
+msgid "Manufacturing Orders"
+msgstr "Productieorders"
+
+#. module: pan_mrp_timeline
+#: model:ir.actions.act_window,name:pan_mrp_timeline.action_production_timeline
+#: model:ir.ui.menu,name:pan_mrp_timeline.menu_production_timeline
+msgid "Planning by Product"
+msgstr "Planning per product"
+
+#. module: pan_mrp_timeline
+#: model:ir.actions.act_window,name:pan_mrp_timeline.action_workorder_timeline
+#: model:ir.ui.menu,name:pan_mrp_timeline.menu_workorder_timeline
+msgid "Planning by Work Center"
+msgstr "Planning per werkplek"
+
+#. module: pan_mrp_timeline
+#. odoo-python
+#: code:addons/pan_mrp_timeline/models/mrp_workorder.py:0
+msgid "Starts before %s is finished"
+msgstr "Begint voordat %s klaar is"
+
+#. module: pan_mrp_timeline
+#: model:ir.model,name:pan_mrp_timeline.model_mrp_workorder
+msgid "Work Order"
+msgstr "Werkorder"
+
+#. module: pan_mrp_timeline
+#: model_terms:ir.ui.view,arch_db:pan_mrp_timeline.mrp_workorder_gantt
+msgid "Work Orders"
+msgstr "Werkorders"

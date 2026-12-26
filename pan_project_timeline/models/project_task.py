@@ -192,13 +192,11 @@ class ProjectTask(models.Model):
                         ("all_group_ids", "in", self.env.ref(PEOPLE).ids),
                     ]
                 )
-            return [
-                {"id": False, "name": self.env._("Unassigned")},
-                *(
-                    {"id": user.id, "name": user.name}
-                    for user in users.sorted(lambda user: (user.name or "").lower())
-                ),
+            rows = [
+                {"id": user.id, "name": user.name}
+                for user in users.sorted(lambda user: (user.name or "").lower())
             ]
+            return [{"id": False, "name": self.env._("Unassigned")}, *rows]
         return super()._pan_gantt_rows(field_name, domain, start, stop)
 
     @api.model

@@ -235,12 +235,6 @@ msgid "Choose until when the shift repeats."
 msgstr ""
 
 #. module: pan_planning
-#. odoo-python
-#: code:addons/pan_planning/models/resource_resource.py:0
-msgid "Closed"
-msgstr ""
-
-#. module: pan_planning
 #: model:ir.model.fields,field_description:pan_planning.field_pan_planning_role__color
 #: model:ir.model.fields,field_description:pan_planning.field_pan_planning_schedule__color
 #: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__color
@@ -1441,8 +1435,6 @@ msgid "This shift was already copied to that week."
 msgstr ""
 
 #. module: pan_planning
-#. odoo-python
-#: code:addons/pan_planning/models/resource_resource.py:0
 #: model:ir.model.fields,field_description:pan_planning.field_pan_planning_shift__is_on_leave
 #: model_terms:ir.ui.view,arch_db:pan_planning.shift_search
 msgid "Time Off"
