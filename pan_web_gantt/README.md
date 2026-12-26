@@ -85,7 +85,6 @@ Methods to override on the model:
   again." and the screen is read again. Raise a `UserError` to refuse for more
   reasons, override without `super()` to refuse for less. What is saved goes
   through the model's own `write`.
-
 - `_pan_gantt_marks(group_by, domain, start, stop)`: days that matter, as
   `[{"at": ..., "name": ...}]`: a flag with a name over all rows, or with `row` on
   the row of that id. A date is the end of that day, a moment is in UTC.

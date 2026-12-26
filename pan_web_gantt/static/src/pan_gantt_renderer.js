@@ -308,7 +308,11 @@ export class PanGanttRenderer extends Component {
         this.popover.open(element, {
             title: model.getLabel(record, { path: [] }),
             times: model.formatTimes(record.start, record.stop),
-            date: DateTime.fromMillis(record.start).toLocaleString({ weekday: "long", day: "numeric", month: "long" }),
+            // Longer than a day the times say the days too.
+            date:
+                record.stop - record.start < 24 * HOUR
+                    ? DateTime.fromMillis(record.start).toLocaleString({ weekday: "long", day: "numeric", month: "long" })
+                    : "",
             lines,
             onOpen: act(this.props.onOpen),
             onDelete: model.meta.canDelete && model.canMove(record) ? act(this.props.onDelete) : null,

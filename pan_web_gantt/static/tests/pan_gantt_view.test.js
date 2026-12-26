@@ -299,6 +299,15 @@ test("drag over empty cells makes a record with the row and the days", async () 
     expect(".o_pan_gantt_row:eq(3) .o_pan_gantt_bar").toHaveCount(1);
 });
 
+test("the details say a day once", async () => {
+    patchWithCleanup(Shift._records[1], { stop: "2026-12-24 16:00:00" });
+    await mount();
+    await contains(bar(3)).click();
+    expect(".o_pan_gantt_popover .text-muted").toHaveText(/^Tuesday, December 22, 8:00 - 16:00$/);
+    await contains(bar(2)).click();
+    expect(".o_pan_gantt_popover .text-muted").toHaveText(/^Dec 23 8:00 - Dec 24 16:00$/);
+});
+
 test("a click on a bar shows its details, a click on an empty cell makes a record", async () => {
     await mount();
     await contains(bar(3)).click();

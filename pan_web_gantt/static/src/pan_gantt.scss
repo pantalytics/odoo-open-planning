@@ -130,6 +130,18 @@
     background: $gray-100;
     font-weight: $font-weight-bold;
     cursor: pointer;
+    // The row is as wide as its label: the name stays in sight, not the label.
+    overflow: visible;
+
+    .fa,
+    .o_pan_gantt_name {
+        position: sticky;
+        inset-inline-start: 8px;
+    }
+
+    .o_pan_gantt_name {
+        inset-inline-start: 20px;
+    }
 
     .o_pan_gantt_amount {
         margin-inline-start: 8px !important;

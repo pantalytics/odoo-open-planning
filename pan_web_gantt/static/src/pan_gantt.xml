@@ -153,7 +153,7 @@
     <t t-name="pan_web_gantt.Popover">
         <div class="o_pan_gantt_popover p-3">
             <div class="fw-bold mb-1" t-esc="props.title"/>
-            <div class="text-muted"><t t-esc="props.date"/>, <t t-esc="props.times"/></div>
+            <div class="text-muted"><t t-if="props.date"><t t-esc="props.date"/>, </t><t t-esc="props.times"/></div>
             <dl class="o_pan_gantt_details mt-2 mb-0">
                 <t t-foreach="props.lines" t-as="line" t-key="line.name">
                     <dt t-esc="line.string"/>
