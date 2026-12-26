@@ -8,7 +8,7 @@
         <field name="arch" type="xml">
             <pan_gantt string="Work Orders" date_start="date_start" date_stop="date_finished"
                        default_group_by="workcenter_id" default_scale="week" scales="day,week,month"
-                       label_fields="production_id,name,product_id" progress="progress"
+                       label_fields="product_id,name,production_id" progress="progress"
                        capacity="pan_hours" depends_on="blocked_by_workorder_ids"
                        danger="pan_conflict" warning="pan_is_late"
                        readonly="state in ('progress', 'done', 'cancel')" create="0" delete="0">
