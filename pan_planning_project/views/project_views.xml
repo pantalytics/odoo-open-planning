@@ -35,7 +35,7 @@
         <field name="inherit_id" ref="hr_timesheet.view_task_tree2_inherited" />
         <field name="arch" type="xml">
             <field name="effective_hours" position="before">
-                <field name="pan_planned_hours" widget="float_time" optional="hide" groups="hr_timesheet.group_hr_timesheet_user" />
+                <field name="pan_planned_hours" widget="float_time" optional="hide" />
             </field>
         </field>
     </record>

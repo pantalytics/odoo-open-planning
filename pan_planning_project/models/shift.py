@@ -39,7 +39,7 @@ class PlanningShift(models.Model):
         "project.task", copy=False, readonly=True, groups=PLANNER
     )
 
-    @api.depends("task_id")
+    @api.depends("task_id.project_id")
     def _compute_project_id(self):
         for shift in self:
             shift.project_id = shift.task_id.project_id or shift.project_id

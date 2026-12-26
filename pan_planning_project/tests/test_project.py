@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from odoo import fields
 from odoo.addons.pan_planning.tests.common import PlanningCase
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import Form, HttpCase, tagged
 
 
@@ -39,6 +39,34 @@ class TestProject(PlanningCase):
             self.assertFalse(form.task_id)
             form.task_id = self.other_task
         self.assertEqual(shift.project_id, self.other)
+
+    def test_a_task_that_goes_to_another_project(self):
+        shift = self.shift(self.ann, "2030-01-07 08:00", "17:00", task_id=self.task.id)
+        self.task.project_id = self.other
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertEqual((shift.project_id, shift.task_id), (self.other, self.task))
+        self.assertEqual(
+            (self.project.pan_planned_hours, self.other.pan_planned_hours), (0, 8)
+        )
+
+    def test_an_employee_does_not_read_the_hours_of_drafts(self):
+        self.ann.user_id.group_ids |= self.env.ref(
+            "project.group_project_user"
+        ) | self.env.ref("hr_timesheet.group_hr_timesheet_user")
+        self.shift(self.ann, "2030-01-07 08:00", "17:00", task_id=self.task.id)
+        for record in (self.task, self.project):
+            self.assertEqual(
+                record.with_user(self.planner).read(["pan_planned_hours"])[0][
+                    "pan_planned_hours"
+                ],
+                8,
+            )
+            with self.assertRaises(AccessError):
+                record.with_user(self.ann.user_id).read(["pan_planned_hours"])
+        # The list of tasks opens without it.
+        view = self.env["project.task"].with_user(self.ann.user_id)
+        self.assertNotIn("pan_planned_hours", view.get_view(view_type="list")["arch"])
 
     def test_a_copy_and_a_repeat_take_them_along(self):
         shift = self.shift(
