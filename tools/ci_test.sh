@@ -4,7 +4,8 @@
 #
 # The modules are the folders with a __manifest__.py here. A test that is
 # skipped fails the run: Odoo skips the JavaScript tests in silence when there
-# is no Chrome.
+# is no Chrome. After the tests every module is uninstalled and installed again
+# in the same database, see uninstall.py.
 #
 # Default: the official Odoo image, Docker only (CI and laptops), plus Chrome
 #   and python3-websocket, which that image does not have. They go in an image
@@ -48,8 +49,11 @@ done
 work="$(mktemp -d)"
 log="$work/odoo.log"
 net="${CI_NAME:-open-planning-ci}-$$"
+db="planning_ci_$$"
 cleanup() {
-  if [[ -z "${ODOO_SRC:-}" ]]; then
+  if [[ -n "${ODOO_SRC:-}" ]]; then
+    PGPASSWORD="${DB_PASSWORD:-odoo}" dropdb -h "${DB_HOST:-localhost}" -U "${DB_USER:-odoo}" --if-exists "$db" || true
+  else
     docker rm -f -v "$net-odoo" "$net-db" >/dev/null 2>&1 || true
     docker network rm "$net" >/dev/null 2>&1 || true
   fi
@@ -98,12 +102,10 @@ PYTHON
 
 code=0
 if [[ -n "${ODOO_SRC:-}" ]]; then
-  db="planning_ci_$$"
   "${ODOO_PYTHON:-python3}" "$ODOO_SRC/odoo-bin" -d "$db" \
     --db_host="${DB_HOST:-localhost}" --db_user="${DB_USER:-odoo}" --db_password="${DB_PASSWORD:-odoo}" \
     --addons-path="$ODOO_SRC/addons,$here" --http-port="${HTTP_PORT:-18529}" \
     "${odoo_args[@]}" 2>&1 | tee "$log" || code=$?
-  PGPASSWORD="${DB_PASSWORD:-odoo}" dropdb -h "${DB_HOST:-localhost}" -U "${DB_USER:-odoo}" --if-exists "$db" || true
 else
   image="$(image_with_chrome "${ODOO_IMAGE:-odoo:$series}")"
   docker network create "$net" >/dev/null
@@ -135,3 +137,18 @@ for module in "${modules[@]}"; do
     echo "$module JavaScript: $ran"
   fi
 done
+
+code=0
+shell_args=(--no-http --max-cron-threads=0 --log-level=error)
+if [[ -n "${ODOO_SRC:-}" ]]; then
+  MODULES="${modules[*]}" "${ODOO_PYTHON:-python3}" "$ODOO_SRC/odoo-bin" shell -d "$db" \
+    --db_host="${DB_HOST:-localhost}" --db_user="${DB_USER:-odoo}" --db_password="${DB_PASSWORD:-odoo}" \
+    --addons-path="$ODOO_SRC/addons,$here" "${shell_args[@]}" <"$here/tools/uninstall.py" >"$log" 2>&1 || code=$?
+else
+  docker run --rm -i --name "$net-odoo" --network "$net" -v "$here:/mnt/extra-addons:ro" \
+    -e HOST="$net-db" -e USER=odoo -e PASSWORD=odoo -e MODULES="${modules[*]}" "$image" \
+    odoo shell -d ci --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+    "${shell_args[@]}" <"$here/tools/uninstall.py" >"$log" 2>&1 || code=$?
+fi
+grep "^uninstall: " "$log" || true
+(( code == 0 )) && grep -q "^uninstall: .* checked$" "$log" || { tail -40 "$log"; fail "a module does not uninstall."; }

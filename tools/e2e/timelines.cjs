@@ -269,7 +269,8 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await drag([x, y], [x + width, y]);
         await shot("mrp-timeline-products");
         const got = (await steps()).map((one) => clock(one.date_start));
-        return clean() && same(got, ["Wed 08:00", "Wed 13:00"]);
+        // It started on Monday at 13:00, with the second work order.
+        return clean() && same(got, ["Tue 13:00", "Wed 08:00"]);
     });
 
     // ------------------------------------------------------------------------------------------------ time off
