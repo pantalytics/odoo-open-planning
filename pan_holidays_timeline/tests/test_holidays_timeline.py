@@ -1,0 +1,167 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from datetime import datetime
+
+from odoo.exceptions import AccessError
+from odoo.fields import Command
+from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import mute_logger
+
+DATES = ("start_datetime", "stop_datetime")
+OFFICER = "hr_holidays.group_hr_holidays_user"
+# January in Amsterdam.
+MONTH = {
+    "start": "2029-12-31 23:00:00",
+    "stop": "2030-01-31 23:00:00",
+    "first_day": "2030-01-01",
+    "last_day": "2030-01-31",
+    "scale": "month",
+}
+
+
+@tagged("post_install", "-at_install")
+class TestHolidaysTimeline(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.company = cls.env["res.company"].create({"name": "Workshop"})
+        cls.env.user.write(
+            {
+                "company_ids": [Command.link(cls.company.id)],
+                "company_id": cls.company.id,
+            }
+        )
+        cls.env = cls.env(
+            context=dict(cls.env.context, allowed_company_ids=cls.company.ids)
+        )
+        cls.officer, cls.colleague = (
+            cls.user_of(name, groups)
+            for name, groups in (("officer", OFFICER), ("colleague", "base.group_user"))
+        )
+        department = cls.env["hr.department"].create(
+            {"name": "Saws", "company_id": cls.company.id}
+        )
+        cls.ann, cls.bob = cls.env["hr.employee"].create(
+            [
+                {
+                    "name": name,
+                    "company_id": cls.company.id,
+                    "department_id": department.id,
+                    "tz": "Europe/Amsterdam",
+                }
+                for name in ("Ann", "Bob")
+            ]
+        )
+        (cls.ann | cls.bob).resource_calendar_id.tz = "Europe/Amsterdam"
+        cls.type = cls.env["hr.leave.type"].create(
+            {
+                "name": "Surgery",
+                "requires_allocation": False,
+                "leave_validation_type": "hr",
+                "company_id": cls.company.id,
+            }
+        )
+        cls.approved, cls.asked = (
+            cls.env["hr.leave"].create(
+                {
+                    "employee_id": employee.id,
+                    "holiday_status_id": cls.type.id,
+                    "name": "Knee",
+                    "request_date_from": day,
+                    "request_date_to": day,
+                }
+            )
+            for employee, day in ((cls.ann, "2030-01-08"), (cls.bob, "2030-01-09"))
+        )
+        cls.approved.action_approve()
+        cls.env.flush_all()
+
+    @classmethod
+    def user_of(cls, name, groups, company=None):
+        company = company or cls.company
+        return new_test_user(
+            cls.env,
+            f"timeline_leave_{name}",
+            groups=groups,
+            tz="Europe/Amsterdam",
+            company_id=company.id,
+            company_ids=[Command.set(company.ids)],
+        )
+
+    def load(self, user, fields=(), group_by=("department_id", "employee_id")):
+        self.env.invalidate_all()
+        return (
+            self.env["hr.leave.report.calendar"]
+            .with_user(user)
+            .with_context(allowed_company_ids=user.company_ids.ids)
+            .pan_gantt_load(
+                [("employee_id", "in", (self.ann | self.bob).ids)],
+                [
+                    "employee_id",
+                    "pan_reason",
+                    "is_hatched",
+                    "duration_display",
+                    *fields,
+                ],
+                *DATES,
+                list(group_by),
+                MONTH,
+            )
+        )
+
+    def test_a_colleague_sees_who_and_not_why(self):
+        records = self.load(self.colleague)["records"]
+        self.assertEqual(
+            [
+                (record["employee_id"][1], record["pan_reason"], record["is_hatched"])
+                for record in records
+            ],
+            [("Ann", "Time Off", False), ("Bob", "Time Off", True)],
+        )
+        self.assertNotIn("Surgery", str(records))
+        self.assertNotIn("Knee", str(records))
+        with (
+            mute_logger("odoo.addons.base.models.ir_model", "odoo.models"),
+            self.assertRaises(AccessError),
+        ):
+            self.load(self.colleague, ["holiday_status_id"])
+
+    def test_an_officer_sees_the_type(self):
+        records = self.load(self.officer)["records"]
+        self.assertEqual(
+            [record["pan_reason"] for record in records], ["Surgery", "Surgery"]
+        )
+
+    def test_nobody_from_another_company(self):
+        company = self.env["res.company"].create({"name": "Other"})
+        other = self.user_of("other", OFFICER, company)
+        self.assertEqual(self.load(other)["records"], [])
+
+    @mute_logger("odoo.addons.base.models.ir_model")
+    def test_a_portal_user_gets_nothing(self):
+        portal = self.user_of("portal", "base.group_portal")
+        with self.assertRaises(AccessError):
+            self.load(portal)
+
+    def test_closed_days_are_grey_and_the_own_leave_is_a_bar(self):
+        self.env["resource.calendar.leaves"].create(
+            {
+                "name": "New year",
+                "company_id": self.company.id,
+                "calendar_id": False,
+                "date_from": "2030-01-01 07:00:00",
+                "date_to": "2030-01-01 16:00:00",
+            }
+        )
+        info = self.load(self.colleague)["info"][self.ann.id]
+        named = [closed for closed in info["unavailable"] if closed[2]]
+        self.assertEqual(
+            named,
+            [(datetime(2029, 12, 31, 23), datetime(2030, 1, 1, 23), "New year")],
+        )
+        saturday = datetime(2030, 1, 4, 23)
+        self.assertIn((saturday, datetime(2030, 1, 6, 23), False), info["unavailable"])
+
+    def test_the_timeline_is_beside_the_calendar(self):
+        action = self.env.ref("hr_holidays.action_hr_holidays_dashboard")
+        self.assertEqual([mode for __, mode in action.views], ["calendar", "pan_gantt"])
