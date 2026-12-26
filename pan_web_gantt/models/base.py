@@ -33,7 +33,8 @@ class Base(models.AbstractModel):
             the same period as whole days of the reader, both included
         :return: ``records``; ``count``, how many there are when they are more than ``limit``; ``rows``, the rows
             that are there with or without records, or None when the records decide; ``info``, what is known about
-            a row, by the value of the innermost group; ``names`` of the values of many2many groups
+            a row, by the value of the innermost group; ``names`` of the values of many2many groups; ``marks``,
+            the days that matter
         """
         for name in (date_start, date_stop):
             if name not in self._fields or self._fields[name].type not in (
@@ -98,6 +99,7 @@ class Base(models.AbstractModel):
             "count": count,
             "rows": rows,
             "info": info,
+            "marks": self._pan_gantt_marks(group_by, domain, start, stop),
             "names": {
                 name: {value.id: value.display_name for value in records[name]}
                 for name in group_by
@@ -119,6 +121,27 @@ class Base(models.AbstractModel):
         self._pan_gantt_check_seen(seen)
         return self.write(vals)
 
+    def pan_gantt_plan(self, vals, date_start, date_stop):
+        """Give a record without dates the time and the row somebody chose for it, unless it got a time meanwhile.
+
+        :param vals: the time, and what the row adds
+        :param date_start, date_stop: the names of the date fields of the view
+        """
+        self.check_access("write")
+        for record in self:
+            if record[date_start] and record[date_stop]:
+                raise UserError(
+                    self.env._(
+                        "Somebody changed this. The schedule is up to date again."
+                    )
+                )
+        return self._pan_gantt_plan(vals)
+
+    def _pan_gantt_plan(self, vals):
+        """What choosing a record for an empty spot writes. Override it for a model where one of the dates may be
+        there already and has to stay."""
+        return self.write(vals)
+
     def _pan_gantt_check_seen(self, seen):
         """Refuse to save when a record is not as the screen showed it. Override it for a model where more has to be
         the same, or less."""
@@ -128,6 +151,8 @@ class Base(models.AbstractModel):
                 now = field.convert_to_read(
                     record[name], record, use_display_name=False
                 )
+                if field.type in ("many2many", "one2many"):
+                    now, value = set(now), set(value or ())
                 if isinstance(now, date):
                     now = field.to_string(now)
                 if (now or False) != (value or False):
@@ -177,3 +202,17 @@ class Base(models.AbstractModel):
         :param values: the records the rows stand for
         """
         return {}
+
+    @api.model
+    def _pan_gantt_marks(self, group_by, domain, start, stop):
+        """Days that matter, drawn as a flag with a name, as a list of dicts:
+
+        * ``at``: a date, its end is where the flag is, or a moment in UTC
+        * ``name``
+        * ``row``: the id of the innermost group the mark belongs to; without it the mark goes over all rows
+        * ``danger``: True draws it red
+        * ``done``: True draws it as passed
+
+        :param group_by: the names of the fields the rows come from, outermost first
+        """
+        return []

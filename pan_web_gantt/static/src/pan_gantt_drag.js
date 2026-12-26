@@ -223,7 +223,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             }
             const handle = ev.target.closest(".o_pan_gantt_handle");
             mode = handle ? handle.dataset.side : "move";
-        } else if (!ev.target.closest(".o_pan_gantt_cells") || !model.meta.canCreate) {
+        } else if (!ev.target.closest(".o_pan_gantt_cells") || !model.canFill) {
             return;
         }
         const { position, row } = locate(ev.clientX, ev.clientY);

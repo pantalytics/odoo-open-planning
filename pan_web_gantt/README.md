@@ -43,7 +43,11 @@ not stored or a missing date is an error, not an empty screen.
 | `color` | An integer field (Odoo's 0 to 11) or a many2one | |
 | `progress` | A field from 0 to 100, drawn in the bar | |
 | `capacity` | A field to add up: per row next to its name, per column below. A field with `hours` or `time` in its name reads as hours | |
-| `dashed`, `warning`, `readonly` | Python expressions over the record: dashed border, warning sign, cannot be dragged or deleted | |
+| `capacity_split` | `1`: on the rows of a many2many the amount is divided over the values, so that two people do not both get all the hours | no |
+| `dashed`, `warning`, `danger`, `readonly`, `fixed_length` | Python expressions over the record: dashed border, warning sign, red, cannot be dragged or deleted, can be moved but not made longer or shorter | |
+| `depends_on` | A field with the records of the same model that come first: a line from the end of the one to the start of the other, red when the other starts before the first ends. A line shows, it moves nothing | |
+| `swap` | Many2many fields, by comma. A drag from the row of one value to that of another swaps that one value and keeps the rest. Without it such a bar stays on its row | |
+| `plan` | A domain. An empty spot then opens the records it finds without one of the two dates, within the search and for that row (or for nobody yet), and the one chosen gets the time and the row. New is there for who may create | |
 | `fixed_rows` | `1`: a bar moves in time only, never to another row, with the mouse, a finger or the keyboard | no |
 | `day_start`, `day_stop` | Hours a new record gets when it is made on whole days, `8.5` is 8:30 | `9`, `17` |
 | `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
@@ -63,8 +67,9 @@ and `pan_gantt_domain` (the filter of the search bar).
 ## On the server
 
 Everything on the screen comes from one call, `pan_gantt_load`, with the rights
-of the reader, and a drag or resize is saved with `pan_gantt_write`. Three methods to
-override on the model:
+of the reader, a drag or resize is saved with `pan_gantt_write`, and a record chosen for
+an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile.
+Methods to override on the model:
 
 - `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
   also without records, as `[{"id": ..., "name": ...}]`. By default it follows
@@ -75,11 +80,17 @@ override on the model:
   `image` and `note`.
 - `_pan_gantt_check_seen(seen)`: whether a record is still what the screen showed
   when it was dragged. `seen` holds the dates, the fields of the rows and the
-  many2one fields on the bar, a many2one as its id. By default each has to be the
+  many2one fields on the bar, a many2one as its id, a many2many of `swap` as its ids. By default each has to be the
   same, or the user reads "Somebody changed this. The schedule is up to date
   again." and the screen is read again. Raise a `UserError` to refuse for more
   reasons, override without `super()` to refuse for less. What is saved goes
   through the model's own `write`.
+
+- `_pan_gantt_marks(group_by, domain, start, stop)`: days that matter, as
+  `[{"at": ..., "name": ...}]`: a flag with a name over all rows, or with `row` on
+  the row of that id. A date is the end of that day, a moment is in UTC.
+  `danger` draws it red, `done` as passed.
+- `_pan_gantt_plan(vals)`: what choosing a record for an empty spot writes.
 
 The first two, and what a search or a computed field does meanwhile, see
 `pan_gantt_start` and `pan_gantt_stop` in the context.
@@ -103,7 +114,8 @@ days it is in; in a month a night belongs to the day it starts on.
 
 ## What it does not do
 
-- No arrows between records that depend on each other.
+- Make or change what depends on what: `depends_on` only draws it, between bars that
+  are both in the period and on a row that is open.
 - A record without both dates is not shown.
 - Rows without records only with one level of rows.
 

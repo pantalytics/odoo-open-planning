@@ -117,5 +117,20 @@ class TestView(TransactionCase):
             "not valid Python", f'{DATES} default_group_by="user_id" dashed="a b"'
         )
         self.assertRefused(
+            "does not lead to records of the same model",
+            f'{DATES} default_group_by="user_id" depends_on="user_id"',
+        )
+        self.assertRefused(
+            "swap: the field user_id is not a many2many",
+            f'{DATES} default_group_by="user_id" swap="user_id"',
+        )
+        self.assertRefused(
+            "nothing",
+            f'{DATES} default_group_by="user_id" swap="nothing"',
+        )
+        self.assertRefused(
+            "plan is not a domain", f'{DATES} default_group_by="user_id" plan="[("'
+        )
+        self.assertRefused(
             "fields and a header", f'{DATES} default_group_by="user_id"', "<div/>"
         )

@@ -32,6 +32,7 @@ class Shift extends models.Model {
     name = fields.Char();
     worker_id = fields.Many2one({ relation: "worker" });
     team_ids = fields.Many2many({ relation: "worker" });
+    before_ids = fields.Many2many({ relation: "shift" });
     start = fields.Datetime();
     stop = fields.Datetime();
     hours = fields.Float();
@@ -53,6 +54,10 @@ class Shift extends models.Model {
     };
 
     pan_gantt_write(ids, vals) {
+        return this.write(ids, vals);
+    }
+
+    pan_gantt_plan(ids, vals) {
         return this.write(ids, vals);
     }
 }
@@ -80,13 +85,14 @@ beforeEach(() => {
             count: extra.count || records.length,
             rows: groupBy.join() === "worker_id" ? rows : null,
             info: groupBy.at(-1) === "worker_id" ? extra.info : {},
-            names: { team_ids: { 1: "Ann", 2: "Bob" } },
+            marks: extra.marks || [],
+            names: { team_ids: { 1: "Ann", 2: "Bob", 3: "Cas" } },
         };
     });
 });
 
 // The server adds the fields that attributes use; the mock server does not.
-const hidden = ["state", "color", "done", "repeated", "scope", "team_ids", "worker_id", "start", "stop"]
+const hidden = ["state", "color", "done", "repeated", "scope", "team_ids", "before_ids", "worker_id", "start", "stop"]
     .map((name) => `<field name="${name}" invisible="1"/>`)
     .join("");
 const arch = (attributes = "", inside = `<field name="name"/><field name="hours"/>`) => `
@@ -550,4 +556,117 @@ test("on a phone the header buttons are in a menu", async () => {
     await contains(".o_pan_gantt_more").click();
     await contains(".o-dropdown-item:contains(Publish)").click();
     expect.verifySteps(["publish"]);
+});
+
+test("danger draws a bar red and tells who cannot see that", async () => {
+    await mount(`danger="state == 'sent'"`);
+    expect(bar(2)).toHaveClass("o_pan_gantt_bar_danger");
+    expect(bar(1)).not.toHaveClass("o_pan_gantt_bar_danger");
+    expect(bar(2)).toHaveAttribute("aria-label", /Warning$/);
+});
+
+test.tags("desktop");
+test("fixed_length: a bar moves, but has no ends to drag", async () => {
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
+    await mount(`fixed_length="id == 1"`);
+    expect(`${bar(1)} .o_pan_gantt_handle`).toHaveCount(0);
+    expect(`${bar(2)} .o_pan_gantt_handle`).toHaveCount(2);
+    await contains(bar(1)).focus();
+    await press(["shift", "ArrowRight"]);
+    await advanceTime(1000);
+    expect.verifySteps([]);
+    await dragTo(bar(1), at(1, 0.5), 1, 1.5);
+    await drop(1, 1.5);
+    await animationFrame();
+    expect.verifySteps([[[1], { start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00" }]]);
+});
+
+test("a line from what comes first, red when the other starts too early", async () => {
+    Shift._records[1].before_ids = [1];
+    Shift._records[2].before_ids = [2];
+    await mount(`depends_on="before_ids"`);
+    expect(".o_pan_gantt_link").toHaveCount(2);
+    expect(".o_pan_gantt_link_on").toHaveCount(1);
+    expect(".o_pan_gantt_link_on").not.toHaveClass("o_pan_gantt_link_late");
+    expect(".o_pan_gantt_link_back").toHaveClass(["o_pan_gantt_link_late", "o_pan_gantt_link_down"]);
+    // From the end of the first, Monday evening, to the start of the second, Wednesday morning.
+    const [line, first, second] = [".o_pan_gantt_link_on", bar(1), bar(2)].map((one) => queryRect(one));
+    expect(Math.abs(line.left - first.right)).toBeLessThan(12);
+    expect(Math.abs(line.right - second.left)).toBeLessThan(4);
+});
+
+test("no line to what is not on the screen", async () => {
+    Shift._records[1].before_ids = [1];
+    await mount(`depends_on="before_ids"`, undefined, { domain: [["id", "!=", 1]] });
+    expect(".o_pan_gantt_bar").toHaveCount(3);
+    expect(".o_pan_gantt_link").toHaveCount(0);
+});
+
+test.tags("desktop");
+test("swap: a drag to another row of a many2many swaps that one value", async () => {
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args));
+    Shift._records[0].team_ids = [3];
+    await mount(`swap="team_ids"`, undefined, { groupBy: ["team_ids"], domain: [["id", "in", [1, 3]]] });
+    expect(labels()).toEqual(["Ann", "Bob", "Cas"]);
+    await dragTo(`.o_pan_gantt_row:eq(0) ${bar(3)}`, {}, 2, 1.5);
+    await drop(2, 1.5);
+    await animationFrame();
+    const seen = { start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00", team_ids: [1, 2], worker_id: 2 };
+    expect.verifySteps([[[3], { team_ids: [[3, 1], [4, 3]] }, seen]]);
+    expect(`.o_pan_gantt_row ${bar(3)}`).toHaveCount(2);
+});
+
+test("capacity_split: hours are divided over the rows a record is on", async () => {
+    await mount(`capacity="hours" capacity_split="1"`, undefined, { groupBy: ["team_ids"], domain: [["id", "=", 3]] });
+    expect(queryAllTexts(".o_pan_gantt_amount")).toEqual(["4", "4"]);
+    expect(queryAllTexts(".o_pan_gantt_foot .o_pan_gantt_column")[1]).toBe("8");
+});
+
+test.tags("desktop");
+test("plan: an empty spot is filled with a record that has no time yet", async () => {
+    Shift._records.push(
+        { id: 5, name: "No time", worker_id: 3, state: "draft" },
+        { id: 6, name: "Of Bob", worker_id: 2, state: "draft" },
+        { id: 7, name: "Sent already", worker_id: 3, state: "sent" }
+    );
+    Shift._views.list = `<list><field name="name"/></list>`;
+    onRpc("has_group", () => true);
+    onRpc("shift", "pan_gantt_plan", ({ args }) => expect.step(args));
+    await mount(`plan="[('state', '=', 'draft')]" day_start="8" day_stop="16"`);
+    await contains(cells(3)).click(at(3, 2.5));
+    expect(".modal .modal-title").toHaveText("Plan");
+    expect(queryAllTexts(".modal .o_data_row")).toEqual(["No time"]);
+    await contains(".modal .o_data_cell").click();
+    await animationFrame();
+    expect.verifySteps([[[5], { start: "2026-12-23 08:00:00", stop: "2026-12-23 16:00:00" }, "start", "stop"]]);
+    expect(`.o_pan_gantt_row:eq(3) ${bar(5)}`).toHaveCount(1);
+    // Something new is one more click.
+    await contains(cells(3)).click(at(3, 4.5));
+    await contains(".modal .o_create_button").click();
+    expect(".modal .o_field_widget[name=worker_id] input").toHaveValue("Cas");
+});
+
+test("plan needs the right to write, not the one to create", async () => {
+    await mount(`plan="[]" edit="0" create="0"`);
+    await contains(cells(3)).click(at(3, 2.5));
+    expect(".modal").toHaveCount(0);
+});
+
+test("marks: over all rows, or on the row they belong to", async () => {
+    extra.marks = [
+        { at: "2026-12-23", name: "Delivery" },
+        { at: "2026-12-23", name: "Invoice", danger: true },
+        { at: "2026-12-27", name: "Last day" },
+        { at: "2026-12-28", name: "Next week" },
+        { at: "2026-12-24", name: "Of Ann", row: 1, done: true },
+    ];
+    await mount();
+    expect(queryAllTexts(".o_pan_gantt_marks .o_pan_gantt_flag")).toEqual(["Delivery, Invoice", "Last day"]);
+    expect(".o_pan_gantt_marks .o_pan_gantt_flag:eq(0)").toHaveClass("o_pan_gantt_flag_danger");
+    expect(".o_pan_gantt_mark_line").toHaveCount(2);
+    expect(queryAllTexts(".o_pan_gantt_row .o_pan_gantt_flag")).toEqual(["Of Ann"]);
+    expect(".o_pan_gantt_row:eq(1) .o_pan_gantt_flag").toHaveClass("o_pan_gantt_flag_done");
+    // At the end of its day.
+    const { right } = queryRect(".o_pan_gantt_head .o_pan_gantt_column:eq(2)");
+    expect(Math.abs(queryRect(".o_pan_gantt_marks .o_pan_gantt_flag:eq(0)").right - right)).toBeLessThan(2);
 });

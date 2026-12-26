@@ -21,6 +21,7 @@ import { useSearchBarToggler } from "@web/search/search_bar/search_bar_toggler";
 import { standardViewProps } from "@web/views/standard_view_props";
 import { ViewScaleSelector } from "@web/views/view_components/view_scale_selector";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
 
 const { DateTime } = luxon;
 
@@ -79,7 +80,7 @@ export class PanGanttController extends Component {
         return {
             model: this.model,
             onOpen: this.open.bind(this),
-            onCreate: this.create.bind(this),
+            onCreate: this.fill.bind(this),
             onChange: this.change.bind(this),
             onCopy: this.copy.bind(this),
             onDelete: this.remove.bind(this),
@@ -161,6 +162,24 @@ export class PanGanttController extends Component {
             readonly: !canMove,
             onRecordSaved: () => this.model.load(),
             removeRecord: this.model.meta.canDelete && canMove ? () => this.remove(record) : undefined,
+        });
+    }
+
+    /** An empty spot: choose what has no time yet, where the view says which, or make something new. */
+    fill(row, start, stop) {
+        const { model } = this;
+        if (!model.canPlan) {
+            return this.create(row, start, stop);
+        }
+        this.addDialog(SelectCreateDialog, {
+            resModel: this.props.resModel,
+            title: _t("Plan"),
+            domain: model.planDomain(row),
+            context: model.newContext(row),
+            multiSelect: false,
+            noCreate: !model.meta.canCreate,
+            onSelected: ([id]) => model.plan(id, row, start, stop),
+            onCreateEdit: () => this.create(row, start, stop),
         });
     }
 

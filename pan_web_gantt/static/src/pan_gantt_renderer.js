@@ -8,7 +8,7 @@ import { usePopover } from "@web/core/popover/popover_hook";
 import { formatFloat } from "@web/core/utils/numbers";
 import { formatFloatTime } from "@web/views/fields/formatters";
 import { usePanGanttDrag } from "./pan_gantt_drag";
-import { BAR_HEIGHT, ROW_PADDING } from "./pan_gantt_model";
+import { BAR_HEIGHT } from "./pan_gantt_model";
 import { PanGanttPopover } from "./pan_gantt_popover";
 import { HOUR, SCALES, shift, toMoment } from "./pan_gantt_scales";
 
@@ -85,6 +85,53 @@ export class PanGanttRenderer extends Component {
         return this.model.rows.filter((row) => row.top + row.height > from && row.top < to);
     }
 
+    /** The lines of which a part is on the screen, as a corner between two bars. */
+    get visibleLinks() {
+        const { from: first, to: last } = this.state;
+        const middle = (bar) => bar.row.top + bar.row.barTop + bar.lane * BAR_HEIGHT + (BAR_HEIGHT - 3) / 2;
+        const links = [];
+        for (const { key, from, to, isLate } of this.model.links) {
+            const [a, b] = [middle(from), middle(to)];
+            if (Math.max(a, b) < first || Math.min(a, b) > last) {
+                continue;
+            }
+            const isDown = b >= a;
+            const classes = [isDown ? "o_pan_gantt_link_down" : "o_pan_gantt_link_up"];
+            isLate && classes.push("o_pan_gantt_link_late");
+            const half = (BAR_HEIGHT - 3) / 2;
+            let [left, right, top, bottom] = [0, 0, Math.min(a, b), Math.max(a, b)];
+            let offset = 8;
+            if (to.left >= from.right - 1e-6) {
+                // Out of the end of the one, into the start of the other.
+                classes.push("o_pan_gantt_link_on");
+                [left, right] = [from.right, to.left];
+                offset = -8;
+            } else if (to.right <= from.left + 1e-6) {
+                classes.push("o_pan_gantt_link_back");
+                [left, right] = [to.right, from.left];
+                offset = 0;
+            } else {
+                // They are above each other: straight from the one to the other.
+                classes.push("o_pan_gantt_link_over");
+                left = right = Math.min(Math.max(from.left, to.left), from.right);
+                [top, bottom] = [top + half, bottom - half];
+            }
+            links.push({
+                key,
+                classes: classes.join(" "),
+                style:
+                    `inset-inline-start: calc(${this.percent(left)} + ${offset}px); ` +
+                    `width: calc(${this.percent(right - left)} + 8px); ` +
+                    `top: ${top}px; height: ${Math.max(0, bottom - top)}px;`,
+            });
+        }
+        return links;
+    }
+
+    markStyle({ position }) {
+        return `inset-inline-end: ${this.percent(this.model.columns.length - position)};`;
+    }
+
     measure() {
         const { el } = this.scrollerRef;
         if (!el) {
@@ -121,7 +168,7 @@ export class PanGanttRenderer extends Component {
     }
 
     barStyle(bar) {
-        const top = ROW_PADDING + bar.lane * BAR_HEIGHT;
+        const top = bar.row.barTop + bar.lane * BAR_HEIGHT;
         return `${this.spanStyle(bar)} top: ${top}px; height: ${BAR_HEIGHT - 3}px;`;
     }
 
@@ -134,19 +181,22 @@ export class PanGanttRenderer extends Component {
             const times = model.formatTimes(record.start, record.stop);
             const isDashed = model.is(model.meta.dashed, record);
             const isWarning = model.is(model.meta.warning, record);
+            const isDanger = model.is(model.meta.danger, record);
             const classes = [`o_pan_gantt_color_${model.getColor(record)}`];
             const add = (name, on) => on && classes.push(name);
             add("o_pan_gantt_bar_dashed", isDashed);
             add("o_pan_gantt_bar_warning", isWarning);
+            add("o_pan_gantt_bar_danger", isDanger);
             add("o_pan_gantt_bar_cut_left", bar.isCutLeft);
             add("o_pan_gantt_bar_cut_right", bar.isCutRight);
             bar.look = {
                 label,
                 times: model.meta.showTime && ["day", "week"].includes(model.scale) ? times : "",
-                aria: [times, label, row.label, isWarning && _t("Warning")].filter(Boolean).join(", "),
+                aria: [times, label, row.label, (isWarning || isDanger) && _t("Warning")].filter(Boolean).join(", "),
                 classes: classes.join(" "),
                 isWarning,
                 canMove: model.canMove(record),
+                canResize: model.canResize(record),
                 progress: model.meta.progress ? Math.max(0, Math.min(100, record.raw[model.meta.progress] || 0)) : null,
             };
         }
@@ -219,7 +269,7 @@ export class PanGanttRenderer extends Component {
         if (label) {
             return this.model.toggleRow(this.findRow(label.dataset.key));
         }
-        if (ev.target.closest(".o_pan_gantt_cells") && this.model.meta.canCreate) {
+        if (ev.target.closest(".o_pan_gantt_cells") && this.model.canFill) {
             const { position, row } = this.drag.locate(ev.clientX, ev.clientY);
             this.createAt(row, position);
         }
@@ -341,7 +391,7 @@ export class PanGanttRenderer extends Component {
             } else if (row.isGroup) {
                 this.model.toggleRow(row);
                 this.wantsFocus = true;
-            } else if (this.model.meta.canCreate) {
+            } else if (this.model.canFill) {
                 const today = this.model.columns.findIndex((column) => column.isToday);
                 this.createAt(row, this.model.scale === "day" ? this.model.meta.dayStart : Math.max(0, today));
             }
@@ -373,7 +423,7 @@ export class PanGanttRenderer extends Component {
     /** A move or resize by keyboard shows at once, and is saved when the keys rest. */
     nudge(bar, across, down, isResize = false) {
         const { model } = this;
-        if (!model.canMove(bar.record)) {
+        if (!(isResize ? model.canResize(bar.record) : model.canMove(bar.record))) {
             return;
         }
         const { record } = bar;

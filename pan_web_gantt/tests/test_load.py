@@ -185,3 +185,47 @@ class TestLoad(TransactionCase):
         cron = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
         with self.assertRaises(AccessError):
             cron.with_user(self.user).pan_gantt_write({"name": "x"}, {})
+
+    def test_the_values_of_a_many2many_come_in_any_order(self):
+        groups = self.env.ref("base.group_user") | self.env.ref("base.group_no_one")
+        action = self.env["ir.actions.act_window"].create(
+            {"name": "x", "res_model": "res.partner", "group_ids": groups.ids}
+        )
+        action.pan_gantt_write({"name": "y"}, {"group_ids": groups.ids[::-1]})
+        action.pan_gantt_write({"name": "z"}, {"group_ids": groups.ids})
+        self.assertEqual(action.name, "z")
+        with self.assertRaisesRegex(UserError, "Somebody changed this"):
+            action.pan_gantt_write({"name": "w"}, {"group_ids": groups.ids[:1]})
+
+    def test_a_record_that_got_a_time_meanwhile_is_not_planned_again(self):
+        times = {"lastcall": "2030-01-08 08:00:00", "nextcall": "2030-01-08 10:00:00"}
+        cron = self.cron(False, "2030-01-09 08:00:00")
+        cron.pan_gantt_plan(times, "lastcall", "nextcall")
+        self.assertEqual(str(cron.lastcall), "2030-01-08 08:00:00")
+        self.assertEqual(str(cron.nextcall), "2030-01-08 10:00:00")
+        with self.assertRaisesRegex(UserError, "Somebody changed this"):
+            cron.pan_gantt_plan(
+                {"lastcall": "2030-01-10 08:00:00"}, "lastcall", "nextcall"
+            )
+        self.assertEqual(str(cron.lastcall), "2030-01-08 08:00:00")
+        with (
+            mute_logger("odoo.addons.base.models.ir_model"),
+            self.assertRaises(AccessError),
+        ):
+            cron.with_user(self.user).pan_gantt_plan(times, "lastcall", "nextcall")
+
+    def test_marks_know_the_rows_and_the_period(self):
+        asked = []
+
+        def marks(model, group_by, domain, start, stop):
+            asked.append((group_by, list(domain), str(start), str(stop)))
+            return [{"at": "2030-01-08", "name": "Delivery"}]
+
+        self.assertEqual(self.load()["marks"], [])
+        self.patch(self.registry["ir.cron"], "_pan_gantt_marks", marks)
+        result = self.load(domain=[("active", "=", True)])
+        self.assertEqual(result["marks"], [{"at": "2030-01-08", "name": "Delivery"}])
+        self.assertEqual(
+            asked,
+            [(["user_id"], [("active", "=", True)], PERIOD["start"], PERIOD["stop"])],
+        )

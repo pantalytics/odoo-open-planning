@@ -1,5 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import ast
+
 from lxml import etree
 
 from odoo import fields, models
@@ -13,28 +15,38 @@ FIELD_ATTRIBUTES = {
     "progress": ("float", "integer"),
     "capacity": ("float", "integer", "monetary"),
     "ask": ("selection",),
+    "depends_on": ("many2many", "one2many", "many2one"),
 }
 # Attributes that hold a Python expression over the fields of a record.
-EXPRESSION_ATTRIBUTES = ("dashed", "warning", "readonly", "ask_if")
+EXPRESSION_ATTRIBUTES = (
+    "dashed",
+    "warning",
+    "danger",
+    "readonly",
+    "fixed_length",
+    "ask_if",
+)
+# Attributes that hold names of fields.
+# label is the same as label_fields, but Odoo has translators translate any attribute with that name.
+NAMES_ATTRIBUTES = ("default_group_by", "label_fields", "label", "swap")
 ATTRIBUTES = {
     *FIELD_ATTRIBUTES,
     *EXPRESSION_ATTRIBUTES,
+    *NAMES_ATTRIBUTES,
     "__validate__",
+    "capacity_split",
     "class",
     "create",
     "day_start",
     "day_stop",
-    "default_group_by",
     "default_scale",
     "delete",
     "edit",
     "fixed_rows",
     "form_view_id",
     "js_class",
-    # The same as label_fields, but Odoo has translators translate any attribute with this name.
-    "label",
-    "label_fields",
     "limit",
+    "plan",
     "scales",
     "show_time",
     "string",
@@ -61,7 +73,7 @@ class IrUiView(models.Model):
                 name_manager.must_have_fields(
                     node, {name}, node_info, (attribute, name)
                 )
-        for attribute in ("default_group_by", "label_fields", "label"):
+        for attribute in NAMES_ATTRIBUTES:
             value = node.get(attribute) or ""
             names = {name.strip() for name in value.split(",") if name.strip()}
             name_manager.must_have_fields(node, names, node_info, (attribute, value))
@@ -107,6 +119,27 @@ class IrUiView(models.Model):
                     ),
                     node,
                 )
+        model = name_manager.model
+        depends_on = model._fields.get(node.get("depends_on") or "")
+        if depends_on and depends_on.comodel_name != model._name:
+            self._raise_view_error(
+                _(
+                    "depends_on: the field %s does not lead to records of the same model",
+                    depends_on.name,
+                ),
+                node,
+            )
+        for name in (node.get("swap") or "").split(","):
+            field = model._fields.get(name.strip())
+            if field and field.type != "many2many":
+                self._raise_view_error(
+                    _("swap: the field %s is not a many2many", name.strip()), node
+                )
+        if plan := node.get("plan"):
+            try:
+                ast.parse(plan.strip(), mode="eval")
+            except SyntaxError as error:
+                self._raise_view_error(_("plan is not a domain: %s", error), node)
         for attribute in ("date_start", "date_stop"):
             field = name_manager.model._fields.get(node.get(attribute))
             if field and not field._description_sortable(self.env):

@@ -68,11 +68,24 @@
                             <span class="o_pan_gantt_number" t-esc="column.title"/>
                         </div>
                     </div>
+                    <t t-if="model.marks.length">
+                        <div class="w-100"/>
+                        <div class="o_pan_gantt_corner"/>
+                        <div class="o_pan_gantt_columns o_pan_gantt_marks" role="note">
+                            <t t-foreach="model.marks" t-as="mark" t-key="mark.key"><t t-call="pan_web_gantt.Mark"/></t>
+                        </div>
+                    </t>
                 </div>
                 <div class="o_pan_gantt_body position-relative" t-ref="body" t-attf-style="height: {{model.height}}px;">
                     <div class="o_pan_gantt_lines d-flex" aria-hidden="true">
                         <div t-foreach="model.columns" t-as="column" t-key="column.start" class="o_pan_gantt_line"
                             t-att-class="{ o_pan_gantt_column_today: column.isToday }"/>
+                    </div>
+                    <div t-if="model.marks.length" class="o_pan_gantt_ghosts o_pan_gantt_mark_lines" aria-hidden="true">
+                        <div t-foreach="model.marks" t-as="mark" t-key="mark.key" class="o_pan_gantt_mark_line" t-att-class="{ o_pan_gantt_flag_danger: mark.isDanger, o_pan_gantt_flag_done: mark.isDone }" t-att-style="markStyle(mark)"/>
+                    </div>
+                    <div t-if="model.links.length" class="o_pan_gantt_lines o_pan_gantt_links" aria-hidden="true">
+                        <div t-foreach="visibleLinks" t-as="link" t-key="link.key" class="o_pan_gantt_link" t-att-class="link.classes" t-att-style="link.style"/>
                     </div>
                     <t t-foreach="visibleRows" t-as="row" t-key="row.key">
                         <t t-call="pan_web_gantt.Row"/>
@@ -107,9 +120,10 @@
                     <t t-esc="formatAmount(row.hours)"/><t t-if="row.capacity !== undefined"> / <t t-esc="formatAmount(row.capacity)"/></t>
                 </small>
             </div>
-            <div class="o_pan_gantt_cells" role="gridcell" t-att-class="{ o_pan_gantt_cells_new: model.meta.canCreate }" t-if="!row.isGroup">
+            <div class="o_pan_gantt_cells" role="gridcell" t-att-class="{ o_pan_gantt_cells_new: model.canFill }" t-if="!row.isGroup">
                 <div t-foreach="row.unavailable" t-as="closed" t-key="closed_index" class="o_pan_gantt_closed" t-att-class="{ o_pan_gantt_closed_reason: closed.reason, o_pan_gantt_closed_light: closed.isLight }"
                     t-att-style="spanStyle(closed)" t-att-title="closed.reason || undefined"/>
+                <t t-foreach="row.marks" t-as="mark" t-key="mark.key"><t t-call="pan_web_gantt.Mark"/></t>
                 <t t-foreach="row.bars" t-as="bar" t-key="bar.key">
                     <t t-set="shown" t-value="look(bar)"/>
                     <div class="o_pan_gantt_bar" t-att-class="shown.classes" role="button" t-att-data-key="bar.key" t-att-data-id="bar.record.id"
@@ -120,7 +134,7 @@
                             <span t-if="shown.times" class="o_pan_gantt_times" t-esc="shown.times"/>
                             <t t-esc="shown.label"/>
                         </span>
-                        <t t-if="shown.canMove">
+                        <t t-if="shown.canResize">
                             <span t-if="!bar.isCutLeft" class="o_pan_gantt_handle o_pan_gantt_handle_start" data-side="start"/>
                             <span t-if="!bar.isCutRight" class="o_pan_gantt_handle o_pan_gantt_handle_stop" data-side="stop"/>
                         </t>
@@ -128,6 +142,12 @@
                 </t>
             </div>
         </div>
+    </t>
+
+    <t t-name="pan_web_gantt.Mark">
+        <span class="o_pan_gantt_flag" t-att-class="{ o_pan_gantt_flag_danger: mark.isDanger, o_pan_gantt_flag_done: mark.isDone }" t-att-style="markStyle(mark)" t-att-title="mark.name">
+            <span class="text-truncate" t-esc="mark.name"/><i class="fa ms-1" t-att-class="mark.isDone ? 'fa-check' : 'fa-flag'"/>
+        </span>
     </t>
 
     <t t-name="pan_web_gantt.Popover">
