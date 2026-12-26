@@ -38,8 +38,12 @@ class TestHolidays(PlanningCase):
             [], ["resource_id"], "start", "stop", ["resource_id"], WEEK
         )
         info = result["info"][self.ann.id]
-        reasons = [(closed[2], closed[3:]) for closed in info["unavailable"]]
-        return info["capacity"], [reason for reason in reasons if reason[0]]
+        whole = (self.at("2030-01-08 00:00"), self.at("2030-01-09 00:00"))
+        away = [closed for closed in info["unavailable"] if closed[2]]
+        for closed in away:
+            # Asked from 8:00 to 17:00, drawn as the whole day.
+            self.assertEqual(tuple(closed[:2]), whole)
+        return info["capacity"], [(closed[2], closed[3:]) for closed in away]
 
     def test_asked_is_drawn_and_nothing_more(self):
         shift = self.shift(self.ann, "2030-01-08 08:00", "17:00")

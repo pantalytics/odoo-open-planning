@@ -55,6 +55,20 @@ class TestGantt(PlanningCase):
         self.assertEqual(info[self.bob.id]["unavailable"], [weekend])
         self.assertEqual(info[self.ann.id]["unavailable"], [weekend, off])
 
+    def test_time_off_in_the_hours_of_a_day_is_the_whole_day(self):
+        """Odoo keeps a day off as 8:00 to 17:00, and one of two hours as those."""
+        self.leave(self.ann, "2030-01-08 08:00", "2030-01-08 17:00")
+        self.leave(self.ann, "2030-01-09 13:00", "2030-01-09 17:00")
+        self.leave(self.ann, "2030-01-10 10:00", "2030-01-10 12:00")
+        closed = self.load()["info"][self.ann.id]["unavailable"]
+        self.assertEqual(
+            [each for each in closed if each[2]],
+            [
+                (self.at("2030-01-08 00:00"), self.at("2030-01-09 00:00"), "Time Off"),
+                (self.at("2030-01-09 12:00"), self.at("2030-01-10 00:00"), "Time Off"),
+            ],
+        )
+
     def test_a_free_afternoon(self):
         self.calendar.attendance_ids.filtered(
             lambda line: line.dayofweek == "2" and line.day_period != "morning"

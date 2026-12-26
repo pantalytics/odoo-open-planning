@@ -72,9 +72,11 @@ async function check(id, what, test) {
     results.push(ok);
     const why = ok ? "" : ` | ${JSON.stringify(said)?.slice(0, 300)}`;
     console.log(`${ok ? "PASS" : "FAIL"} ${id} ${what}${why}`);
-    // FAILED=/some/folder: what the browser showed when a check failed.
-    if (!ok && process.env.FAILED && last && !last.isClosed()) {
-        await last.screenshot({path: `${process.env.FAILED}/${id}.png`}).catch(() => {});
+    // FAILED=/some/folder: what every open screen showed when a check failed.
+    for (const [index, page] of pages.entries()) {
+        if (!ok && process.env.FAILED && !page.isClosed()) {
+            await page.screenshot({path: `${process.env.FAILED}/${id}-${index}.png`, timeout: 5000}).catch(() => {});
+        }
     }
 }
 function done() {
@@ -85,13 +87,13 @@ function done() {
 
 // One browser, a clean session per person. phone: 390 pixels wide.
 let browser = null;
-let last = null;
+const pages = [];
 async function open(login, {password = login, phone = false} = {}) {
     browser ||= await chromium.launch();
     const size = phone ? {width: 390, height: 844} : {width: 1440, height: 900};
     const context = await browser.newContext({viewport: size, hasTouch: phone, isMobile: phone, timezoneId: "Europe/Amsterdam"});
     const page = await context.newPage();
-    last = page;
+    pages.push(page);
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error).slice(0, 200)));
     page.on("console", (line) => line.type() === "error" && errors.push(line.text().slice(0, 200)));

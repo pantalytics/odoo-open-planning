@@ -26,7 +26,7 @@ class ResourceResource(models.Model):
             )
         )
         for leave in asked:
-            result[leave.employee_id.resource_id.id].append(
-                (leave.date_from, leave.date_to, self.env._("Time Off Asked"), True)
-            )
+            resource = leave.employee_id.resource_id
+            away = (leave.date_from, leave.date_to, self.env._("Time Off Asked"), True)
+            result[resource.id] += resource._pan_get_away(start, stop, tz, work, [away])
         return result

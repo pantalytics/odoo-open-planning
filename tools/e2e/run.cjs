@@ -3,6 +3,7 @@
 // A planner's week and what the employees see of it, with a mouse and on a phone. Makes its own people and shifts
 // (their names end in RUN, which has to be new to the database), so run it on a database for testing. The numbers are the ones in docs/SCENARIOS.md.
 //   BASE=http://127.0.0.1:8069 DB=planning node tools/e2e/run.cjs
+// With all modules of this repository installed, and Odoo's demo data for admin's rights.
 //   SHOTS=docs/screens: also writes the screenshots
 const {BASE, RUN, Session, check, done, open, quit} = require("./lib.cjs");
 const SHIFT = "pan.planning.shift";
@@ -25,9 +26,9 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
 
 (async () => {
     const admin = await new Session().login("admin");
-    const user = async (name, group) => {
+    const user = async (name, ...rights) => {
         const login = `${name.toLowerCase()}-${RUN}`;
-        const groups = [await admin.ref("base.group_user")].concat(group ? [await admin.ref(group)] : []);
+        const groups = await Promise.all(["base.group_user", ...rights].map((right) => admin.ref(right)));
         return admin.create("res.users", {
             name: `${name} ${RUN}`, login, password: login, email: `${login}@example.com`, tz: "Europe/Amsterdam",
             group_ids: [[6, 0, groups]],
@@ -39,7 +40,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
     await setting({pan_planning_change: "swap", pan_planning_links: true, pan_planning_open_all: false});
     const calendar = await admin.create("resource.calendar", {name: `40 hours ${RUN}`, tz: "Europe/Amsterdam"});
     const role = await admin.create("pan.planning.role", {name: `Bar ${RUN}`, color: 4});
-    await user("Planner", "pan_planning.group_planner");
+    const me = await user("Planner", "pan_planning.group_planner", "sales_team.group_sale_salesman", "project.group_project_user", "hr_timesheet.group_hr_timesheet_approver");
     const people = {};
     for (const name of ["Anna", "Bram"]) {
         const employee = await admin.create("hr.employee", {
@@ -310,7 +311,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         const who = (await planner.get(SHIFT, open1, "resource_id"))[0];
         return (who === people.Bram && clean(bram)) || who;
     });
-    await check("E18", "the planner's menus are not there for her, and the planner's timeline shows only her own", async () => {
+    await check("E18", "the planner's menus are not there for her, and neither is the planner's timeline", async () => {
         const anna = await new Session().login(`anna-${RUN}`);
         const menus = await (await anna.fetch("/web/webclient/load_menus")).json();
         const root = Object.values(menus).find((menu) => menu.xmlid === "pan_planning.menu_root");
@@ -358,6 +359,129 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await shot("timeline-details-390", hand);
         await hand.close();
         return text.includes("Anna") || text;
+    });
+
+    await check("E21", "a change shows to her when it is published, not before", async () => {
+        const [mine] = await shifts([["resource_id", "=", people.Anna], ["state", "=", "published"]]);
+        const card = () => phone.page.locator(".o_kanban_record:not(.o_kanban_ghost)").first().innerText();
+        await planner.call(SHIFT, "write", [[mine.id], {note: "Side door"}]);
+        await phone.go("odoo/my-schedule");
+        const early = await card();
+        const send = await planner.create("pan.planning.publish", {shift_ids: [[6, 0, [mine.id]]]});
+        await planner.call("pan.planning.publish", "action_publish", [[send]]);
+        await phone.go("odoo/my-schedule");
+        const late = await card();
+        return same([early.includes("Side door"), late.includes("Side door")], [false, true]) === true ? clean(phone) : [early, late];
+    });
+    await check("E22", "asks before a published shift goes back to draft", async () => {
+        const [mine] = await shifts([["resource_id", "=", people.Anna], ["state", "=", "published"]]);
+        await u.go(`odoo/${SHIFT}/${mine.id}`);
+        await page.click("button[name=action_reset_to_draft]");
+        const text = await u.dialog().innerText();
+        await page.locator(".modal .btn-secondary").first().click();
+        await u.settle();
+        const state = await planner.get(SHIFT, mine.id, "state");
+        return (text.includes("until you publish") && state === "published" && clean()) || [text, state];
+    });
+    await check("E23", "a move that cannot be saved goes back, a drop outside the timeline moves nothing", async () => {
+        await timeline();
+        await next(4);
+        const from = async () => {
+            const box = await bars("Anna").first().boundingBox();
+            return [box.x + box.width / 2, box.y + box.height / 2];
+        };
+        const place = await from();
+        const stored = await said();
+        await page.route("**/web/dataset/call_kw/**", (route) => route.abort());
+        await drag(place, [place[0] + 2 * day, place[1]]);
+        const [x] = await from();
+        await page.unroute("**/web/dataset/call_kw/**");
+        await timeline();
+        await next(4);
+        await drag(await from(), [place[0], 20]);
+        clean();
+        return same([Math.round(x - place[0]), await said()], [0, stored]);
+    });
+    // From here what the modules for Time Off, Projects and Sales add.
+    await check("E24", "time off that is asked for is on the timeline, lighter, and no conflict", async () => {
+        const type = await admin.create("hr.leave.type", {name: `Leave ${RUN}`, requires_allocation: false, leave_validation_type: "hr"});
+        const [bram] = await admin.call("hr.employee", "search", [[["name", "=", `Bram ${RUN}`]]]);
+        const when = at(3, 8).slice(0, 10);
+        const leave = await admin.create("hr.leave", {employee_id: bram, holiday_status_id: type, request_date_from: when, request_date_to: when});
+        await timeline();
+        await next(4);
+        const asked = [await row("Bram").locator(".o_pan_gantt_closed_light").count(), await row("Bram").locator(".o_pan_gantt_mark").count()];
+        await shot("time-off-asked-1440");
+        await admin.call("hr.leave", "action_approve", [[leave]]);
+        await timeline();
+        await next(4);
+        const approved = [await row("Bram").locator(".o_pan_gantt_closed_light").count(), await row("Bram").locator(".o_pan_gantt_mark").count()];
+        return same([asked, approved], [[1, 0], [0, 1]]) === true ? clean() : [asked, approved];
+    });
+    await check("E25", "a service that was sold is planned from the list, and is gone when all its hours are", async () => {
+        const hour = await admin.ref("uom.product_uom_hour");
+        const service = await admin.create("product.product", {name: `Catering ${RUN}`, type: "service", uom_id: hour, pan_is_planned: true, pan_planning_role_id: role});
+        const partner = await admin.create("res.partner", {name: `Customer ${RUN}`});
+        const order = await admin.create("sale.order", {partner_id: partner, user_id: me, order_line: [[0, 0, {product_id: service, product_uom_qty: 8}]]});
+        await admin.call("sale.order", "action_confirm", [[order]]);
+        await u.go(`odoo/action-${await admin.ref("pan_planning_sale.action_to_plan")}`);
+        const line = page.locator(".o_data_row", {hasText: `Catering ${RUN}`});
+        await line.waitFor();
+        await shot("to-plan-1440");
+        await line.locator("button[name=action_pan_plan]").click();
+        await u.dialog().locator(".o_field_widget[name=sale_line_id]").waitFor();
+        await u.dialog().locator(".o_field_widget[name=resource_id] input").fill(`Bram ${RUN}`);
+        await page.locator(".o-autocomplete--dropdown-item", {hasText: `Bram ${RUN}`}).first().click();
+        const shown = new Intl.DateTimeFormat("en-US", {timeZone: "UTC", month: "short", day: "numeric", year: "numeric"}).format(new Date(monday.getTime() + 2 * 86400000));
+        for (const [name, hour] of [["start", "8:00 AM"], ["stop", "5:00 PM"]]) {
+            const field = u.dialog().locator(`.o_field_widget[name=${name}]`);
+            await field.locator("button, input").first().click();
+            await field.locator("input").first().fill(`${shown}, ${hour}`);
+            await page.keyboard.press("Tab");
+        }
+        await u.settle();
+        await shot("plan-sold-1440");
+        await save();
+        const left = await line.count();
+        await u.go(`odoo/sales/${order}`);
+        const button = await page.locator("button[name=action_pan_shifts]").innerText();
+        await shot("order-1440");
+        return same([left, button.replace(/\s+/g, " ").trim()], [0, "08:00 / 08:00 Planned"]) === true ? clean() : [left, button];
+    });
+    await check("E26", "a shift for a task counts on the task, and she sees the task", async () => {
+        const project = await admin.create("project.project", {name: `Extension ${RUN}`, privacy_visibility: "employees"});
+        const task = await admin.create("project.task", {name: `Roof ${RUN}`, project_id: project});
+        const planned = await planner.create(SHIFT, {resource_id: people.Anna, start: at(3, 8), stop: at(3, 17), task_id: task});
+        const send = await planner.create("pan.planning.publish", {shift_ids: [[6, 0, [planned]]]});
+        await planner.call("pan.planning.publish", "action_publish", [[send]]);
+        await u.go(`odoo/project/${project}/tasks/${task}`);
+        const button = await page.locator("button[name=action_pan_shifts]").innerText();
+        await shot("task-1440");
+        await phone.go("odoo/my-schedule");
+        const text = await phone.page.locator(".o_action_manager").innerText();
+        await shot("my-schedule-task-390", phone);
+        return (button.includes("08:00") && text.includes(`Roof ${RUN}`) && clean() === true && clean(phone)) || [button, text];
+    });
+    await check("E27", "the menus and the public page speak Dutch to who does", async () => {
+        const wizard = await admin.create("base.language.install", {lang_ids: [[6, 0, await admin.call("res.lang", "search", [[["code", "=", "nl_NL"]]], {context: {active_test: false}})]], overwrite: true});
+        await admin.call("base.language.install", "lang_install", [[wizard]]);
+        const people2 = await admin.call("res.users", "search", [[["login", "in", [`planner-${RUN}`, `anna-${RUN}`]]]]);
+        await admin.call("res.users", "write", [people2, {lang: "nl_NL"}]);
+        const link = await planner.create("pan.planning.link", {resource_id: people.Anna});
+        const guest = await open(null, {phone: true});
+        await guest.go(new URL(await planner.get("pan.planning.link", link, "url")).pathname.slice(1));
+        const title = await guest.page.title();
+        await shot("nl-schedule-link-390", guest);
+        await phone.go("odoo/my-schedule");
+        await shot("nl-my-schedule-390", phone);
+        await timeline();
+        await next(4);
+        await shot("nl-timeline-week-1440");
+        await publish();
+        await shot("nl-publish-1440");
+        const text = await u.dialog().innerText();
+        await page.keyboard.press("Escape");
+        return (title.includes("Rooster") && text.includes("Publiceren") && clean() === true && clean(phone)) || [title, text];
     });
 
     const old = await admin.call(SHIFT, "search", [["|", ["resource_id", "in", Object.values(people)], ["role_id", "=", role]]]);

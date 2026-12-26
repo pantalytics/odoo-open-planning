@@ -183,7 +183,25 @@ class ResourceResource(models.Model):
                 ]
             else:
                 free = self._pan_get_free_halves(start, stop, tz, work[resource.id])
-            result[resource.id] = [*free, *leaves[resource.id]]
+            result[resource.id] = [
+                *free,
+                *resource._pan_get_away(start, stop, tz, work, leaves[resource.id]),
+            ]
+        return result
+
+    def _pan_get_away(self, start, stop, tz, work, leaves):
+        """Leaves as the timeline of a period draws them. Of more days than one the half days in which nothing is left
+        to work, as Odoo keeps a day off as 8:00 to 17:00."""
+        self.ensure_one()
+        if stop - start <= timedelta(days=1, hours=1):
+            return leaves
+        result = []
+        for first, last, *rest in leaves:
+            away = Intervals([(aware(first), aware(last), self)])
+            free = self._pan_get_free_halves(
+                max(start, first), min(stop, last), tz, work[self.id] - away
+            )
+            result += [(a, b, *rest) for a, b, __ in free]
         return result
 
     @api.model
