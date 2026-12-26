@@ -1,7 +1,9 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from datetime import date
+
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 
 MAX_RECORDS = 10000
@@ -102,6 +104,38 @@ class Base(models.AbstractModel):
                 if self._fields[name].type in ("many2many", "one2many")
             },
         }
+
+    def pan_gantt_write(self, vals, seen):
+        """Save a drag or a resize, unless somebody changed the record since the screen read it.
+
+        Two people who drag at the same moment write the same row: the database lets one of them start over, and that
+        one is refused here.
+
+        :param vals: what the drag changes
+        :param seen: what the screen showed of the record, ``{field name: value}`` as ``read`` gives it, with the id
+            for a many2one: the dates, the fields of the rows and the many2one fields on the bar
+        """
+        self.check_access("write")
+        self._pan_gantt_check_seen(seen)
+        return self.write(vals)
+
+    def _pan_gantt_check_seen(self, seen):
+        """Refuse to save when a record is not as the screen showed it. Override it for a model where more has to be
+        the same, or less."""
+        for record in self:
+            for name, value in seen.items():
+                field = record._fields[name]
+                now = field.convert_to_read(
+                    record[name], record, use_display_name=False
+                )
+                if isinstance(now, date):
+                    now = field.to_string(now)
+                if (now or False) != (value or False):
+                    raise UserError(
+                        self.env._(
+                            "Somebody changed this. The schedule is up to date again."
+                        )
+                    )
 
     @api.model
     def _pan_gantt_rows(self, field_name, domain, start, stop):

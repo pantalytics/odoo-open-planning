@@ -1,6 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import mute_logger
@@ -149,3 +149,39 @@ class TestLoad(TransactionCase):
             self.Cron.pan_gantt_load([], ["name"], "name", "nextcall", [], PERIOD)
         with self.assertRaises(ValidationError):
             self.Cron.pan_gantt_load([], ["name"], "nope", "nextcall", [], PERIOD)
+
+    def test_a_drag_on_an_old_screen_is_refused(self):
+        cron = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
+        seen = {
+            "lastcall": "2030-01-08 08:00:00",
+            "nextcall": "2030-01-08 10:00:00",
+            "user_id": self.user.id,
+        }
+        cron.pan_gantt_write({"nextcall": "2030-01-08 11:00:00"}, seen)
+        self.assertEqual(str(cron.nextcall), "2030-01-08 11:00:00")
+        with self.assertRaisesRegex(UserError, "Somebody changed this"):
+            cron.pan_gantt_write({"nextcall": "2030-01-08 12:00:00"}, seen)
+        seen["nextcall"] = "2030-01-08 11:00:00"
+        cron.user_id = self.env.user
+        with self.assertRaisesRegex(UserError, "Somebody changed this"):
+            cron.pan_gantt_write({"nextcall": "2030-01-08 12:00:00"}, seen)
+        self.assertEqual(str(cron.nextcall), "2030-01-08 11:00:00")
+
+    def test_what_a_screen_shows_of_empty_and_of_dates(self):
+        partner = self.env["res.partner"].create({"name": "Somebody"})
+        rate = self.env["res.currency.rate"].create(
+            {
+                "name": "2030-01-08",
+                "currency_id": self.env.ref("base.XOF").id,
+                "rate": 2,
+            }
+        )
+        partner.pan_gantt_write({"name": "Else"}, {"user_id": False, "ref": False})
+        rate.pan_gantt_write({"rate": 3}, {"name": "2030-01-08"})
+        self.assertEqual((partner.name, rate.rate), ("Else", 3))
+
+    @mute_logger("odoo.addons.base.models.ir_model")
+    def test_a_drag_needs_the_right_to_write(self):
+        cron = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
+        with self.assertRaises(AccessError):
+            cron.with_user(self.user).pan_gantt_write({"name": "x"}, {})

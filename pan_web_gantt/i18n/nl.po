@@ -199,6 +199,12 @@ msgstr "Vorige"
 
 #. module: pan_web_gantt
 #. odoo-python
+#: code:addons/pan_web_gantt/models/base.py:0
+msgid "Somebody changed this. The schedule is up to date again."
+msgstr "Iemand heeft dit gewijzigd. Het rooster is weer actueel."
+
+#. module: pan_web_gantt
+#. odoo-python
 #: code:addons/pan_web_gantt/models/ir_ui_view.py:0
 msgid "The scales of a Gantt view are day, week, month and year"
 msgstr "De schalen van een Gantt-weergave zijn day, week, month en year"

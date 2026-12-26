@@ -196,6 +196,12 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-python
+#: code:addons/pan_web_gantt/models/base.py:0
+msgid "Somebody changed this. The schedule is up to date again."
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-python
 #: code:addons/pan_web_gantt/models/ir_ui_view.py:0
 msgid "The scales of a Gantt view are day, week, month and year"
 msgstr ""

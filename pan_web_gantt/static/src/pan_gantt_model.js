@@ -400,6 +400,9 @@ export class PanGanttModel extends Model {
         if (from.key === to.key) {
             return true;
         }
+        if (this.meta.fixedRows) {
+            return false;
+        }
         const old = this.rowValues(from);
         const changed = Object.entries(this.rowValues(to)).filter(([name, value]) => old[name] !== value);
         return changed.length > 0 && changed.every(([name]) => !this.meta.fields[name].readonly);
@@ -420,13 +423,34 @@ export class PanGanttModel extends Model {
         this.notify();
     }
 
-    /** Shows the change at once, saves it, and reads again what the server made of it. */
+    /** What the screen showed of a record, for the server to see whether somebody changed it meanwhile. */
+    seen(record) {
+        const { dateStart, dateStop, fields, label } = this.meta;
+        const shown = label.filter((name) => fields[name].type === "many2one");
+        const names = [dateStart, dateStop, ...this.groupBy, ...shown];
+        const value = (name) => (fields[name].type === "many2one" ? record.raw[name] && record.raw[name][0] : record.raw[name]);
+        return Object.fromEntries(
+            names
+                .filter((name) => !["many2many", "one2many"].includes(fields[name].type))
+                .map((name) => [name, value(name)])
+        );
+    }
+
+    /**
+     * Shows the change at once, saves it, and reads again what the server made of it. When somebody changed the record
+     * since it was read the server refuses, and the screen is read again.
+     */
     async save(record, values, extra = {}) {
         const { resModel, context } = this.meta;
         this.preview(record, values);
         try {
             await this.saving.exec(() =>
-                this.orm.write(resModel, [record.id], { ...values, ...extra }, { context })
+                this.orm.call(
+                    resModel,
+                    "pan_gantt_write",
+                    [[record.id], { ...values, ...extra }, this.seen(record)],
+                    { context }
+                )
             );
         } catch (error) {
             // Without a connection there is nothing to read again either.

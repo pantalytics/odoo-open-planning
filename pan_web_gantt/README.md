@@ -14,7 +14,7 @@ LGPL-3. It has no menu of its own: another module makes a view with it.
         <pan_gantt string="Bookings"
                    date_start="start" date_stop="stop"
                    default_group_by="resource_id" default_scale="week"
-                   color="color" capacity="hours" label="partner_id,name" show_time="1"
+                   color="color" capacity="hours" label_fields="partner_id,name" show_time="1"
                    dashed="state == 'draft'" warning="has_conflict" readonly="state == 'done'">
             <header>
                 <button name="action_confirm_period" type="object" string="Confirm"/>
@@ -38,12 +38,13 @@ not stored or a missing date is an error, not an empty screen.
 | `default_group_by` | Fields for the rows, outermost first, when the search bar has no group. Required | |
 | `scales` | Which of `day,week,month,year` | all |
 | `default_scale` | The scale it opens with | the first of `scales` |
-| `label` | Fields for the text on a bar, in this order; the field of the row itself is left out | the name |
+| `label_fields` | Fields for the text on a bar, in this order; the field of the row itself is left out. Its old name `label` still works, but Odoo gives that one to translators, and a translated name breaks the view | the name |
 | `show_time` | The hours before the text | no |
 | `color` | An integer field (Odoo's 0 to 11) or a many2one | |
 | `progress` | A field from 0 to 100, drawn in the bar | |
 | `capacity` | A field to add up: per row next to its name, per column below. A field with `hours` or `time` in its name reads as hours | |
 | `dashed`, `warning`, `readonly` | Python expressions over the record: dashed border, warning sign, cannot be dragged or deleted | |
+| `fixed_rows` | `1`: a bar moves in time only, never to another row, with the mouse, a finger or the keyboard | no |
 | `day_start`, `day_stop` | Hours a new record gets when it is made on whole days, `8.5` is 8:30 | `9`, `17` |
 | `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
 | `create`, `edit`, `delete` | `0` takes it away; without it the user's rights decide | |
@@ -62,7 +63,8 @@ and `pan_gantt_domain` (the filter of the search bar).
 ## On the server
 
 Everything on the screen comes from one call, `pan_gantt_load`, with the rights
-of the reader. Two methods to override on the model:
+of the reader, and a drag or resize is saved with `pan_gantt_write`. Three methods to
+override on the model:
 
 - `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
   also without records, as `[{"id": ..., "name": ...}]`. By default it follows
@@ -71,8 +73,15 @@ of the reader. Two methods to override on the model:
   `unavailable` (`[(start, stop, reason)]`, drawn as closed, and lighter with
   `True` as a fourth value), `capacity`,
   `image` and `note`.
+- `_pan_gantt_check_seen(seen)`: whether a record is still what the screen showed
+  when it was dragged. `seen` holds the dates, the fields of the rows and the
+  many2one fields on the bar, a many2one as its id. By default each has to be the
+  same, or the user reads "Somebody changed this. The schedule is up to date
+  again." and the screen is read again. Raise a `UserError` to refuse for more
+  reasons, override without `super()` to refuse for less. What is saved goes
+  through the model's own `write`.
 
-Both, and what a search or a computed field does meanwhile, see
+The first two, and what a search or a computed field does meanwhile, see
 `pan_gantt_start` and `pan_gantt_stop` in the context.
 
 ## Hands

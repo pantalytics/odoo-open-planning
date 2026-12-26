@@ -51,6 +51,10 @@ class Shift extends models.Model {
         form: `<form><field name="name"/><field name="worker_id"/><field name="start"/><field name="stop"/></form>`,
         search: `<search><filter name="by_state" string="By state" context="{'group_by': 'state'}"/><filter name="sent" string="Sent ones" domain="[['state', '=', 'sent']]"/></search>`,
     };
+
+    pan_gantt_write(ids, vals) {
+        return this.write(ids, vals);
+    }
 }
 
 defineModels([Worker, Shift]);
@@ -86,7 +90,7 @@ const hidden = ["state", "color", "done", "repeated", "scope", "team_ids", "work
     .map((name) => `<field name="${name}" invisible="1"/>`)
     .join("");
 const arch = (attributes = "", inside = `<field name="name"/><field name="hours"/>`) => `
-    <pan_gantt date_start="start" date_stop="stop" default_group_by="worker_id" default_scale="week" label="worker_id,name" show_time="1" ${attributes}>${inside}${hidden}</pan_gantt>`;
+    <pan_gantt date_start="start" date_stop="stop" default_group_by="worker_id" default_scale="week" label_fields="worker_id,name" show_time="1" ${attributes}>${inside}${hidden}</pan_gantt>`;
 const mount = (attributes, inside, options = {}) =>
     mountView({ type: "pan_gantt", resModel: "shift", arch: arch(attributes, inside), searchViewId: false, ...options });
 
@@ -177,7 +181,7 @@ test("two groups: the outer one folds", async () => {
 
 test.tags("desktop");
 test("a many2many group shows the record on every row, and dropping it on another does nothing", async () => {
-    onRpc("shift", "write", () => expect.step("write"));
+    onRpc("shift", "pan_gantt_write", () => expect.step("write"));
     await mount("", undefined, { groupBy: ["team_ids"], domain: [["id", "=", 3]] });
     expect(labels()).toEqual(["Ann", "Bob"]);
     expect(bar(3)).toHaveCount(2);
@@ -189,7 +193,7 @@ test("a many2many group shows the record on every row, and dropping it on anothe
 
 test.tags("desktop");
 test("drag to another day and another row", async () => {
-    onRpc("shift", "write", ({ args }) => expect.step(args));
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
     await mount();
     await dragTo(bar(1), at(1, 0.5), 3, 2.5);
     expect(".o_pan_gantt_ghost").toHaveText("8:00 - 16:00");
@@ -205,7 +209,7 @@ test("drag to another day and another row", async () => {
 
 test.tags("desktop");
 test("escape gives up a drag", async () => {
-    onRpc("shift", "write", () => expect.step("write"));
+    onRpc("shift", "pan_gantt_write", () => expect.step("write"));
     await mount();
     await dragTo(bar(1), at(1, 0.5), 3, 2.5);
     await press("Escape");
@@ -219,7 +223,7 @@ test("escape gives up a drag", async () => {
 
 test.tags("desktop");
 test("a drop outside the timeline does nothing", async () => {
-    onRpc("shift", "write", () => expect.step("write"));
+    onRpc("shift", "pan_gantt_write", () => expect.step("write"));
     await mount(`capacity="hours"`);
     for (const outside of [".o_pan_gantt_label:eq(3)", ".o_pan_gantt_head", ".o_pan_gantt_foot", ".o_control_panel"]) {
         await dragTo(bar(1), at(1, 0.5), 3, 2.5);
@@ -241,7 +245,7 @@ test("a drop outside the timeline does nothing", async () => {
 
 test.tags("desktop");
 test("resize by hours", async () => {
-    onRpc("shift", "write", ({ args }) => expect.step(args));
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
     await mount();
     const { width } = queryRect(cells(1));
     const handle = `${bar(1)} .o_pan_gantt_handle_stop`;
@@ -302,7 +306,7 @@ test("a click on a bar shows its details, a click on an empty cell makes a recor
 
 test.tags("desktop");
 test("what is readonly does not move, nor does anything without rights to write", async () => {
-    onRpc("shift", "write", () => expect.step("write"));
+    onRpc("shift", "pan_gantt_write", () => expect.step("write"));
     await mount(`readonly="id == 1" create="0"`);
     await dragTo(bar(1), at(1, 0.5), 3, 2.5);
     expect(".o_pan_gantt_ghost").toHaveCount(0);
@@ -319,7 +323,7 @@ test("what is readonly does not move, nor does anything without rights to write"
 test.tags("desktop");
 test("a finger that rests drags, a finger that moves scrolls", async () => {
     mockTouch(true);
-    onRpc("shift", "write", ({ args }) => expect.step(args));
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
     await mount();
     const fire = (target, type, { x, y }) =>
         target.dispatchEvent(
@@ -344,7 +348,7 @@ test("a finger that rests drags, a finger that moves scrolls", async () => {
 });
 
 test("by keyboard: go around, move, resize; one write for several keys", async () => {
-    onRpc("shift", "write", ({ args }) => expect.step(args));
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
     await mount();
     queryFirst(bar(1)).focus();
     await press("ArrowRight");
@@ -389,7 +393,7 @@ test("delete by keyboard asks first", async () => {
 test.tags("desktop");
 test("asks what the change is for, and does nothing without an answer", async () => {
     Shift._records[0].repeated = true;
-    onRpc("shift", "write", ({ args }) => expect.step(args));
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
     await mount(`ask="scope" ask_if="repeated"`);
     await dragTo(bar(1), at(1, 0.5), 1, 1.5);
     await drop(1, 1.5);
@@ -440,7 +444,7 @@ test("a header button that opens nothing shows what it changed", async () => {
 test.tags("desktop");
 test("a server that refuses puts the bar back", async () => {
     expect.errors(1);
-    onRpc("shift", "write", () => {
+    onRpc("shift", "pan_gantt_write", () => {
         throw new Error("no");
     });
     await mount();
@@ -453,13 +457,56 @@ test("a server that refuses puts the bar back", async () => {
 });
 
 test.tags("desktop");
+test("a drag sends what the screen showed", async () => {
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args[2]));
+    await mount("", undefined, { groupBy: ["state"] });
+    await dragTo(bar(1), at(0, 0.5), 0, 1.5);
+    await drop(0, 1.5);
+    await animationFrame();
+    expect.verifySteps([
+        { start: "2026-12-21 08:00:00", stop: "2026-12-21 16:00:00", state: "draft", worker_id: 1 },
+    ]);
+});
+
+test.tags("desktop");
+test("with fixed rows a bar only moves in time", async () => {
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
+    await mount(`fixed_rows="1"`);
+    await dragTo(bar(1), at(1, 0.5), 3, 2.5);
+    await drop(3, 2.5);
+    await animationFrame();
+    expect.verifySteps([[[1], { start: "2026-12-23 08:00:00", stop: "2026-12-23 16:00:00" }]]);
+    expect(`.o_pan_gantt_row:eq(1) ${bar(1)}`).toHaveCount(1);
+});
+
+test("over the end of a year the title has both years", async () => {
+    mockDate("2026-12-30 10:00:00");
+    await mount();
+    expect(".o_pan_gantt_title").toHaveText(/Dec(ember)? 2026 - Jan(uary)? 2027/);
+});
+
+test("the attribute label still names the fields on a bar", async () => {
+    await mountView({ type: "pan_gantt", resModel: "shift", searchViewId: false, arch: arch().replace("label_fields", "label") });
+    expect(bar(1)).toHaveText("8:00 - 16:00Bar");
+});
+
+test.tags("mobile");
+test("another week opens at its first day", async () => {
+    mockDate("2026-12-26 10:00:00");
+    await mount();
+    expect(queryFirst(".o_pan_gantt_scroller").scrollLeft).toBeGreaterThan(0);
+    await contains(".o_pan_gantt_next").click();
+    expect(queryFirst(".o_pan_gantt_scroller").scrollLeft).toBe(0);
+});
+
+test.tags("desktop");
 test("without a connection the bar goes back", async () => {
     expect.errors(1);
     await mount();
     const offline = () => {
         throw new Error("offline");
     };
-    onRpc("shift", "write", offline);
+    onRpc("shift", "pan_gantt_write", offline);
     onRpc("pan_gantt_load", offline);
     await dragTo(bar(1), at(1, 0.5), 3, 2.5);
     await drop(3, 2.5);

@@ -61,7 +61,7 @@ export class PanGanttRenderer extends Component {
             }
         };
         onPatched(focus);
-        // A day opens at the time work starts, a month or week at today when it does not fit.
+        // When not everything fits a day opens at the time work starts, a month or week at today or its first day.
         useEffect(
             () => this.scrollToStart(),
             () => [this.model.scale, this.model.period.start.toMillis()]
@@ -107,8 +107,8 @@ export class PanGanttRenderer extends Component {
             scale === "day"
                 ? Math.floor(Math.max(0, meta.dayStart - 1))
                 : columns.findIndex((column) => column.start <= now && now < column.stop);
-        if (index > 0 && el.scrollWidth > el.clientWidth) {
-            el.scrollTo({ left: (localization.direction === "rtl" ? -1 : 1) * index * width });
+        if (el.scrollWidth > el.clientWidth) {
+            el.scrollTo({ left: (localization.direction === "rtl" ? -1 : 1) * Math.max(index, 0) * width });
         }
     }
 

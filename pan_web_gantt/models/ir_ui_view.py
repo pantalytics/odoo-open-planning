@@ -28,9 +28,12 @@ ATTRIBUTES = {
     "default_scale",
     "delete",
     "edit",
+    "fixed_rows",
     "form_view_id",
     "js_class",
+    # The same as label_fields, but Odoo has translators translate any attribute with this name.
     "label",
+    "label_fields",
     "limit",
     "scales",
     "show_time",
@@ -58,7 +61,7 @@ class IrUiView(models.Model):
                 name_manager.must_have_fields(
                     node, {name}, node_info, (attribute, name)
                 )
-        for attribute in ("default_group_by", "label"):
+        for attribute in ("default_group_by", "label_fields", "label"):
             value = node.get(attribute) or ""
             names = {name.strip() for name in value.split(",") if name.strip()}
             name_manager.must_have_fields(node, names, node_info, (attribute, value))

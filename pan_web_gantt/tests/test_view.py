@@ -54,6 +54,24 @@ class TestView(TransactionCase):
             },
         )
 
+    def test_names_of_fields_are_not_for_translators(self):
+        """Odoo translates an attribute named label, whatever the view; a translated name is no field any more."""
+        view = self.view(
+            f'{DATES} string="Jobs" default_group_by="user_id" label_fields="user_id,name" color="priority"'
+            ' ask="state" ask_if="active" fixed_rows="1"'
+        )
+        terms = view._fields["arch_db"].get_trans_terms(view.arch_db)
+        self.assertEqual(terms, ["Jobs"])
+
+    def test_label_is_the_old_name_of_label_fields(self):
+        for attribute in ("label", "label_fields"):
+            with self.subTest(attribute):
+                self.view(f'{DATES} default_group_by="user_id" {attribute}="state"')
+                self.assertRefused(
+                    "nothing",
+                    f'{DATES} default_group_by="user_id" {attribute}="nothing"',
+                )
+
     def test_an_action_can_open_it(self):
         self.view()
         action = self.env["ir.actions.act_window"].create(

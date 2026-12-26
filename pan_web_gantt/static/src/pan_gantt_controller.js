@@ -108,7 +108,9 @@ export class PanGanttController extends Component {
             return start.toFormat(`${month} y`);
         }
         const from = start.toFormat(start.year === last.year ? month : `${month} y`);
-        return `${from} - ${last.toFormat(`${month} y`)}`;
+        // No template in a template: Odoo's bundles lose the space in the inner one.
+        const to = last.toFormat(`${month} y`);
+        return `${from} - ${to}`;
     }
 
     get week() {
