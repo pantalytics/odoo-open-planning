@@ -1,0 +1,46 @@
+# Open Planning for Odoo Community
+
+Who works when, on Odoo 19 Community. The planner drags shifts on a timeline, copies last week, repeats what comes
+back, and publishes. Everybody gets one mail and sees their own shifts on a phone.
+
+![The week on the timeline](docs/screens/timeline-week-1440.png)
+
+**In development.** Nothing here is released yet. What the app has to do is in [docs/DESIGN.md](docs/DESIGN.md). What
+was tried, and what came out, is in [docs/SCENARIOS.md](docs/SCENARIOS.md): a line that says `todo` or `✗` there is not
+proven, so do not count on it.
+
+## Modules
+
+| Module | What | Licence |
+|---|---|---|
+| `pan_planning` | The app: shifts, roles, templates, repeats, publishing, own schedule, reports | LGPL-3 |
+| `pan_web_gantt` | The timeline, a view for any model. [How to use it](pan_web_gantt/README.md) | LGPL-3 |
+
+Time Off, Project and Sales get a module each that connects them. Those are not in this repository yet.
+
+## What it does
+
+- **Timeline** of a day, week, month or year, by person or by role: drag, resize, make by dragging, with a mouse, a
+  finger or the keyboard. With planned hours against the calendar.
+- **Conflicts** are marked and can be filtered: double booked, time off, more hours than the contract. Nothing is blocked.
+- **Copy Previous Week** in one click. **Repeats** by day, week, month or year keep their time over the clock change.
+- **Publish**: people see nothing until then, and get one mail with what is new, changed and cancelled.
+- **Open shifts** can be taken by who has the role. Swapping and giving back only when the company allows it.
+- **Links** to a schedule for who has no login: off by default, and they end by themselves.
+- **Reports**: hours by person, role and week, and against the contract.
+
+## Installing
+
+You need Odoo 19 Community, nothing from outside Odoo.
+
+1. Get this repository on the server, branch `19.0` once there is a release, `main` until then.
+2. Put its folder on `addons_path`, next to Odoo's own.
+3. Restart Odoo, choose Update Apps List, and install Open Planning.
+4. Give planners the right Planner, and who sets it up Administrator. Employees need nothing: with a user linked to their
+   employee they see My Schedule.
+
+Publishing sends real mail to real people. Try it on a copy of your database that cannot send mail first.
+
+## Licence
+
+LGPL-3.0 or later, by Pantalytics B.V. Not affiliated with Odoo S.A.

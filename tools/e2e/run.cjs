@@ -1,7 +1,7 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 // A planner's week and what the employees see of it, with a mouse and on a phone. Makes its own people and shifts
-// (their names end in RUN), so run it on a database for testing. The numbers are the ones in docs/SCENARIOS.md.
+// (their names end in RUN, which has to be new to the database), so run it on a database for testing. The numbers are the ones in docs/SCENARIOS.md.
 //   BASE=http://127.0.0.1:8069 DB=planning node tools/e2e/run.cjs
 //   SHOTS=docs/screens: also writes the screenshots
 const {BASE, RUN, Session, check, done, open, quit} = require("./lib.cjs");
@@ -112,6 +112,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await page.click(".o_navbar_apps_menu button");
         await page.click('.o_app[data-menu-xmlid="pan_planning.menu_root"]');
         await page.waitForSelector(".o_pan_gantt_grid");
+        await shot("timeline-week-1440");
         await timeline();
         await next(4);
         // Where the week starts depends on the language: which column is our Monday.

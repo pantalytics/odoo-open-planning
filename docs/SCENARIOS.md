@@ -1,0 +1,125 @@
+# Scenarios
+
+What a planner of a small company does with this app, what the employee sees of it, and what goes wrong. One line is
+one expectation somebody can check. `must`: a user leaves over it. The last column says how each was run:
+
+- `todo`: not run yet
+- `unit`: an Odoo test; `js`: a JavaScript unit test; `http`: an Odoo test over HTTP or RPC
+- `both`: an Odoo test with two transactions at the same moment
+- `E01`: the check with that number in tools/e2e/run.cjs, in a browser
+- `hand`: run once on a lab database, not kept as a script
+- `✗`: does not do what is expected, with the reason
+
+Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list of choices.
+
+## Making a schedule
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| P01 | Planner | Opens the app | This week, a row for everybody, open shifts on top | must | E01, unit |
+| P02 | Planner | Drags over a free day | A shift at that person's working hours, saved from a short form | must | E02, unit |
+| P03 | Planner | Drags a shift to another day, or to somebody else | Moved, same time on the clock | must | E03, E04, js |
+| P04 | Planner | Drags the end of a shift | Longer or shorter; hours follow | must | E05, js |
+| P05 | Planner | Does the same with the keyboard | Moves and resizes, stays on the bar | | E04, js |
+| P06 | Planner | Rests a finger on a shift and drags it | Moves; a quick swipe scrolls | | js |
+| P07 | Planner | Plans 8:00 to 17:00 for somebody with an hour's break | 8 hours; half of it at 50% | must | unit |
+| P08 | Planner | Plans Thursday to Tuesday | The working days in it, not the weekend | must | unit |
+| P09 | Planner | Plans a machine | As a person, without a mail | must | unit |
+| P10 | Planner | Uses a template from 22:00 to 6:30 | Ends the next day | must | unit |
+| P11 | Planner | Adds fields to a role, fills them on a shift | Copied and repeated with it | | unit |
+| P12 | Planner | Copies last week | Same people, same day and time, as draft; also over the clock change | must | E08, unit |
+| P13 | Planner | Copies twice, or from two tabs | No doubles | must | E08, unit, both |
+| P14 | Planner | Copies a week with a repeat in it | The repeat is not doubled * | must | unit |
+| P15 | Planner | Copies with a filter on | Only what is on the screen * | must | unit |
+| P16 | Planner | Makes next week for ten people | Within five minutes | must | todo |
+| P17 | Planner | Opens a month with 100 people and 5,000 shifts | Within two seconds | must | hand: 1.4 to 1.7 s |
+| P18 | Planner | Works on a phone | The same timeline, a tap opens the details | | E20 |
+| P19 | Planner | Works in the same week as another planner | Sees the other's shifts after a reload, not by itself | | ✗: not live |
+| P20 | Planner | Prints the week | One page to hang on the wall | | todo |
+
+## Conflicts
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| C01 | Planner | Plans somebody twice at once | Marked on both, not blocked | must | E06, unit |
+| C02 | Planner | Plans two halves of 50% | No conflict | must | unit |
+| C03 | Planner | Plans somebody who is off, or on a closing day | Marked; the day is grey on the timeline | must | unit |
+| C04 | Planner | Plans in the evening or the weekend | Told on the shift, not counted as a conflict * | | unit |
+| C05 | Planner | Plans more hours than the contract | Marked, with both numbers | must | unit |
+| C06 | Planner | Filters on conflicts | Only those, in the period on the screen | must | E07, unit |
+| C07 | Planner | Plans somebody in another time zone | Judged by that person's clock | must | unit |
+| C08 | Planner | Plans somebody whose contract has not started | A row without hours, no error | must | unit |
+| C09 | Planner | Plans somebody whose leave was approved in Time Off | Marked with the leave | must | unit, with the working time off Odoo makes of it; with `hr_holidays` installed: todo |
+
+## Repeating
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| R01 | Planner | Repeats every week, 4 times | 4 shifts | must | E11, unit |
+| R02 | Planner | Repeats until a day | That day counts | must | unit |
+| R03 | Planner | Repeats without an end | 6 months ahead, a job makes the rest * | must | unit |
+| R04 | Planner | Repeats over the clock change | Same time on the clock; a night is an hour shorter | must | unit |
+| R05 | Planner | Repeats for somebody in New York | By the clock of New York | must | unit |
+| R06 | Planner | Repeats on the 31st every month | The last day of a shorter month, then the 31st again | | unit |
+| R07 | Planner | Moves one | Asks: this shift, or this and later | must | E12, js, unit |
+| R08 | Planner | Changes later ones after one was changed by itself | That one stays | must | unit |
+| R09 | Planner | Deletes this and later | Gone, and they do not come back | must | E13, unit |
+| R10 | Planner | Deletes one | Does not come back | must | unit |
+| R11 | Job | Runs twice, or two at once | No doubles | must | unit, both |
+| R12 | Job | One repeat fails | The others are made | must | unit |
+
+## Publishing
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| U01 | Planner | Publishes a week | Numbers first; one mail per person | must | E09, unit |
+| U02 | Planner | Publishes twice, or from two tabs | One mail | must | unit, both |
+| U03 | Planner | Changes a published shift | Marked until it is sent; the mail says it changed | must | E10, unit |
+| U04 | Planner | Gives it to somebody else, or deletes it | Who had it is told it is cancelled | must | unit |
+| U05 | Planner | Publishes with a filter on | Only what is on the screen * | must | unit |
+| U06 | Planner | Publishes for somebody without an address | Named before and after | must | unit |
+| U07 | Planner | Mails open shifts too | Everybody with that role | | unit |
+| U08 | Employee | Reads the mail | Own language, own clock | must | unit |
+| U09 | Employee | Reads the mail in Outlook, Gmail, a phone | Looks right | must | todo |
+| U10 | Planner | Looks up what was sent to whom | A list per sending | | unit |
+
+## Employees
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| M01 | Employee | Opens My Schedule on a phone | Own published shifts, no drafts, nobody else's | must | E15, http |
+| M02 | Employee | Takes an open shift | Theirs at once * | must | E16, http |
+| M03 | Employee | Takes one while planned, off, or without the role | Refused, with the reason | must | unit |
+| M04 | Two employees | Take the same shift at once | One gets it, the other reads that it is not free any more | must | both |
+| M05 | Employee | Taps Take in two tabs on two shifts at the same time | Gets one | | both |
+| M06 | Employee | Asks to swap | Stays theirs until a colleague takes it; then told by mail | must | E17, unit |
+| M07 | Employee | Gives a shift back | An open shift again, until some days before | | unit |
+| M08 | Employee | Does so where the company does not allow it | Refused | must | unit |
+| M09 | Employee | Looks for colleagues | Not there, unless the company opens it | must | E18, unit |
+| M10 | No login | Opens their link | Their published shifts, nothing else | must | E19, http |
+| M11 | Stranger | Opens an ended, withdrawn or guessed link | Not found | must | E19, http |
+| M12 | Employee | Puts the schedule in their own calendar app | Follows changes | | ✗: not built |
+| M13 | Portal user | Opens Planning | Nothing there | must | http |
+
+## Rights over RPC
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| S01 | Employee, portal | Creates, changes, copies, deletes, publishes a shift | Refused | must | http |
+| S02 | Employee | Reads somebody else's shift or their own draft | Refused | must | http |
+| S03 | Employee | Reads, filters or sorts on the planner's note | Refused | must | http |
+| S04 | Employee | Asks the timeline for more | Only their own and open shifts, no rows, no time off | must | http, unit |
+| S05 | Employee | Takes, swaps or keeps in another's name | Refused | must | http |
+| S06 | Planner | Works in another company | Refused | must | unit |
+| S07 | Planner | Changes roles or templates | Refused; that is the manager's | | unit |
+
+## Around it
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| A01 | HR | Archives an employee | Past shifts stay, coming ones are open drafts * | must | unit |
+| A02 | Manager | Compares planned with contract hours | Per person and week, by their own clock | | unit |
+| A03 | Anybody | Opens every screen | No error in the browser | must | E14 |
+| A04 | Planner | Works from right to left, or in the dark theme | Reads well | | todo |
+| A05 | Blind user | Uses the timeline with a screen reader | Can read and move shifts | | todo; names, roles and keys are there |
+| A06 | Admin | Moves an Enterprise database here | Nothing lost | must | todo: Migrate's part |

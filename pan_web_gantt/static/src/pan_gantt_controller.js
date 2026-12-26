@@ -149,6 +149,7 @@ export class PanGanttController extends Component {
             resModel: this.props.resModel,
             resId: record.id,
             viewId: this.formViewId,
+            title: this.model.getLabel(record, { path: [] }) || _t("Edit"),
             context: this.model.newContext(),
             preventEdit: !canMove,
             readonly: !canMove,

@@ -91,7 +91,7 @@ class TestRpc(HttpCase):
                 )
             context = {"pan_gantt_scale": "week", "pan_gantt_first_day": "2030-01-07"}
             self.assertEqual(
-                self.shift(login, "action_copy_previous_week", context=context),
+                self.shift(login, "action_copy_previous_week", [], context=context),
                 "AccessError",
             )
             self.assertEqual(

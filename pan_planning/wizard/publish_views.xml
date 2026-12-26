@@ -7,6 +7,7 @@
         <field name="arch" type="xml">
             <form string="Publish">
                 <field name="shift_ids" invisible="1" />
+                <field name="domain" invisible="1" />
                 <sheet>
                     <group>
                         <group>

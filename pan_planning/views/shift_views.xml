@@ -44,8 +44,12 @@
                     <button name="action_reset_to_draft" type="object" string="Reset to Draft" invisible="state == 'draft'" />
                     <field name="state" widget="statusbar" />
                 </header>
-                <div class="alert alert-warning mb-0" role="alert" invisible="not conflict">
+                <field name="has_conflict" invisible="1" />
+                <div class="alert alert-warning mb-0" role="alert" invisible="not has_conflict">
                     <i class="fa fa-exclamation-triangle me-2" title="Conflict" /><field name="conflict" class="d-inline" />
+                </div>
+                <div class="alert alert-light border mb-0" role="status" invisible="has_conflict or not conflict">
+                    <field name="conflict" class="d-inline" />
                 </div>
                 <sheet>
                     <widget name="web_ribbon" title="Changed" bg_color="text-bg-warning" invisible="not to_resend" />

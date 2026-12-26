@@ -8,6 +8,7 @@ import {
     defineModels,
     defineParams,
     fields,
+    getMockEnv,
     models,
     mountView,
     mockService,
@@ -111,7 +112,8 @@ test("a row for everybody, also who has nothing, and bars with the time", async 
     expect(labels()).toEqual(["Open shifts", "Ann", "Bob", "Cas"]);
     expect(".o_pan_gantt_bar").toHaveCount(4);
     expect(bar(1)).toHaveText("8:00 - 16:00Bar");
-    expect(".o_pan_gantt_title").toHaveText(/Dec(ember)? 2026.*52/s);
+    // On a phone there is no room for the number of the week.
+    expect(".o_pan_gantt_title").toHaveText(getMockEnv().isSmall ? "Dec 2026" : /December 2026.*52/s);
     expect(".o_pan_gantt_column_today").toHaveCount(2);
 });
 
@@ -413,6 +415,7 @@ test("a header button that opens nothing shows what it changed", async () => {
     expect(loads.length).toBe(before + 1);
 });
 
+test.tags("desktop");
 test("a server that refuses puts the bar back", async () => {
     expect.errors(1);
     onRpc("shift", "write", () => {

@@ -16,21 +16,22 @@ class PlanningShift(models.Model):
         context = self.env.context
         values = {}
         if self:
-            values["shift_ids"] = [fields.Command.set(self.ids)]
+            values["default_shift_ids"] = [fields.Command.set(self.ids)]
         elif context.get("pan_gantt_first_day"):
             values = {
-                "first_day": context["pan_gantt_first_day"],
-                "last_day": context["pan_gantt_last_day"],
-                "domain": context.get("pan_gantt_domain"),
+                "default_first_day": context["pan_gantt_first_day"],
+                "default_last_day": context["pan_gantt_last_day"],
+                "default_domain": context.get("pan_gantt_domain"),
             }
-        wizard = self.env["pan.planning.publish"].create(values)
+        self.check_access("write")
         return {
             "type": "ir.actions.act_window",
             "name": self.env._("Publish"),
-            "res_model": wizard._name,
-            "res_id": wizard.id,
+            "res_model": "pan.planning.publish",
             "view_mode": "form",
+            "views": [(False, "form")],
             "target": "new",
+            "context": values,
         }
 
     def _publish(

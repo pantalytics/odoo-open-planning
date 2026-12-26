@@ -1,7 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo.exceptions import UserError
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 
 from .common import PlanningCase
 
@@ -11,6 +11,15 @@ class TestPublish(PlanningCase):
     def wizard(self, **values):
         values = {"first_day": "2030-01-07", "last_day": "2030-01-13", **values}
         return self.env["pan.planning.publish"].with_user(self.planner).create(values)
+
+    def opened(self, action):
+        """The dialog, with the numbers it shows before anything is saved."""
+        wizard = self.env["pan.planning.publish"].with_user(self.planner)
+        form = Form(wizard.with_context(**action["context"]))
+        shown = (form.shift_count, form.person_count)
+        wizard = form.save()
+        self.assertEqual(shown, (wizard.shift_count, wizard.person_count))
+        return wizard
 
     def test_one_mail_per_person(self):
         shifts = self.shift(self.ann, "2030-01-07 08:00", "17:00", note="Bring keys")
@@ -177,11 +186,7 @@ class TestPublish(PlanningCase):
             "pan_gantt_domain": [["resource_id", "ilike", "ann"]],
         }
         action = self.Shift.with_context(**context).action_publish()
-        wizard = (
-            self.env["pan.planning.publish"]
-            .with_user(self.planner)
-            .browse(action["res_id"])
-        )
+        wizard = self.opened(action)
         self.assertEqual((wizard.shift_count, wizard.person_count), (1, 1))
         with self.mails() as mails:
             wizard.action_publish()
@@ -193,7 +198,5 @@ class TestPublish(PlanningCase):
             self.shift(self.ann, f"2030-01-0{day} 08:00", "17:00") for day in (7, 8)
         )
         action = one.action_publish()
-        self.env["pan.planning.publish"].with_user(self.planner).browse(
-            action["res_id"]
-        ).action_publish()
+        self.opened(action).action_publish()
         self.assertEqual((one.state, other.state), ("published", "draft"))
