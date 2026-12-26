@@ -67,7 +67,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         type_ids: [[0, 0, {name: "To Do"}], [0, 0, {name: "Done"}]],
     });
     await admin.call("project.milestone", "create", [[{name: "Roof on", deadline: day(3), project_id: project}]]);
-    const other = await admin.create("project.project", {name: `Barn ${RUN}`, privacy_visibility: "employees"});
+    const other = await admin.create("project.project", {name: `Barn ${RUN}`, privacy_visibility: "employees", type_ids: [[0, 0, {name: "To Do"}]]});
     const task = (name, who, start, stop, values = {}) =>
         admin.create(TASK, {
             name, project_id: project, user_ids: [[6, 0, who.map((one) => people[one])]],
