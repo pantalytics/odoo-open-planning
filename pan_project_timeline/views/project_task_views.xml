@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="project_task_gantt" model="ir.ui.view">
+        <field name="name">project.task.pan.gantt</field>
+        <field name="model">project.task</field>
+        <field name="arch" type="xml">
+            <pan_gantt string="Tasks" date_start="pan_planned_start" date_stop="date_deadline"
+                       default_group_by="user_ids" swap="user_ids" default_scale="week"
+                       capacity="allocated_hours" capacity_split="1" color="project_id"
+                       label_fields="name,project_id" depends_on="pan_blocked_by_ids"
+                       danger="pan_is_late" warning="pan_conflict" readonly="pan_has_orders"
+                       plan="[('is_closed', '=', False), ('has_template_ancestor', '=', False), ('has_project_template', '=', False)]">
+                <field name="pan_conflict"/>
+                <field name="project_id"/>
+                <field name="portal_user_names" string="Assignees"/>
+                <field name="stage_id"/>
+                <field name="allocated_hours"/>
+            </pan_gantt>
+        </field>
+    </record>
+
+    <record id="project_task_gantt_my" model="ir.ui.view">
+        <field name="name">project.task.pan.gantt.my</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project_task_gantt"/>
+        <field name="mode">primary</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <xpath expr="//pan_gantt" position="attributes">
+                <attribute name="default_group_by">project_id</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- In the view switcher after the calendar. Records of their own, so that they go with this module. -->
+    <record id="project_task_gantt_action_project" model="ir.actions.act_window.view">
+        <field name="sequence">45</field>
+        <field name="view_mode">pan_gantt</field>
+        <field name="view_id" ref="project_task_gantt"/>
+        <field name="act_window_id" ref="project.act_project_project_2_project_task_all"/>
+    </record>
+    <record id="project_task_gantt_action_all" model="ir.actions.act_window.view">
+        <field name="sequence">45</field>
+        <field name="view_mode">pan_gantt</field>
+        <field name="view_id" ref="project_task_gantt"/>
+        <field name="act_window_id" ref="project.action_view_all_task"/>
+    </record>
+    <record id="project_task_gantt_action_my" model="ir.actions.act_window.view">
+        <field name="sequence">45</field>
+        <field name="view_mode">pan_gantt</field>
+        <field name="view_id" ref="project_task_gantt_my"/>
+        <field name="act_window_id" ref="project.action_view_my_task"/>
+    </record>
+
+    <record id="project_task_form" model="ir.ui.view">
+        <field name="name">project.task.form.pan.timeline</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_form2"/>
+        <field name="arch" type="xml">
+            <xpath expr="//label[@for='date_deadline']" position="before">
+                <field name="pan_has_orders" invisible="1"/>
+                <field name="pan_planned_start" readonly="pan_has_orders"/>
+                <field name="pan_conflict" class="text-danger" invisible="not pan_conflict"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="project_task_list" model="ir.ui.view">
+        <field name="name">project.task.list.pan.timeline</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.project_task_view_tree_main_base"/>
+        <field name="arch" type="xml">
+            <field name="date_deadline" position="before">
+                <field name="pan_has_orders" column_invisible="True"/>
+                <field name="pan_planned_start" optional="hide" readonly="pan_has_orders"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="project_task_calendar" model="ir.ui.view">
+        <field name="name">project.task.calendar.pan.timeline</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_calendar"/>
+        <field name="arch" type="xml">
+            <field name="project_id" position="before">
+                <field name="pan_has_orders" invisible="1"/>
+                <field name="pan_planned_start" invisible="not pan_planned_start"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="project_task_search" model="ir.ui.view">
+        <field name="name">project.task.search.pan.timeline</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_search_form_project_base"/>
+        <field name="arch" type="xml">
+            <filter name="date_deadline" position="before">
+                <filter string="To Plan" name="pan_to_plan"
+                        domain="[('is_closed', '=', False), '|', ('pan_planned_start', '=', False), ('date_deadline', '=', False)]"/>
+                <filter string="Planned Start" name="pan_planned_start" date="pan_planned_start"/>
+            </filter>
+        </field>
+    </record>
+</odoo>

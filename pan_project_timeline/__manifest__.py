@@ -1,0 +1,25 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+{
+    "name": "Open Planning: Project Timeline",
+    "summary": "A planned start on tasks, and a timeline of them per person and per project",
+    "version": "19.0.1.0.0",
+    "category": "Services/Project",
+    "author": "Pantalytics B.V.",
+    "website": "https://github.com/pantalytics/odoo-open-planning",
+    "license": "LGPL-3",
+    "depends": ["project", "pan_web_gantt_resource"],
+    "data": [
+        "views/project_task_views.xml",
+    ],
+    "assets": {
+        "web.assets_backend": [
+            "pan_project_timeline/static/src/**/*",
+        ],
+        "web.assets_unit_tests": [
+            "pan_project_timeline/static/tests/**/*",
+        ],
+    },
+    "auto_install": True,
+    "installable": True,
+}
