@@ -6,6 +6,7 @@ from odoo import fields
 from odoo.addons.pan_planning.tests.common import PlanningCase
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import Form, HttpCase, tagged
+from odoo.tools.safe_eval import safe_eval
 
 
 @tagged("post_install", "-at_install")
@@ -143,6 +144,153 @@ class TestProject(PlanningCase):
             {str(day) for day in report.search(here).mapped("day")},
             {"2030-01-07", "2030-01-08", "2030-01-14"},
         )
+
+    def test_a_template_brings_its_project(self):
+        template = self.env["pan.planning.template"].create(
+            {"start_time": 8, "end_time": 12, "project_id": self.project.id}
+        )
+        self.assertEqual(template.name, "08:00 - 12:00 Extension")
+        with Form(self.Shift.with_context(default_start="2030-01-07 08:00:00")) as form:
+            form.resource_id = self.ann
+            form.template_id = template
+        shift = form.record
+        self.assertEqual((shift.project_id, shift.role_id), (self.project, self.bar))
+        days = self.Shift.action_create_days(
+            {"template_id": template.id, "company_id": self.company.id}, ["2030-01-08"]
+        )
+        self.assertEqual(self.Shift.browse(days).project_id, self.project)
+        # Saved as template it is another one than without the project.
+        shift.project_id = self.other
+        made = shift.sudo()._get_or_make_template()
+        self.assertEqual(
+            (made.name, made.role_id), ("08:00 - 12:00 Bar, Garden", self.bar)
+        )
+        self.assertEqual(shift.sudo()._get_or_make_template(), made)
+
+    def test_templates_of_a_project_that_is_no_choice(self):
+        """Of another company, or archived."""
+        Template = self.env["pan.planning.template"]
+        template = Template.create(
+            {"start_time": 8, "end_time": 12, "project_id": self.project.id}
+        )
+        names = {"company_id": self.company.id, "template_role_ids": []}
+
+        def offered():
+            domain = safe_eval(self.Shift._fields["template_id"].domain, names)
+            return template in Template.search(domain)
+
+        self.assertTrue(offered())
+        self.project.active = False
+        self.assertFalse(offered())
+        self.project.active = True
+        names["company_id"] = self.env["res.company"].create({"name": "Other"}).id
+        self.assertFalse(offered())
+
+    def test_a_row_for_every_open_project(self):
+        done = self.env["project.project.stage"].create({"name": "Done", "fold": True})
+        self.env["project.project"].create(
+            {"name": "Old", "company_id": self.company.id, "stage_id": done.id}
+        )
+        other = self.env["res.company"].create({"name": "Other"})
+        self.env["project.project"].create({"name": "Theirs", "company_id": other.id})
+
+        def rows(domain=()):
+            found = self.Shift._pan_gantt_rows("project_id", list(domain), None, None)
+            return [
+                row["name"]
+                for row in found
+                if row["name"] in ("Extension", "Garden", "Old", "Theirs")
+            ]
+
+        self.assertEqual(sorted(rows()), ["Extension", "Garden"])
+        self.assertEqual(rows([("project_id", "ilike", "gard")]), ["Garden"])
+        self.assertEqual(
+            sorted(rows([("state", "=", "draft")])), ["Extension", "Garden"]
+        )
+
+    def test_progress_of_what_has_started(self):
+        """Today is Wednesday 2 January, 10:00 in Amsterdam."""
+        self.planner.group_ids |= self.env.ref(
+            "hr_timesheet.group_hr_timesheet_approver"
+        )
+        monday, today, later = (
+            self.shift(
+                self.ann, f"2030-01-{day} 08:00", "17:00", project_id=self.project.id
+            )
+            for day in ("01", "02", "03")
+        )
+        on_task = self.shift(
+            self.ann, "2030-01-02 08:00", "12:00", task_id=self.task.id
+        )
+        bobs = self.shift(
+            self.bob, "2030-01-02 08:00", "17:00", project_id=self.project.id
+        )
+
+        def work(day, amount, **values):
+            self.env["account.analytic.line"].create(
+                {
+                    "name": "Work",
+                    "employee_id": self.ann.employee_id.id,
+                    "project_id": self.project.id,
+                    "date": f"2030-01-{day}",
+                    "unit_amount": amount,
+                    **values,
+                }
+            )
+
+        work("01", 12)
+        work("02", 2)
+        work("02", 3, task_id=self.task.id)
+        work("02", 5, project_id=self.other.id)
+        work("03", 1)
+        shifts = monday | today | later | on_task | bobs
+        self.assertEqual(shifts.mapped("pan_worked_hours"), [12, 2, 0, 3, 0])
+        self.assertEqual(shifts.mapped("pan_progress"), [150, 25, 0, 75, 0])
+        # One at a time it is the same.
+        self.env.invalidate_all()
+        self.assertEqual(today.pan_worked_hours, 2)
+
+    def test_progress_only_for_who_reads_timesheets(self):
+        shift = self.shift(
+            self.ann, "2030-01-02 08:00", "17:00", project_id=self.project.id
+        )
+        self.env["account.analytic.line"].create(
+            {
+                "name": "Work",
+                "employee_id": self.ann.employee_id.id,
+                "project_id": self.project.id,
+                "date": "2030-01-02",
+                "unit_amount": 4,
+            }
+        )
+        self.assertEqual(shift.read(["pan_progress"])[0]["pan_progress"], 0)
+        with self.assertRaises(AccessError):
+            shift.read(["pan_worked_hours"])
+        self.assertNotIn(
+            "pan_worked_hours", self.Shift.get_view(view_type="pan_gantt")["arch"]
+        )
+
+    def test_progress_takes_no_query_per_shift(self):
+        self.planner.group_ids |= self.env.ref(
+            "hr_timesheet.group_hr_timesheet_approver"
+        )
+
+        def queries(days):
+            shifts = self.Shift.browse(
+                self.shift(
+                    person, f"2029-12-{day} 08:00", "17:00", project_id=self.project.id
+                ).id
+                for day in days
+                for person in (self.ann, self.bob)
+            )
+            self.env.flush_all()
+            self.env.invalidate_all()
+            before = self.env.cr.sql_log_count
+            shifts.mapped("pan_progress")
+            return self.env.cr.sql_log_count - before
+
+        queries([24])
+        self.assertLessEqual(queries(range(10, 20)), queries([26]))
 
     def test_the_buttons_open_the_shifts(self):
         shift = self.shift(self.ann, "2030-01-07 08:00", "17:00", task_id=self.task.id)

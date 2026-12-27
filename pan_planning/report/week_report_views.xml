@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="paperformat_week" model="report.paperformat">
+        <field name="name">Week Schedule</field>
+        <field name="format">A4</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">8</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">8</field>
+        <field name="margin_right">8</field>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+    <record id="action_report_week" model="ir.actions.report">
+        <field name="name">Schedule</field>
+        <field name="model">pan.planning.shift</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">pan_planning.report_week</field>
+        <field name="paperformat_id" ref="paperformat_week" />
+        <field name="group_ids" eval="[Command.link(ref('group_planner'))]" />
+    </record>
+    <template id="report_week">
+        <t t-call="web.html_container">
+            <div class="article">
+                <style>
+                    .o_pan_week { width: 100%; table-layout: fixed; border-collapse: collapse; color: #000; font-size: 11px; line-height: 1.2; }
+                    .o_pan_week thead { display: table-header-group; }
+                    .o_pan_week tr { page-break-inside: avoid; }
+                    .o_pan_week th, .o_pan_week td { border: 1px solid #000; padding: 3px 4px; vertical-align: top; text-align: left; overflow: hidden; }
+                    .o_pan_week .o_pan_title th { border: 0; padding: 0 0 6px; font-size: 16px; }
+                    .o_pan_week .o_pan_name { width: 13%; }
+                    .o_pan_week .o_pan_shift + .o_pan_shift { border-top: 1px dotted #000; margin-top: 2px; padding-top: 2px; }
+                </style>
+                <table class="o_pan_week">
+                    <thead>
+                        <tr class="o_pan_title">
+                            <th t-att-colspan="len(days) + 1"><span t-field="company.name" /> - Week <span t-out="week" />, <span t-out="period" /></th>
+                        </tr>
+                        <tr>
+                            <th class="o_pan_name" />
+                            <th t-foreach="days" t-as="day" t-out="day" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="rows" t-as="row">
+                            <th class="o_pan_name" t-out="row['name']" />
+                            <td t-foreach="row['cells']" t-as="cell">
+                                <div t-foreach="cell" t-as="shift" class="o_pan_shift">
+                                    <b t-out="shift['times']" />
+                                    <div t-if="shift['details']" t-out="shift['details']" />
+                                    <i t-if="shift['mark']" t-out="shift['mark']" />
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="footer text-end" style="font-size: 10px; color: #000;">
+                <span class="page" /> / <span class="topage" />
+            </div>
+        </t>
+    </template>
+</odoo>

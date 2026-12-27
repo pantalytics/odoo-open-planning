@@ -25,7 +25,8 @@
             >
                 <header>
                     <button name="action_publish" type="object" string="Publish" class="btn-primary" />
-                    <button name="action_copy_previous_week" type="object" string="Copy Previous Week" invisible="context.get('pan_gantt_scale') != 'week'" />
+                    <button name="action_copy_previous_week" type="object" string="Copy Previous Week" class="btn-secondary text-nowrap" invisible="context.get('pan_gantt_scale') != 'week'" />
+                    <button name="action_print_week" type="object" icon="fa-print" title="Print" aria-label="Print" class="btn-secondary" invisible="context.get('pan_gantt_scale') != 'week'" />
                 </header>
                 <field name="allocated_hours" widget="float_time" />
                 <field name="state" string="Status" />
@@ -56,11 +57,12 @@
                 <sheet>
                     <widget name="web_ribbon" title="Changed" bg_color="text-bg-warning" invisible="not to_resend" />
                     <field name="to_resend" invisible="1" />
+                    <field name="template_role_ids" invisible="1" />
+                    <field name="template_id" widget="selection_badge" options="{'size': 'sm'}" />
                     <group>
                         <group>
                             <field name="resource_id" placeholder="Open Shift" options="{'no_create': True}" />
                             <field name="role_id" />
-                            <field name="template_id" options="{'no_create': True}" />
                             <field name="company_id" groups="base.group_multi_company" readonly="resource_id" />
                             <field name="company_id" invisible="1" />
                         </group>
@@ -73,6 +75,7 @@
                                 <span class="mx-1">at</span>
                                 <field name="allocated_percentage" class="oe_inline" style="max-width: 4rem;" /> %
                             </div>
+                            <field name="save_as_template" />
                             <field name="swap_requested" invisible="not swap_requested" />
                         </group>
                         <group>
@@ -148,6 +151,46 @@
         </field>
     </record>
 
+    <record id="shift_calendar" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="arch" type="xml">
+            <calendar
+                string="Schedule"
+                date_start="start"
+                date_stop="stop"
+                mode="month"
+                color="role_id"
+                event_open_popup="1"
+                quick_create="0"
+                js_class="pan_planning_shift_calendar"
+                multi_create_view="pan_planning.shift_form_days"
+            >
+                <field name="times" />
+                <field name="role_id" filters="1" />
+                <field name="state" string="Status" />
+                <field name="conflict" invisible="not conflict" />
+                <field name="note" invisible="not note" />
+            </calendar>
+        </field>
+    </record>
+
+    <record id="shift_form_days" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form string="Shifts">
+                <field name="company_id" invisible="1" />
+                <field name="template_role_ids" invisible="1" />
+                <field name="template_id" widget="selection_badge" options="{'size': 'sm'}" />
+                <group>
+                    <field name="resource_id" placeholder="Open Shift" options="{'no_create': True}" />
+                    <field name="role_id" options="{'no_create': True}" />
+                    <field name="note" />
+                </group>
+            </form>
+        </field>
+    </record>
+
     <record id="shift_pivot" model="ir.ui.view">
         <field name="model">pan.planning.shift</field>
         <field name="arch" type="xml">
@@ -191,6 +234,7 @@
                 <filter name="materials" string="Materials" domain="[('resource_id.resource_type', '=', 'material')]" />
                 <separator />
                 <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]" />
+                <filter name="published" string="Published" domain="[('state', '=', 'published')]" />
                 <filter name="to_resend" string="Changed" domain="[('to_resend', '=', True)]" />
                 <filter name="swap" string="Swap Asked" domain="[('swap_requested', '=', True)]" />
                 <separator />
@@ -217,16 +261,16 @@
         <field name="name">Schedule</field>
         <field name="path">planning</field>
         <field name="res_model">pan.planning.shift</field>
-        <field name="view_mode">pan_gantt,list,kanban,form,pivot,graph</field>
+        <field name="view_mode">pan_gantt,calendar,list,kanban,form,pivot,graph</field>
         <field name="mobile_view_mode">pan_gantt</field>
         <field name="search_view_id" ref="shift_search" />
     </record>
 
     <record id="action_shift_planner_role" model="ir.actions.act_window">
-        <field name="name">Schedule by Role</field>
+        <field name="name">By Role</field>
         <field name="path">planning-roles</field>
         <field name="res_model">pan.planning.shift</field>
-        <field name="view_mode">pan_gantt,list,kanban,form,pivot,graph</field>
+        <field name="view_mode">pan_gantt,calendar,list,kanban,form,pivot,graph</field>
         <field name="mobile_view_mode">pan_gantt</field>
         <field name="search_view_id" ref="shift_search" />
         <field name="context">{"search_default_group_role": 1}</field>

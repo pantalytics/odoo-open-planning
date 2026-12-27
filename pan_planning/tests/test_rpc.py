@@ -2,6 +2,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import json
 from datetime import timedelta
+from urllib.parse import quote
 
 from odoo import fields
 from odoo.tests import HttpCase, new_test_user, tagged
@@ -108,8 +109,15 @@ class TestRpc(HttpCase):
                 self.shift(login, "action_copy_previous_week", [], context=context),
                 "AccessError",
             )
+            for method, args in (
+                ("action_publish", [self.mine.ids]),
+                ("action_create_days", [{}, ["2030-01-07"]]),
+                ("action_print_week", [[]]),
+            ):
+                self.assertEqual(self.shift(login, method, *args), "AccessError")
             self.assertEqual(
-                self.shift(login, "action_publish", self.mine.ids), "AccessError"
+                self.call(login, "pan.planning.template", "search_read", [], ["name"]),
+                "AccessError",
             )
 
     def test_what_starts_with_an_underscore_is_not_there(self):
@@ -125,6 +133,23 @@ class TestRpc(HttpCase):
         self.assertEqual(
             self.seen("ann", "_claim_mine", self.mine, "is_mine", ""), "AccessError"
         )
+
+    def test_the_print_of_a_week_is_for_planners(self):
+        options = json.dumps(
+            {
+                "first_day": "2030-01-07",
+                "start": "2030-01-06 23:00:00",
+                "stop": "2030-01-13 23:00:00",
+            }
+        )
+        url = f"/report/html/pan_planning.report_week?options={quote(options)}"
+        planner = new_test_user(
+            self.env, "rpc_planner", groups="pan_planning.group_planner"
+        )
+        for login, status in (("ann", 403), ("portal", 403), (planner.login[4:], 200)):
+            self.authenticate(f"rpc_{login}", f"rpc_{login}")
+            with mute_logger("odoo.http"):
+                self.assertEqual(self.url_open(url).status_code, status, login)
 
     def test_reads_only_what_is_theirs(self):
         self.assertEqual(

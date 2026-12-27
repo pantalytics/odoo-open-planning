@@ -4,9 +4,12 @@ from . import (
     test_copy,
     test_employee,
     test_gantt,
+    test_js,
     test_link,
     test_publish,
     test_repeat,
     test_rpc,
     test_shift,
+    test_template,
+    test_week_report,
 )

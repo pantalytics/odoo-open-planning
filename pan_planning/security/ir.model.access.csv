@@ -3,7 +3,7 @@ access_schedule_user,schedule user,model_pan_planning_schedule,base.group_user,1
 access_shift_planner,shift planner,model_pan_planning_shift,group_planner,1,1,1,1
 access_role_user,role user,model_pan_planning_role,base.group_user,1,0,0,0
 access_role_manager,role manager,model_pan_planning_role,group_manager,1,1,1,1
-access_template_user,template user,model_pan_planning_template,base.group_user,1,0,0,0
+access_template_user,template planner,model_pan_planning_template,group_planner,1,0,0,0
 access_template_manager,template manager,model_pan_planning_template,group_manager,1,1,1,1
 access_repeat_planner,repeat planner,model_pan_planning_repeat,group_planner,1,0,0,0
 access_sending_planner,sending planner,model_pan_planning_sending,group_planner,1,0,0,0

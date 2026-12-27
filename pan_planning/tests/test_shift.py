@@ -180,3 +180,42 @@ class TestShift(PlanningCase):
         self.assertEqual(
             [each.properties["door"] for each in repeated], ["Back", "Back"]
         )
+
+    def test_somebody_without_fixed_hours(self):
+        """Flexible hours, or no calendar at all: a shift is as long as it is, at any time."""
+        flexible = self.env["resource.calendar"].create(
+            {
+                "name": "Flexible",
+                "schedule_type": "flexible",
+                "hours_per_day": 6,
+                "hours_per_week": 30,
+                "tz": TZ,
+            }
+        )
+        for calendar, hours, usual in (
+            (flexible, 18, 15),
+            (self.env["resource.calendar"], 24, 17),
+        ):
+            with self.subTest(calendar.name):
+                person = self.make_person(
+                    f"Flex {usual}", user=False, resource_calendar_id=calendar.id
+                )
+                evening = self.shift(person, "2030-01-07 20:00", "2030-01-08 01:00")
+                sunday = self.shift(person, "2030-01-13 08:00", "17:00")
+                long = self.shift(person, "2030-01-09 09:00", "2030-01-11 17:00")
+                self.assertEqual(
+                    [shift.allocated_hours for shift in (evening, sunday, long)],
+                    [5, 9, hours],
+                )
+                self.assertFalse(any((evening | sunday).mapped("is_outside_hours")))
+                self.assertFalse(evening.is_on_leave)
+                values = self.Shift.with_context(
+                    default_resource_id=person.id,
+                    default_start=str(self.at("2030-01-14 09:00")),
+                    default_stop=str(self.at("2030-01-14 17:00")),
+                    pan_gantt_scale="week",
+                ).default_get(["resource_id", "start", "stop"])
+                self.assertEqual(
+                    (values["start"], values["stop"]),
+                    (self.at("2030-01-14 09:00"), self.at(f"2030-01-14 {usual}:00")),
+                )
