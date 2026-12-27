@@ -89,6 +89,8 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await page.locator(".o_searchview_autocomplete .o-dropdown-item", {hasText: RUN}).first().click();
         await page.locator(".o_facet_value", {hasText: RUN}).waitFor();
         await row("Anna").waitFor();
+        // The same address again keeps the period it was on, as F5 does.
+        await page.click(".o_pan_gantt_today");
         await page.click(".scale_button_selection");
         await page.click(`.o_scale_button_${scale}`);
         await page.waitForSelector(`.o_pan_gantt_scale_${scale}`);
