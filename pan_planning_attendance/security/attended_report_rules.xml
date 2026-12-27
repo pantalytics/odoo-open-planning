@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo noupdate="1">
+    <record id="rule_attended_report_company" model="ir.rule">
+        <field name="name">Planned and attended hours: companies of the user</field>
+        <field name="model_id" ref="model_pan_planning_attended_report" />
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_attended_report_officer" model="ir.rule">
+        <field name="name">Planned and attended hours: officers the people they approve</field>
+        <field name="model_id" ref="model_pan_planning_attended_report" />
+        <field name="groups" eval="[Command.link(ref('hr_attendance.group_hr_attendance_officer'))]" />
+        <field name="domain_force">[("employee_id.attendance_manager_id", "=", user.id)]</field>
+    </record>
+    <record id="rule_attended_report_all" model="ir.rule">
+        <field name="name">Planned and attended hours: planners and officers of everybody, all</field>
+        <field name="model_id" ref="model_pan_planning_attended_report" />
+        <field name="groups" eval="[Command.link(ref('pan_planning.group_planner')), Command.link(ref('hr_attendance.group_hr_attendance_user'))]" />
+        <field name="domain_force">[(1, "=", 1)]</field>
+    </record>
+</odoo>
