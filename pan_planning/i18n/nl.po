@@ -370,7 +370,7 @@ msgstr "Gekopieerde weken"
 #. module: pan_planning
 #: model_terms:ir.ui.view,arch_db:pan_planning.shift_gantt
 msgid "Copy Previous Week"
-msgstr "Week kopiëren"
+msgstr "Vorige week kopiëren"
 
 #. module: pan_planning
 #: model_terms:ir.actions.act_window,help:pan_planning.action_link
@@ -1608,7 +1608,7 @@ msgstr "Ruilen gevraagd"
 #: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_kanban
 #: model_terms:ir.ui.view,arch_db:pan_planning.shift_employee_list
 msgid "Take"
-msgstr "Nemen"
+msgstr "Overnemen"
 
 #. module: pan_planning
 #: model:ir.model.fields,field_description:pan_planning.field_res_company__pan_planning_link_act
