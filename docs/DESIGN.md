@@ -118,7 +118,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | About | Choice |
 |---|---|
 | Dragging one of several that are selected | All of them by the same time, or together from one row to another; from several rows only in time. All or none, with one message. Of a series only the selected ones change. A resize and a copy stay of one |
-| The period of a timeline | Kept for Back in the browser and F5; from a menu it opens on today |
+| The period of a timeline | Kept for Back in the browser and F5 when somebody went to it. The one with today in it is not kept, so that a tab left open does not publish an old week. From a menu it opens on today |
 | A bar in a month | The hour it starts, then the text, without what the row says |
 | Where | In the view switcher after the calendar, and Manufacturing > Planning, where Odoo has its lists of the same. Records of their own: Odoo's actions are as before once a module is gone |
 | Hours on a row | Of a task its allocated hours, divided over its people, against the working hours of that week. Shifts of Planning are not added: `pan_planning_project` compares the two |

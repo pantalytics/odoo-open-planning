@@ -41,5 +41,18 @@ class MrpProduction(models.Model):
         that start: somebody who drags an order wants it at another time, not without a plan."""
         planned = self.filtered("is_planned")
         result = super().pan_gantt_write(vals, seen)
-        planned.filtered(lambda order: not order.is_planned).button_plan()
+        if not self.env.context.get("pan_gantt_is_one_of_many"):
+            planned._pan_plan_again()
         return result
+
+    @api.model
+    def pan_gantt_write_many(self, changes):
+        """Every one has left its old place at the work centers before the first gets a new one."""
+        planned = self.browse(id_ for id_, __, __ in changes).filtered("is_planned")
+        result = super().pan_gantt_write_many(changes)
+        planned._pan_plan_again()
+        return result
+
+    def _pan_plan_again(self):
+        unplanned = self.filtered(lambda order: not order.is_planned)
+        unplanned.sorted("date_start").button_plan()

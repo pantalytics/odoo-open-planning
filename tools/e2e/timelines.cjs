@@ -218,6 +218,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         const h = helpers(a);
         await a.go("odoo/my-tasks");
         await a.page.locator(".o_cp_switch_buttons button, .o_switch_view.o_pan_gantt").first().click();
+        await a.still();
         await a.page.locator(".o_switch_view.o_pan_gantt, .dropdown-item:has(.o_pan_gantt), .dropdown-item:has-text('Pan_gantt'), .dropdown-item:has-text('Gantt')").first().click().catch(() => {});
         await h.toWeek();
         const shown = await a.page.locator(".o_pan_gantt_bar").count();
@@ -312,6 +313,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
             await a.go("odoo/time-off-overview");
             if (phone) {
                 await a.page.locator(".o_cp_switch_buttons button").first().click();
+                await a.still();
                 await a.page.locator(".o-dropdown-item, .dropdown-item").nth(1).click();
             } else {
                 await a.page.click(".o_switch_view.o_pan_gantt");

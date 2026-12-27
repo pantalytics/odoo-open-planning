@@ -341,6 +341,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await hand.go("odoo/planning");
         await hand.page.waitForSelector(".o_pan_gantt_grid");
         await hand.page.click(".scale_button_selection");
+        await hand.still();
         await hand.page.click(".o_scale_button_week");
         for (let n = 0; n < 4; n++) {
             await hand.page.click(".o_pan_gantt_next");

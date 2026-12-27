@@ -114,8 +114,16 @@ async function open(login, {password = login, phone = false, js = true} = {}) {
         await page.goto(`${BASE}/${path}`);
         await settle();
     };
+    // On a phone a menu slides in from below. A click before it stands still makes Playwright scroll it, which Odoo
+    // takes for a swipe that closes it.
+    const still = async () => {
+        await page.waitForSelector(".o_bottom_sheet");
+        await page.locator(".o_bottom_sheet").evaluate(async (sheet) => {
+            await Promise.all(sheet.getAnimations({subtree: true}).map((move) => move.finished));
+        });
+    };
     const dialog = () => page.locator(".modal-dialog").last();
-    return {context, page, errors, settle, go, dialog, close: () => context.close()};
+    return {context, page, errors, settle, go, still, dialog, close: () => context.close()};
 }
 const quit = async () => browser && browser.close();
 

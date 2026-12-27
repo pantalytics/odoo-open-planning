@@ -347,3 +347,6 @@ Run on a model of the lab, not on shifts.
 | G19 | Planner | Looks at a month | The hour each bar starts, and not again what the row says | | unit; hand, 1440 and 390 |
 | G20 | Planner | Double clicks a button of the header, or of the question after a change | It runs once | | unit |
 | G21 | Planner | Cuts a bar without giving a time | Nothing is cut | | unit |
+| G22 | Production planner | Moves several orders or work orders together, on one work center | Each keeps its distance to the others: none lands beside the old place of another | | unit |
+| G23 | Officer | Moves two attendances of one person on one day together | Both move, an hour later or earlier | | unit |
+| G24 | Planner | Presses F5 in a tab that was open for weeks | Today's week, unless they had gone to another one | | unit; hand, 1440, with the clock three weeks on |

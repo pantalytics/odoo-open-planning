@@ -1,6 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from lxml import etree
 
@@ -249,6 +249,52 @@ class TestMrpTimeline(TransactionCase):
         loose = self.order(plan=False)
         loose.pan_gantt_write({"date_start": "2030-01-10 08:00:00"}, {})
         self.assertFalse(loose.is_planned or loose.pan_is_planned)
+
+    def move(self, records, days):
+        """As a drag of several: the first listed first, whichever way they go."""
+        change = [
+            [
+                record.id,
+                {name: str(record[name] + timedelta(days=days)) for name in DATES},
+                {name: str(record[name]) for name in DATES},
+            ]
+            for record in records
+        ]
+        records.browse().with_user(self.user).pan_gantt_write_many(change)
+
+    def test_orders_that_move_together_keep_their_distance(self):
+        orders = self.order() | self.order("2030-01-09 08:00:00")
+        # The second one is where the first one goes, also when it paints first.
+        orders |= self.order("2030-01-09 13:00:00")
+        works = orders.workorder_ids
+        for days in (1, -1):
+            for records in (orders, orders[::-1]):
+                before = {work: [work[name] for name in DATES] for work in works}
+                self.move(records, days)
+                self.assertEqual(
+                    {work: [work[name] for name in DATES] for work in works},
+                    {
+                        work: [moment + timedelta(days=days) for moment in moments]
+                        for work, moments in before.items()
+                    },
+                )
+                self.assertTrue(all(orders.mapped("is_planned")))
+                days = -days
+
+    def test_work_orders_that_move_together_keep_their_distance(self):
+        orders = self.order() | self.order("2030-01-09 08:00:00")
+        works = orders.workorder_ids
+        for days in (1, -1):
+            before = {one: [one[name] for name in DATES] for one in [*works, *orders]}
+            self.move(works, days)
+            for one, moments in before.items():
+                self.assertEqual(
+                    [one[name] for name in DATES],
+                    [moment + timedelta(days=days) for moment in moments],
+                )
+            for work in works:
+                self.assertEqual(work.leave_id.date_from, work.date_start)
+            self.assertFalse(works.filtered("pan_conflict"))
 
     def test_a_planned_order_without_work_orders_stays_planned(self):
         self.bom.operation_ids.unlink()
