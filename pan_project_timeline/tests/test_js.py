@@ -28,3 +28,30 @@ class TestPanProjectTimelineJsPhone(TestPanProjectTimelineJs):
 
     def test_desktop(self):
         self.run_hoot("mobile")
+
+
+@tagged("post_install", "-at_install")
+class TestPanProjectTimelineScreen(HttpCase):
+    def test_opens(self):
+        """The code reaches the screen: the tests above load all of it at once, a user gets it in parts."""
+        action = self.env["ir.actions.act_window"].create(
+            {
+                "name": "Tasks",
+                "res_model": "project.task",
+                "view_mode": "pan_gantt",
+                "path": "pan-timeline-test",
+            }
+        )
+        self.assertTrue(action)
+        self.browser_js(
+            "/odoo/pan-timeline-test",
+            """
+            const wait = setInterval(() => {
+                if (document.querySelector(".o_pan_gantt_grid")) {
+                    clearInterval(wait);
+                    console.log("test successful");
+                }
+            }, 100);
+            """,
+            login="admin",
+        )

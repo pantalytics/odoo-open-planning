@@ -15,7 +15,11 @@
     ],
     "assets": {
         "web.assets_backend": [
-            "pan_project_timeline/static/src/**/*",
+            "pan_project_timeline/static/src/project_task_calendar.js",
+        ],
+        # With the timeline itself, which Odoo loads when a view asks for it.
+        "web.assets_backend_lazy": [
+            "pan_project_timeline/static/src/project_gantt.js",
         ],
         "web.assets_unit_tests": [
             "pan_project_timeline/static/tests/**/*",
