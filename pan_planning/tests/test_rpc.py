@@ -272,12 +272,14 @@ class TestRpc(HttpCase):
             self.assertEqual(
                 self.seen("ann", name, self.bobs, self.people["bob"].id), "AccessError"
             )
-        self.assertIs(self.seen("ann", "action_take", self.free), True)
+        done = self.seen("ann", "action_take", self.free)
+        self.assertEqual(done["params"]["title"], "This shift is yours now.")
         self.assertEqual(self.free.resource_id, self.people["ann"])
         self.assertEqual(
             self.seen("ann", "action_take", self.free), "UserError", "a second click"
         )
-        self.assertIs(self.seen("ann", "action_ask_swap", self.mine), True)
+        done = self.seen("ann", "action_ask_swap", self.mine)
+        self.assertEqual(done["tag"], "pan_planning.shift_done")
         self.assertEqual(self.seen("bob", "action_ask_swap", self.mine), "UserError")
         self.assertEqual(self.seen("bob", "action_keep", self.mine), "UserError")
         self.assertEqual(self.mine.resource_id, self.people["ann"])

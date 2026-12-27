@@ -16,7 +16,8 @@ class PlanningFeed(models.Model):
     """The address at which a calendar app reads the schedule of one person, as it was sent.
 
     It has no last day, as the app would go quiet without a word. It ends when the person withdraws or renews it, when
-    they or their user are archived, when the company turns it off, and for who has no login when a link of theirs is
+    they are archived, and when the company turns it off. One made with a login ends with that login, as My Schedule
+    does. One made with a link is there for who may see the page of a link: it ends when an open link of theirs is
     withdrawn or links are turned off.
     """
 
@@ -61,10 +62,8 @@ class PlanningFeed(models.Model):
                 and person._pan_has_login()
                 and company in user.company_ids
             )
-        # Nobody made it with a login, so it is there as long as schedules are open to who has none.
-        return company.pan_planning_links and (
-            not person.user_id or person.user_id.active
-        )
+        # Made with a link: the same rule as the link, but without a last day.
+        return company.pan_planning_links
 
     @api.model
     def _get_of(self, resource, company, user=None):

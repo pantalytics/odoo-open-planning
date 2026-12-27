@@ -1,5 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import re
 from datetime import timedelta
 
 from odoo import fields
@@ -137,6 +138,21 @@ class TestLinkPage(HttpCase):
 
     def test_a_wrong_one(self):
         self.assertEqual(self.get("nothing").status_code, 404)
+
+    def test_says_so_and_no_more(self):
+        """A stranger who guesses reads the same as somebody whose link has ended or is withdrawn."""
+
+        def words(page):
+            return re.sub(r'csrf_token: "\w+"', "", page.text)
+
+        guessed = self.get("nothing")
+        self.assertIn("This link does not work.", guessed.text)
+        self.assertEqual(guessed.headers["Referrer-Policy"], "no-referrer")
+        self.link.date_end = fields.Date.today() - timedelta(days=2)
+        ended = self.get()
+        self.link.action_withdraw()
+        for page in (ended, self.get()):
+            self.assertEqual((page.status_code, words(page)), (404, words(guessed)))
 
     def test_withdrawn(self):
         self.link.action_withdraw()

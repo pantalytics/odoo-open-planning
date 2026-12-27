@@ -126,6 +126,9 @@ class ConcurrentCase(BaseCase):
                 thread.join(60)
         return results
 
+    def went_well(self, results):
+        return sum(not isinstance(result, Exception) for result in results)
+
     def make_shifts(self, count=1, **values):
         with self.transaction() as env:
             return (
@@ -221,7 +224,7 @@ class TestConcurrent(ConcurrentCase):
             return env["pan.planning.schedule"].browse(ids[0] * 2).action_take()
 
         results = self.together(*((uid, take) for uid in self.user_ids))
-        self.assertEqual(sum(result is True for result in results), 1, results)
+        self.assertEqual(self.went_well(results), 1, results)
         self.assertEqual(
             sum("not free any more" in str(result) for result in results), 1, results
         )
@@ -237,7 +240,7 @@ class TestConcurrent(ConcurrentCase):
             for ids in (first, second)
         ]
         results = self.together(*((self.user_ids[0], take) for take in takes))
-        self.assertEqual(sum(result is True for result in results), 1, results)
+        self.assertEqual(self.went_well(results), 1, results)
 
     def test_auto_plan_from_two_tabs(self):
         role_id = self.give_role(2)
@@ -287,7 +290,7 @@ class TestConcurrent(ConcurrentCase):
             self.assertIn("not free any more", str(taken))
             self.assertEqual(resource.id, self.resource_ids[0])
         else:
-            self.assertIs(taken, True)
+            self.assertNotIsInstance(taken, Exception)
             self.assertEqual(resource.id, self.resource_ids[1])
 
     def test_auto_plan_while_somebody_takes_another_shift(self):
@@ -330,7 +333,7 @@ class TestConcurrent(ConcurrentCase):
         results = self.together(
             (nobody, by_link(ids[0] * 2)), (self.user_ids[1], by_login(ids[0] * 2))
         )
-        self.assertEqual(sum(result is True for result in results), 1, results)
+        self.assertEqual(self.went_well(results), 1, results)
         self.assertEqual(
             sum("not free any more" in str(result) for result in results), 1, results
         )
@@ -340,7 +343,7 @@ class TestConcurrent(ConcurrentCase):
         results = self.together(
             *((nobody, by_link(row * 2)) for row in (*other, *more))
         )
-        self.assertEqual(sum(result is True for result in results), 1, results)
+        self.assertEqual(self.went_well(results), 1, results)
 
     def test_two_taps_on_add_to_my_calendar(self):
         with self.transaction() as env:

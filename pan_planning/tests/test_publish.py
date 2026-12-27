@@ -49,7 +49,7 @@ class TestPublish(PlanningCase):
         self.assertEqual(set(shifts.mapped("state")), {"published"})
         self.assertEqual(later.state, "draft")
         self.assertEqual(
-            result["params"]["message"], "3 shifts published, 2 people mailed."
+            result["params"]["message"], "Shifts published: 3. People mailed: 2."
         )
 
     def test_history(self):

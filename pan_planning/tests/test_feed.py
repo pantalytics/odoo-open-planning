@@ -203,8 +203,53 @@ class TestFeed(FeedCase):
         second.with_user(self.planner).action_withdraw()
         self.assertFalse(feed.exists())
         feed = self.feed(self.tom)
-        first.with_user(self.planner).unlink()
+        self.link(self.tom).with_user(self.planner).unlink()
         self.assertFalse(feed.exists())
+
+    def test_goes_on_when_an_ended_link_is_cleaned_up(self):
+        old, new = self.link(self.tom), self.link(self.tom)
+        withdrawn = self.link(self.tom)
+        withdrawn.action_withdraw()
+        old.date_end = "2030-01-01"
+        feed = self.feed(self.tom)
+        old.action_withdraw()
+        (old | withdrawn).unlink()
+        self.assertTrue(feed.exists())
+        # Off for a moment is not ended: the secret may be out all the same.
+        self.company.pan_planning_links = False
+        new.unlink()
+        self.assertFalse(feed.exists())
+
+    def test_who_may_see_the_page_may_have_the_feed(self):
+        """An employee whose user is archived gets a link; one made with that login has ended with it."""
+        by_login = self.feed(self.ann).sudo()
+        self.ann.user_id.active = False
+        link = self.link(self.ann)
+        feed = self.env["pan.planning.feed"]._get_or_make(self.ann, self.company)
+        self.assertEqual(
+            [link._is_open(), feed._is_open(), by_login._is_open()], [True, True, False]
+        )
+        self.ann.employee_id.action_archive()
+        self.assertEqual([link._is_open(), feed._is_open()], [False, False])
+
+    def test_in_the_company_one_works_for(self):
+        user = self.ann.user_id
+        other = self.env["res.company"].create({"name": "Second"})
+        user.company_ids |= other
+        view = self.env.ref("pan_planning.shift_employee_kanban")
+        for ids in ([self.company.id, other.id], [other.id, self.company.id]):
+            schedule = (
+                self.env["pan.planning.schedule"]
+                .with_user(user)
+                .with_context(allowed_company_ids=ids)
+            )
+            self.assertIn("action_add_to_calendar", schedule.get_view(view.id)["arch"])
+            feed_id = schedule.action_add_to_calendar()["res_id"]
+            feed = self.env["pan.planning.feed"].browse(feed_id)
+            self.assertEqual(feed.company_id, self.company)
+        only = schedule.with_context(allowed_company_ids=other.ids)
+        with self.assertRaisesRegex(UserError, "not an employee of Second"):
+            only.action_add_to_calendar()
 
     def test_the_button_is_there_when_the_company_wants_it(self):
         def has_button():

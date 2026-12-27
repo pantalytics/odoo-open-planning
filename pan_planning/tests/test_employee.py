@@ -1,5 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from lxml import etree
+
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 from odoo.tools import mute_logger
@@ -33,6 +35,33 @@ class TestEmployee(PlanningCase):
         self.assertNotIn(menu.id, menus())
         self.company.pan_planning_open_all = True
         self.assertIn(menu.id, menus())
+
+    def test_says_which_shift(self):
+        """Also when it is gone from the screen, and in the words and the time of who asks."""
+        self.company.pan_planning_change = "give_back"
+        shift = self.published(None, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
+        for name, title in (
+            ("action_take", "This shift is yours now."),
+            ("action_give_back", "You gave back this shift."),
+        ):
+            action = getattr(self.as_ann(shift), name)()
+            self.assertEqual(action["tag"], "pan_planning.shift_done")
+            self.assertEqual(
+                action["params"],
+                {
+                    "title": title,
+                    "message": "Monday 7 January, 08:00 AM - 05:00 PM, Bar",
+                },
+            )
+
+    def test_the_details_on_a_phone(self):
+        """No ribbon over the time of the shift, and no rows without anything in them."""
+        view = self.env.ref("pan_planning.shift_employee_form")
+        arch = etree.fromstring(self.seen(self.ann).get_view(view.id)["arch"])
+        self.assertFalse(arch.xpath("//widget[@name='web_ribbon']"))
+        for field in arch.xpath("//group/field[@name != 'properties']"):
+            if field.get("name") != "allocated_hours":
+                self.assertEqual(field.get("invisible"), f"not {field.get('name')}")
 
     def test_take(self):
         shift = self.published(None, "2030-01-07 08:00", "17:00", role_id=self.bar.id)

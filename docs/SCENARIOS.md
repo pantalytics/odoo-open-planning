@@ -149,7 +149,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | M08 | Employee | Does so where the company does not allow it | Refused | must | unit |
 | M09 | Employee | Looks for colleagues | Not there, unless the company opens it | must | E18, unit |
 | M10 | No login | Opens their link | Their published shifts, nothing else | must | E19, http |
-| M11 | Stranger | Opens an ended, withdrawn or guessed link | Not found | must | E19, http |
+| M11 | Stranger | Opens an ended, withdrawn or guessed link | Not found: one sentence, the same for each of them | must | E19, http |
 | M12 | Employee | Puts the schedule in their own calendar app | Follows changes once they are published | | E60, http; not in Google, Outlook or Apple themselves |
 | M15 | Employee | Renews or withdraws the address, or leaves; the company turns it off | The address is not there any more | must | http, unit |
 | M16 | Planner, colleague | Looks for somebody's calendar address | Not there, over RPC and in the log neither | must | http, unit |
@@ -160,6 +160,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | M21 | Two people | Take one shift at once, one with a link and one with a login | One gets it | must | both |
 | M22 | Planner | Opens somebody's link while logged in, to try it | Reads it, can do nothing in their name | must | http |
 | M23 | No login | Gets the mail of Publish | With their link; the same one in the next mail | must | unit |
+| M24 | Employee in a hurry | Taps Take, Give Back or Ask to Swap, and taps again as the next shift slides under the finger | Reads which shift it was; the second tap does nothing | must | js, http; hand, 390: Take, Ask to Swap and Take with a link, a second tap after 0.9 s |
 | M13 | Portal user | Opens Planning | Nothing there | must | http |
 | M14 | Employee | Opens My Schedule on a desk, with shifts from next week on | Their coming shifts | must | E29 |
 

@@ -114,7 +114,7 @@ class PlanningPublish(models.TransientModel):
             "params": {
                 "type": "success",
                 "message": self.env._(
-                    "%(shifts)s shifts published, %(mails)s people mailed.",
+                    "Shifts published: %(shifts)s. People mailed: %(mails)s.",
                     shifts=sum(sendings.mapped("shift_count")),
                     mails=len(lines.filtered("is_mailed")),
                 ),
