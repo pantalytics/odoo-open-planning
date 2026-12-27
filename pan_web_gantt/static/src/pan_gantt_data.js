@@ -42,6 +42,7 @@ export class PanGanttData extends Model {
         this.links = [];
         this.marks = [];
         this.totals = [];
+        this.highlight = new Set();
         const stored = browser.localStorage.getItem(this.storageKey);
         this.scale = params.state?.scale || (params.scales.includes(stored) ? stored : params.scale);
         this.date = params.state?.date || null;
@@ -51,7 +52,10 @@ export class PanGanttData extends Model {
         return `pan_gantt.scale.${this.meta.resModel}.${this.env.config?.viewId || 0}`;
     }
 
-    /** @param {Object} params what changed: domain, context, groupBy from the search, or scale and date from the view */
+    /**
+     * @param {Object} params what changed: domain, context, groupBy from the search, or scale and date from the view
+     * @param {number[]} [params.highlight] ids to put in the light until the next load
+     */
     async load(params = {}) {
         for (const key of ["domain", "context", "groupBy"]) {
             if (key in params) {
@@ -75,6 +79,7 @@ export class PanGanttData extends Model {
         browser.localStorage.setItem(this.storageKey, scale);
         this.columns = getColumns(scale, period);
         this.records = new Map(data.records.map((raw) => [raw.id, this.makeRecord(raw)]));
+        this.highlight = new Set((params.highlight || []).filter((id) => this.records.has(id)));
         this.build();
         this.notify();
     }

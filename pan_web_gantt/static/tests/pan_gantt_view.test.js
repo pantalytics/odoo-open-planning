@@ -604,3 +604,25 @@ test("marks: over all rows, or on the row they belong to", async () => {
     const { right } = queryRect(".o_pan_gantt_head .o_pan_gantt_column:eq(2)");
     expect(Math.abs(queryRect(".o_pan_gantt_marks .o_pan_gantt_flag:eq(0)").right - right)).toBeLessThan(2);
 });
+
+test("a button that closes with ids puts those in the light, until a click", async () => {
+    mockService("action", {
+        doActionButton: ({ onClose }) => onClose({ pan_gantt_highlight: [2, 99] }),
+    });
+    await mount("", `<header><button name="copy_all" type="object" string="Copy"/></header>`);
+    const before = server.loads.length;
+    if (getMockEnv().isSmall) {
+        await contains(".o_pan_gantt_more").click();
+        await contains(".o-dropdown-item:contains(Copy)").click();
+    } else {
+        await contains("button[name=copy_all]").click();
+    }
+    await animationFrame();
+    expect(server.loads.length).toBe(before + 1);
+    expect(".o_pan_gantt_highlighting").toHaveCount(1);
+    expect(bar(2)).toHaveClass("o_pan_gantt_bar_highlight");
+    expect(".o_pan_gantt_bar_highlight").toHaveCount(1);
+    await contains(bar(1)).click();
+    expect(".o_pan_gantt_highlighting, .o_pan_gantt_bar_highlight").toHaveCount(0);
+    expect(".o_pan_gantt_popover").toHaveCount(1);
+});

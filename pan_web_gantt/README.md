@@ -66,6 +66,27 @@ A button in `<header>` gets in its context `pan_gantt_scale`,
 included), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
 and `pan_gantt_domain` (the filter of the search bar).
 
+### What a button changed, in the light
+
+A button that closes with `pan_gantt_highlight` shows those records in full and the rest lighter, until the next load
+or a click on the timeline. It works from a method, from a wizard the button opened, and after a notification:
+
+```python
+done = {
+    "type": "ir.actions.act_window_close",
+    "infos": {"pan_gantt_highlight": copies.ids},
+}
+return done
+# or
+return {
+    "type": "ir.actions.client",
+    "tag": "display_notification",
+    "params": {"message": ..., "next": done},
+}
+```
+
+Ids that are not on the screen are left out; when none is, nothing gets lighter.
+
 ## On the server
 
 Everything on the screen comes from one call, `pan_gantt_load`, with the rights

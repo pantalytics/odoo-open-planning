@@ -323,6 +323,11 @@
     opacity: .4;
 }
 
+// What was just made or moved in full, the rest lighter.
+.o_pan_gantt_highlighting .o_pan_gantt_bar:not(.o_pan_gantt_bar_highlight) {
+    opacity: .35;
+}
+
 .o_pan_gantt_progress {
     position: absolute;
     inset-block: 0;

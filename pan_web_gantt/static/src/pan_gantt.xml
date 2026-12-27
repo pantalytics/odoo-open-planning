@@ -57,7 +57,7 @@
 
     <t t-name="pan_web_gantt.Renderer">
         <div class="o_pan_gantt_scroller flex-grow-1 overflow-auto position-relative" t-ref="scroller" t-on-scroll="measure">
-            <div class="o_pan_gantt_grid" t-attf-class="o_pan_gantt_scale_{{model.scale}}" role="grid" t-att-aria-rowcount="model.rows.length" t-att-style="gridStyle"
+            <div class="o_pan_gantt_grid" t-attf-class="o_pan_gantt_scale_{{model.scale}}" t-att-class="{ o_pan_gantt_highlighting: model.highlight.size }" role="grid" t-att-aria-rowcount="model.rows.length" t-att-style="gridStyle"
                 t-on-click="onClick" t-on-dblclick="onDblClick" t-on-keydown="onKeydown" t-on-focusin="onFocusIn" t-on-pointermove="onPointerMove" t-on-pointerleave="() => this.hideTools()">
                 <div class="o_pan_gantt_head d-flex" role="row">
                     <div class="o_pan_gantt_corner" role="columnheader"/>
@@ -127,7 +127,7 @@
                 <t t-foreach="row.marks" t-as="mark" t-key="mark.key"><t t-call="pan_web_gantt.Mark"/></t>
                 <t t-foreach="row.bars" t-as="bar" t-key="bar.key">
                     <t t-set="shown" t-value="look(bar)"/>
-                    <div class="o_pan_gantt_bar" t-att-class="shown.classes" role="button" t-att-data-key="bar.key" t-att-data-id="bar.record.id"
+                    <div class="o_pan_gantt_bar" t-attf-class="{{shown.classes}}" t-att-class="barState(bar)" role="button" t-att-data-key="bar.key" t-att-data-id="bar.record.id"
                         t-att-tabindex="tabKey === bar.key ? 0 : -1" t-att-aria-label="shown.aria" t-att-title="shown.aria" t-att-style="barStyle(bar)">
                         <div t-if="shown.progress !== null" class="o_pan_gantt_progress" t-attf-style="width: {{shown.progress}}%;"/>
                         <i t-if="shown.isWarning" class="fa fa-exclamation-triangle o_pan_gantt_mark"/>

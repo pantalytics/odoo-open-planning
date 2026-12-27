@@ -354,6 +354,7 @@ export class PanGanttController extends Component {
             return;
         }
         this.isBusy = true;
+        let isClosed = false;
         try {
             await this.action.doActionButton({
                 ...clickParams,
@@ -361,10 +362,14 @@ export class PanGanttController extends Component {
                 resIds: [],
                 context: this.model.buttonContext,
                 buttonContext: {},
-                onClose: () => this.model.load(),
+                // What an action or a wizard closes with: {infos: {pan_gantt_highlight: ids}}.
+                onClose: (infos) => {
+                    isClosed = true;
+                    return this.model.load({ highlight: infos?.pan_gantt_highlight });
+                },
             });
-            // One that opened no dialog is never closed, and may have changed the records.
-            if (status(this) !== "destroyed") {
+            // One that opened no dialog and closed nothing may have changed the records too.
+            if (!isClosed && status(this) !== "destroyed") {
                 await this.model.load();
             }
         } finally {

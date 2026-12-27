@@ -192,6 +192,11 @@ export class PanGanttRenderer extends Component {
         return bar.look;
     }
 
+    /** What changes without a new look: whether a bar is in the light. */
+    barState({ record }) {
+        return { o_pan_gantt_bar_highlight: this.model.highlight.has(record.id) };
+    }
+
     /** Hours as 40 or 37:30; anything else as a number. */
     formatAmount(value) {
         const { capacity, fields } = this.model.meta;
@@ -253,6 +258,10 @@ export class PanGanttRenderer extends Component {
     onClick(ev) {
         if (this.drag.isDropClick) {
             return;
+        }
+        if (this.model.highlight.size) {
+            this.model.highlight.clear();
+            this.render(); // not through the model: that would close the details this click opens
         }
         const element = ev.target.closest(".o_pan_gantt_bar");
         if (element) {
