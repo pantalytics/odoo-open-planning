@@ -38,6 +38,7 @@ export class Shift extends models.Model {
     ];
     _views = {
         form: `<form><field name="name"/><field name="worker_id"/><field name="start"/><field name="stop"/></form>`,
+        "form,cells": `<form><field name="name"/></form>`,
         search: `<search><filter name="by_state" string="By state" context="{'group_by': 'state'}"/><filter name="sent" string="Sent ones" domain="[['state', '=', 'sent']]"/></search>`,
     };
 

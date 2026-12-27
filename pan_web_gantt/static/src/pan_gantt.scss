@@ -323,6 +323,27 @@
     opacity: .4;
 }
 
+.o_pan_gantt_bar_selected {
+    outline: 2px solid $o-action;
+    outline-offset: -1px;
+}
+
+.o_pan_gantt_cell_selected {
+    position: absolute;
+    inset-block: 0;
+    background: rgba($o-action, .22);
+    pointer-events: none;
+}
+
+// The place comes from here: Community's own works out a left, which does not fit a page from right to left.
+.o_pan_gantt_selection {
+    inset-inline: 0 !important;
+    bottom: 40px;
+    z-index: 5;
+    width: max-content;
+    margin-inline: auto;
+}
+
 // What was just made or moved in full, the rest lighter.
 .o_pan_gantt_highlighting .o_pan_gantt_bar:not(.o_pan_gantt_bar_highlight) {
     opacity: .35;

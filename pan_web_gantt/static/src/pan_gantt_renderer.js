@@ -5,6 +5,7 @@ import { browser } from "@web/core/browser/browser";
 import { localization } from "@web/core/l10n/localization";
 import { _t } from "@web/core/l10n/translation";
 import { usePopover } from "@web/core/popover/popover_hook";
+import { useBus } from "@web/core/utils/hooks";
 import { formatFloat } from "@web/core/utils/numbers";
 import { formatFloatTime } from "@web/views/fields/formatters";
 import { usePanGanttDrag } from "./pan_gantt_drag";
@@ -30,6 +31,7 @@ export class PanGanttRenderer extends Component {
         onChange: Function,
         onCopy: Function,
         onDelete: Function,
+        onDeleteSelected: Function,
         onSplit: Function,
         onLink: Function,
         onUnlink: Function,
@@ -61,9 +63,14 @@ export class PanGanttRenderer extends Component {
             this.hideTools();
             this.saveNudge();
         });
+        this.shownRows = this.model.rows;
         onWillUpdateProps(() => {
-            this.hideTools();
-            return !this.nudged && this.popover.close();
+            // Other rows after a load or a change; the same ones when only the selection changed.
+            if (this.shownRows !== this.model.rows) {
+                this.shownRows = this.model.rows;
+                this.hideTools();
+                !this.nudged && this.popover.close();
+            }
         });
         const focus = () => {
             if (this.wantsFocus) {
@@ -72,6 +79,7 @@ export class PanGanttRenderer extends Component {
             }
         };
         onPatched(focus);
+        useBus(this.model.bus, "select", () => this.render());
         // When not everything fits a day opens at the time work starts, a month or week at today or its first day.
         useEffect(
             () => this.scrollToStart(),
@@ -192,9 +200,24 @@ export class PanGanttRenderer extends Component {
         return bar.look;
     }
 
-    /** What changes without a new look: whether a bar is in the light. */
+    /** What changes without a new look: whether a bar is in the light, or selected. */
     barState({ record }) {
-        return { o_pan_gantt_bar_highlight: this.model.highlight.has(record.id) };
+        const { highlight, selection } = this.model;
+        return {
+            o_pan_gantt_bar_highlight: highlight.has(record.id),
+            o_pan_gantt_bar_selected: selection.ids.has(record.id),
+        };
+    }
+
+    /** For a screen reader, while there is a selection. */
+    barPressed({ record }) {
+        const { ids } = this.model.selection;
+        return ids.size ? String(ids.has(record.id)) : undefined;
+    }
+
+    selectedCells(row) {
+        const { cells } = this.model.selection;
+        return cells.size ? [...cells.values()].filter((cell) => cell.row.key === row.key) : [];
     }
 
     /** Hours as 40 or 37:30; anything else as a number. */
@@ -241,7 +264,10 @@ export class PanGanttRenderer extends Component {
 
     // ---------------------------------------------------------------------------------------------- pointer
 
-    onDrop({ mode, bar, row, start, stop, isCopy, other }) {
+    onDrop({ mode, bar, row, start, stop, isCopy, other, rows, span }) {
+        if (mode === "select") {
+            return this.model.selectArea(rows, span);
+        }
         if (mode === "link") {
             if (other) {
                 this.props.onLink(bar.record, other.record);
@@ -261,18 +287,30 @@ export class PanGanttRenderer extends Component {
         }
         if (this.model.highlight.size) {
             this.model.highlight.clear();
-            this.render(); // not through the model: that would close the details this click opens
+            this.render();
         }
         const element = ev.target.closest(".o_pan_gantt_bar");
+        const { selection } = this.model;
+        const isSelecting = this.model.canSelect && (ev.ctrlKey || ev.metaKey || ev.shiftKey);
+        const hadSelection = !isSelecting && Boolean(selection.ids.size || selection.cells.size);
+        if (hadSelection) {
+            this.model.select();
+        }
         if (element) {
-            return this.showDetails(this.findBar(element.dataset.key), element);
+            const bar = this.findBar(element.dataset.key);
+            return isSelecting ? this.model.toggleRecord(bar.record) : this.showDetails(bar, element);
         }
         const label = ev.target.closest(".o_pan_gantt_label_group");
         if (label) {
             return this.model.toggleRow(this.findRow(label.dataset.key));
         }
-        if (ev.target.closest(".o_pan_gantt_cells") && this.model.canFill) {
-            const { position, row } = this.drag.locate(ev.clientX, ev.clientY);
+        if (!ev.target.closest(".o_pan_gantt_cells")) {
+            return;
+        }
+        const { position, row } = this.drag.locate(ev.clientX, ev.clientY);
+        if (isSelecting) {
+            this.model.toggleCell(row, Math.floor(position));
+        } else if (this.model.canFill && !hadSelection) {
             this.createAt(row, position);
         }
     }
@@ -412,7 +450,7 @@ export class PanGanttRenderer extends Component {
             lines,
             onOpen: act(this.props.onOpen),
             onSplit: model.canSplit(record) ? act((one) => this.props.onSplit(one)) : null,
-            onDelete: model.meta.canDelete && model.canMove(record) ? act(this.props.onDelete) : null,
+            onDelete: model.canRemove(record) ? act(this.props.onDelete) : null,
             openLabel: model.canMove(record) ? _t("Edit") : _t("View"),
         });
     }
@@ -474,7 +512,9 @@ export class PanGanttRenderer extends Component {
         const down = { ArrowUp: -1, ArrowDown: 1 }[ev.key];
         const change = ev.ctrlKey || ev.metaKey || ev.altKey;
         let done = true;
-        if (bar && change && !ev.shiftKey && (across || down)) {
+        if (bar && ev.ctrlKey && ev.key === " " && this.model.canSelect) {
+            this.model.toggleRecord(bar.record);
+        } else if (bar && change && !ev.shiftKey && (across || down)) {
             this.nudge(bar, across, down);
         } else if (bar && ev.shiftKey && !change && across) {
             this.nudge(bar, across, 0, true);
@@ -496,7 +536,9 @@ export class PanGanttRenderer extends Component {
                 const today = this.model.columns.findIndex((column) => column.isToday);
                 this.createAt(row, this.model.grid === "day" ? this.model.meta.dayStart : Math.max(0, today));
             }
-        } else if (ev.key === "Delete" && bar && this.model.meta.canDelete && this.model.canMove(bar.record)) {
+        } else if (ev.key === "Delete" && bar && this.model.selection.ids.has(bar.record.id)) {
+            this.props.onDeleteSelected();
+        } else if (ev.key === "Delete" && bar && this.model.canRemove(bar.record)) {
             this.props.onDelete(bar.record);
         } else if (ev.key.toLowerCase() === "s" && bar && this.model.canSplit(bar.record)) {
             this.props.onSplit(bar.record);

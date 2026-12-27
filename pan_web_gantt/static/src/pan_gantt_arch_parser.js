@@ -30,7 +30,9 @@ export class PanGanttArchParser {
                     popoverFields.push({ name, string: node.getAttribute("string") || fields[name].string });
                 }
             } else if (node.tagName === "button") {
-                buttons.push({ id: buttons.length, ...processButton(node) });
+                // Shown with the bars that are selected, and called on those.
+                const ofSelection = node.getAttribute("display") === "selection";
+                buttons.push({ id: buttons.length, ...processButton(node), ofSelection });
             }
         });
         let scales = list(attr("scales")).filter((scale) => scale in SCALES);
@@ -69,6 +71,7 @@ export class PanGanttArchParser {
             formViewId: parseInt(attr("form_view_id"), 10) || false,
             limit: parseInt(attr("limit"), 10) || undefined,
             weekStart: parseInt(attr("week_start"), 10) || undefined,
+            multiCreateView: attr("multi_create_view"),
             canCreate: exprToBoolean(attr("create"), true),
             canDelete: exprToBoolean(attr("delete"), true),
             canEdit: exprToBoolean(attr("edit"), true) && !readonlyDates,

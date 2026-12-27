@@ -164,6 +164,94 @@ export class PanGanttModel extends PanGanttData {
         }
     }
 
+    // --------------------------------------------------------------------------------------------- selection
+
+    canRemove(record) {
+        return this.meta.canDelete && this.canMove(record);
+    }
+
+    /** Whether cells can be selected, to make a record in each: a column has to be a day. */
+    get canSelectCells() {
+        const { canCreate, multiCreateView } = this.meta;
+        return Boolean(multiCreateView && canCreate && ["week", "month"].includes(this.grid));
+    }
+
+    /** Selecting is there when something can be done with it. */
+    get canSelect() {
+        const { buttons, canDelete } = this.meta;
+        return canDelete || this.canSelectCells || buttons.some(({ ofSelection }) => ofSelection);
+    }
+
+    get selectedRecords() {
+        return [...this.selection.ids].map((id) => this.records.get(id)).filter(Boolean);
+    }
+
+    toggleRecord({ id }) {
+        const ids = new Set(this.selection.ids);
+        ids.delete(id) || ids.add(id);
+        this.select(ids, this.selection.cells);
+    }
+
+    toggleCell(row, index) {
+        if (!this.canSelectCells || row.isGroup) {
+            return;
+        }
+        const cells = new Map(this.selection.cells);
+        const key = `${row.key}|${index}`;
+        cells.delete(key) || cells.set(key, { row, index });
+        this.select(this.selection.ids, cells);
+    }
+
+    /** Adds what is between two rows and two positions: the bars, and the cells of days. */
+    selectArea(rows, [left, right]) {
+        const ids = new Set(this.selection.ids);
+        const cells = new Map(this.selection.cells);
+        const [first, last] = rows.map(({ index }) => index).sort((a, b) => a - b);
+        if (this.canSelectCells) {
+            [left, right] = [Math.floor(left), Math.min(this.columns.length, Math.ceil(right))];
+        }
+        for (const row of this.rows.slice(first, last + 1).filter(({ isGroup }) => !isGroup)) {
+            for (const bar of row.bars) {
+                if (bar.left < right && bar.right > left) {
+                    ids.add(bar.record.id);
+                }
+            }
+            for (let index = left; this.canSelectCells && index < right; index++) {
+                cells.set(`${row.key}|${index}`, { row, index });
+            }
+        }
+        this.select(ids, cells);
+    }
+
+    /** One new record in every selected cell, with the values of one form. All of them or none. */
+    async createSelected({ record, timeRange }) {
+        const { dateStart, dateStop, fields, resModel } = this.meta;
+        const cells = [...this.selection.cells.values()];
+        const values = await record.getChanges();
+        const time = ({ hour, minute }) => ({ hour, minute });
+        const records = cells.map(({ row, index }) => {
+            const { date, start: day } = this.columns[index];
+            let [start, stop] = this.wholeDays(day, day);
+            if (timeRange) {
+                const [from, to] = [date.set(time(timeRange.start)), date.set(time(timeRange.end))];
+                [start, stop] = [from, to > from ? to : to.plus({ days: 1 })].map((at) => at.toMillis());
+            }
+            const ofRow = Object.entries(this.rowValues(row)).filter(([name]) => !fields[name].readonly);
+            const ofSwap = Object.entries(this.swapValues(row)).map(([name, value]) => [name, value ? [[4, value]] : []]);
+            return {
+                ...values,
+                ...Object.fromEntries([...ofRow, ...ofSwap]),
+                [dateStart]: this.fromMillis(dateStart, start),
+                [dateStop]: this.fromMillis(dateStop, stop),
+            };
+        });
+        try {
+            await this.saving.exec(() => this.orm.create(resModel, records, { context: this.newContext() }));
+        } finally {
+            await this.load();
+        }
+    }
+
     // ------------------------------------------------------------------------------------ what depends on what
 
     /** The ids a record waits for, in the field a line is written to. */
@@ -280,11 +368,11 @@ export class PanGanttModel extends PanGanttData {
         }
     }
 
-    async remove(record, extra = {}) {
+    async remove(ids, extra = {}) {
         const { resModel, context } = this.meta;
         try {
             await this.saving.exec(() =>
-                this.orm.unlink(resModel, [record.id], { context: { ...context, ...extra } })
+                this.orm.unlink(resModel, ids, { context: { ...context, ...extra } })
             );
         } finally {
             await this.load();

@@ -47,6 +47,7 @@ ATTRIBUTES = {
     "form_view_id",
     "js_class",
     "limit",
+    "multi_create_view",
     "plan",
     "scales",
     "show_time",

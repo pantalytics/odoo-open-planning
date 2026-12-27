@@ -57,4 +57,20 @@
         </Dialog>
     </t>
 
+    <t t-name="pan_web_gantt.Selection">
+        <div t-if="props.reactive.visible and state.isReady" class="o_multi_selection_buttons o_pan_gantt_selection position-absolute d-flex gap-1 d-print-none" t-ref="root">
+            <div class="o_selection_box list-group flex-row w-auto" role="status">
+                <span class="list-group-item active d-flex align-items-center pe-0 py-0 rounded-1 gap-1">
+                    <b t-esc="props.count"/> selected
+                    <button class="o_unselect_all btn btn-link border-0" title="Unselect All" aria-label="Unselect All" t-on-click="() => props.reactive.onCancel()">
+                        <i class="oi oi-close"/>
+                    </button>
+                </span>
+            </div>
+            <button t-if="props.canCreate" class="btn btn-primary o_pan_gantt_add" t-on-click="() => this.onAdd()" t-ref="addButton">New</button>
+            <button t-foreach="props.buttons" t-as="button" t-key="button.id" type="button" class="btn btn-secondary" t-att-name="button.clickParams.name" t-att-title="button.title" t-on-click="() => props.onButton(button)" t-esc="button.string"/>
+            <button t-if="props.canDelete" class="btn btn-secondary o_pan_gantt_delete_selected" t-on-click="() => props.reactive.onDelete()">Delete</button>
+        </div>
+    </t>
+
 </templates>

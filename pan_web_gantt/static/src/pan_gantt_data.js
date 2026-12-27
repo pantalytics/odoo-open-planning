@@ -43,6 +43,7 @@ export class PanGanttData extends Model {
         this.marks = [];
         this.totals = [];
         this.highlight = new Set();
+        this.selection = { ids: new Set(), cells: new Map() };
         const [scale, ...days] = (browser.localStorage.getItem(this.storageKey) || "").split("/");
         const range = days.map((day) => DateTime.fromISO(day));
         const isKnown = params.scales.includes(scale) && (scale !== "period" || (range.length === 2 && range.every((day) => day.isValid)));
@@ -91,6 +92,7 @@ export class PanGanttData extends Model {
             }
         }
         this.records = new Map(data.records.map((raw) => [raw.id, this.makeRecord(raw)]));
+        this.select();
         this.highlight = new Set((params.highlight || []).filter((id) => this.records.has(id)));
         this.build();
         this.notify();
@@ -459,7 +461,16 @@ export class PanGanttData extends Model {
         return { left, right, reason: reason || false, isLight };
     }
 
+    /** Selects these records and cells, and nothing else. A cell is a day of a row: {row, index}, by its key. */
+    select(ids = new Set(), cells = new Map()) {
+        if (ids.size || cells.size || this.selection.ids.size || this.selection.cells.size) {
+            this.selection = { ids, cells };
+            this.bus.trigger("select");
+        }
+    }
+
     toggleRow(row) {
+        this.select();
         if (!this.closed.delete(row.key)) {
             this.closed.add(row.key);
         }

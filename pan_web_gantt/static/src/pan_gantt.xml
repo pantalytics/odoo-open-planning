@@ -23,7 +23,7 @@
                 <t t-set-slot="control-panel-navigation-additional">
                     <t t-component="searchBarToggler.component" t-props="searchBarToggler.props"/>
                 </t>
-                <div t-if="model.isReady" class="o_pan_gantt d-flex flex-column h-100 bg-view">
+                <div t-if="model.isReady" class="o_pan_gantt position-relative d-flex flex-column h-100 bg-view">
                     <div class="o_pan_gantt_bar_top d-flex align-items-center gap-1 px-3 py-2 border-bottom d-print-none">
                         <div class="btn-group">
                             <button class="btn btn-secondary o_pan_gantt_previous" title="Previous" aria-label="Previous" t-on-click="() => this.move(-1)"><i class="oi oi-arrow-left"/></button>
@@ -50,6 +50,7 @@
                         <t t-else="">Nothing in this period</t>
                     </div>
                     <t t-else="" t-component="props.Renderer" t-props="rendererProps"/>
+                    <PanGanttSelection t-props="selectionProps"/>
                 </div>
             </Layout>
         </div>
@@ -124,10 +125,11 @@
             <div class="o_pan_gantt_cells" role="gridcell" t-att-class="{ o_pan_gantt_cells_new: model.canFill }" t-if="!row.isGroup">
                 <div t-foreach="row.unavailable" t-as="closed" t-key="closed_index" class="o_pan_gantt_closed" t-att-class="{ o_pan_gantt_closed_reason: closed.reason, o_pan_gantt_closed_light: closed.isLight }"
                     t-att-style="spanStyle(closed)" t-att-title="closed.reason || undefined"/>
+                <div t-foreach="selectedCells(row)" t-as="cell" t-key="cell.index" class="o_pan_gantt_cell_selected" t-att-style="spanStyle({ left: cell.index, right: cell.index + 1 })"/>
                 <t t-foreach="row.marks" t-as="mark" t-key="mark.key"><t t-call="pan_web_gantt.Mark"/></t>
                 <t t-foreach="row.bars" t-as="bar" t-key="bar.key">
                     <t t-set="shown" t-value="look(bar)"/>
-                    <div class="o_pan_gantt_bar" t-attf-class="{{shown.classes}}" t-att-class="barState(bar)" role="button" t-att-data-key="bar.key" t-att-data-id="bar.record.id"
+                    <div class="o_pan_gantt_bar" t-attf-class="{{shown.classes}}" t-att-class="barState(bar)" role="button" t-att-aria-pressed="barPressed(bar)" t-att-data-key="bar.key" t-att-data-id="bar.record.id"
                         t-att-tabindex="tabKey === bar.key ? 0 : -1" t-att-aria-label="shown.aria" t-att-title="shown.aria" t-att-style="barStyle(bar)">
                         <div t-if="shown.progress !== null" class="o_pan_gantt_progress" t-attf-style="width: {{shown.progress}}%;"/>
                         <i t-if="shown.isWarning" class="fa fa-exclamation-triangle o_pan_gantt_mark"/>

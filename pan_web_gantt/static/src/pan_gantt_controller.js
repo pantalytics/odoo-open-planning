@@ -1,6 +1,6 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { Component, onWillUnmount, status, useRef, useState } from "@odoo/owl";
+import { Component, onWillUnmount, reactive, status, useRef, useState } from "@odoo/owl";
 import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
@@ -23,6 +23,7 @@ import { standardViewProps } from "@web/views/standard_view_props";
 import { ViewScaleSelector } from "@web/views/view_components/view_scale_selector";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
+import { PanGanttSelection } from "./pan_gantt_selection";
 import { countDays, weekNumber } from "./pan_gantt_scales";
 
 const { DateTime } = luxon;
@@ -104,7 +105,7 @@ export class PanGanttSplitDialog extends Component {
 
 export class PanGanttController extends Component {
     static template = "pan_web_gantt.Controller";
-    static components = { CogMenu, Dropdown, DropdownItem, Layout, SearchBar, ViewScaleSelector };
+    static components = { CogMenu, Dropdown, DropdownItem, Layout, PanGanttSelection, SearchBar, ViewScaleSelector };
     static props = {
         ...standardViewProps,
         archInfo: Object,
@@ -127,6 +128,19 @@ export class PanGanttController extends Component {
             state: this.props.state,
         });
         useBus(this.model.bus, "update", () => this.render(true));
+        const { dateStart, dateStop, multiCreateView } = this.props.archInfo;
+        this.selection = reactive({
+            visible: false,
+            nbSelected: 0,
+            multiCreateView: multiCreateView || "",
+            showMultiCreateTimeRange: [dateStart, dateStop].every((name) => this.props.fields[name].type === "datetime"),
+            resModel: this.props.resModel,
+            context: this.props.context,
+            onAdd: (values) => this.model.createSelected(values),
+            onDelete: () => this.removeSelected(),
+            onCancel: () => this.model.select(),
+        });
+        useBus(this.model.bus, "select", () => this.onSelect());
         useSetupAction({ rootRef: useRef("root"), getLocalState: () => this.model.exportedState });
         this.searchBarToggler = useSearchBarToggler();
         this.titleRef = useRef("title");
@@ -144,6 +158,7 @@ export class PanGanttController extends Component {
             onChange: this.change.bind(this),
             onCopy: this.copy.bind(this),
             onDelete: this.remove.bind(this),
+            onDeleteSelected: this.removeSelected.bind(this),
             onSplit: this.split.bind(this),
             onLink: (first, second) => this.link(first, second, true),
             onUnlink: (first, second) => this.link(first, second, false),
@@ -380,7 +395,7 @@ export class PanGanttController extends Component {
         const { ask } = this.model.meta;
         if (this.mustAsk(record)) {
             const extra = await this.ask(record, _t("Delete"));
-            return extra && this.model.remove(record, { [ask]: extra[ask] });
+            return extra && this.model.remove([record.id], { [ask]: extra[ask] });
         }
         return new Promise((resolve) => {
             this.addDialog(
@@ -389,13 +404,59 @@ export class PanGanttController extends Component {
                     title: _t("Bye-bye, record!"),
                     body: deleteConfirmationMessage,
                     confirmLabel: _t("Delete"),
-                    confirm: () => this.model.remove(record),
+                    confirm: () => this.model.remove([record.id]),
                     cancelLabel: _t("No, keep it"),
                     cancel: () => {},
                 },
                 { onClose: resolve }
             );
         });
+    }
+
+    /** The records that are selected, of which some may be fixed. */
+    async removeSelected() {
+        const { model } = this;
+        const records = model.selectedRecords;
+        const free = records.filter((record) => model.canRemove(record));
+        const ids = free.map(({ id }) => id);
+        const asked = free.find((record) => this.mustAsk(record));
+        if (asked) {
+            const extra = await this.ask(asked, _t("Delete"));
+            return extra && model.remove(ids, extra);
+        }
+        const numbers = { count: free.length, total: records.length };
+        this.addDialog(ConfirmationDialog, {
+            title: _t("Delete"),
+            body:
+                free.length === records.length
+                    ? _t("Are you sure you want to delete these %(count)s records?", numbers)
+                    : _t("Are you sure you want to delete %(count)s of the %(total)s records? The others cannot be deleted.", numbers),
+            confirmLabel: _t("Delete"),
+            confirm: () => model.remove(ids),
+            cancel: () => {},
+        });
+    }
+
+    onSelect() {
+        const { ids, cells } = this.model.selection;
+        this.selection.visible = Boolean(ids.size || cells.size);
+        this.selection.nbSelected = ids.size;
+        this.render();
+    }
+
+    get selectionProps() {
+        const { model, selection } = this;
+        const { ids, cells } = model.selection;
+        const { dayStart, dayStop } = model.meta;
+        return {
+            reactive: selection,
+            count: ids.size || cells.size,
+            canCreate: cells.size > 0,
+            canDelete: selection.visible && model.selectedRecords.some((record) => model.canRemove(record)),
+            times: [dayStart, dayStop],
+            buttons: ids.size ? this.selectionButtons : [],
+            onButton: (button) => this.onButton(button, [...ids]),
+        };
     }
 
     mustAsk(record) {
@@ -421,13 +482,21 @@ export class PanGanttController extends Component {
     // --------------------------------------------------------------------------------------------- buttons
 
     get buttons() {
+        return this.visibleButtons.filter(({ ofSelection }) => !ofSelection);
+    }
+
+    get selectionButtons() {
+        return this.visibleButtons.filter(({ ofSelection }) => ofSelection);
+    }
+
+    get visibleButtons() {
         const context = { ...this.model.buttonContext };
         return this.props.archInfo.buttons.filter(
             ({ invisible }) => !invisible || !evaluateExpr(invisible, { context, ...context })
         );
     }
 
-    async onButton({ clickParams }) {
+    async onButton({ clickParams }, resIds = []) {
         if (this.isBusy) {
             return;
         }
@@ -437,7 +506,7 @@ export class PanGanttController extends Component {
             await this.action.doActionButton({
                 ...clickParams,
                 resModel: this.props.resModel,
-                resIds: [],
+                resIds,
                 context: this.model.buttonContext,
                 buttonContext: {},
                 // What an action or a wizard closes with: {infos: {pan_gantt_highlight: ids}}.

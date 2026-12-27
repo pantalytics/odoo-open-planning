@@ -54,6 +54,7 @@ not stored or a missing date is an error, not an empty screen.
 | `day_start`, `day_stop` | Hours a new record gets when it is made on whole days, `8.5` is 8:30 | `9`, `17` |
 | `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
 | `create`, `edit`, `delete` | `0` takes it away; without it the user's rights decide | |
+| `multi_create_view` | The XML id of a small form, as on a calendar: the selected days get one record each with its values, and with the times above it. Leave the dates and the field of the rows out of the form. Without it only bars can be selected | |
 | `form_view_id` | The form of the dialog | the default form |
 | `week_start` | The day a week starts on, from `1`, Monday, to `7`, Sunday | that of the user's language |
 | `limit` | How many records at most, never above 10,000. Above it the view says so | 10,000 |
@@ -65,6 +66,9 @@ A button in `<header>` gets in its context `pan_gantt_scale`,
 `pan_gantt_first_day` and `pan_gantt_last_day` (dates of the user, both
 included; for a quarter those of its weeks), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
 and `pan_gantt_domain` (the filter of the search bar).
+
+A button with `display="selection"` is not in the header: it shows beside the count while bars are selected, and is
+called on those records.
 
 ### What a button changed, in the light
 
@@ -165,6 +169,7 @@ The first two, and what a search or a computed field does meanwhile, see
 | Resize | drag an end | | Shift + left or right |
 | Make | drag over empty time, or click | tap | Enter on a row |
 | Open | click | tap | Enter |
+| Select | Ctrl or Shift + click a bar or a day, or drag over a part | | Ctrl + space |
 | Make wait | drag the dot after a bar to the bar that comes after | in the form | in the form |
 | Wait no more | the cross on a line | in the form | in the form |
 | Split | the scissors under a bar | in the details | S |
@@ -187,6 +192,7 @@ days it is in; in a month a night belongs to the day it starts on.
 - Draw a line to what is not there: only between bars that are both in the period and on
   a row that is open.
 - A record without both dates is not shown.
+- Select on a touch screen, or days with the keyboard.
 - Rows without records only with one level of rows.
 
 ## Tests
