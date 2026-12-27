@@ -9,9 +9,11 @@
             <pan_gantt string="Tasks" date_start="pan_planned_start" date_stop="date_deadline"
                        default_group_by="user_ids" swap="user_ids" default_scale="week"
                        capacity="allocated_hours" capacity_split="1" color="project_id"
-                       label_fields="name,project_id" depends_on="pan_blocked_by_ids"
+                       label_fields="name,project_id" depends_on="pan_blocked_by_ids" edit_depends="depend_on_ids"
+                       js_class="pan_project_task_gantt"
                        danger="pan_is_late" warning="pan_conflict or pan_on_leave" readonly="pan_has_orders" delete="0"
                        plan="[('is_closed', '=', False), ('has_template_ancestor', '=', False), ('has_project_template', '=', False)]">
+                <field name="allow_task_dependencies" invisible="1"/>
                 <field name="pan_conflict"/>
                 <field name="pan_on_leave"/>
                 <field name="project_id"/>

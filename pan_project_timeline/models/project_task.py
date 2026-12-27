@@ -1,7 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 
 PEOPLE = "project.group_project_user"
@@ -101,6 +101,13 @@ class ProjectTask(models.Model):
             task.pan_is_late = bool(
                 task.date_deadline and task.date_deadline < now and not task.is_closed
             )
+
+    def pan_gantt_write(self, vals, seen):
+        if "depend_on_ids" in vals and not all(self.mapped("allow_task_dependencies")):
+            raise UserError(
+                self.env._("Task Dependencies are off in the settings of this project.")
+            )
+        return super().pan_gantt_write(vals, seen)
 
     def write(self, vals):
         """A customer who sees no planned start can still set the deadline before it: the task has to be planned again."""
@@ -277,34 +284,18 @@ class ProjectTask(models.Model):
 
     @api.model
     def _pan_gantt_marks(self, group_by, domain, start, stop):
-        """Milestones: on the row of their project, or over all rows when there is one project."""
+        """Milestones, and the day the project has to be done: on the row of their project, or over all rows when there
+        is one project."""
         marks = super()._pan_gantt_marks(group_by, domain, start, stop)
-        Milestone = self.env["project.milestone"]
-        if not self.env.user._is_internal() or not Milestone.has_access("read"):
-            return marks
         by_project = bool(group_by) and group_by[-1] == "project_id"
         project_id = self.env.context.get("default_project_id")
-        of_projects = Domain("project_id.allow_milestones", "=", True)
-        if project_id:
-            of_projects &= Domain("project_id", "=", project_id)
-        elif not by_project:
+        if not self.env.user._is_internal() or not (by_project or project_id):
             return marks
-        milestones = Milestone.search(
-            of_projects
-            & Domain("deadline", ">=", fields.Date.to_date(start))
-            & Domain("deadline", "<=", fields.Date.to_date(stop)),
-            order="deadline, id",
-        )
-        for milestone in milestones:
-            mark = {
-                "at": fields.Date.to_string(milestone.deadline),
-                "name": milestone.name,
-                "danger": milestone.is_deadline_exceeded,
-                "done": milestone.is_reached,
-            }
-            if by_project:
-                mark["row"] = milestone.project_id.id
-            marks.append(mark)
+        of_projects = Domain("id", "=", project_id) if project_id else Domain.TRUE
+        for project, mark in self.env["project.project"]._pan_get_marks(
+            of_projects, start, stop, deadlines=True
+        ):
+            marks.append(mark | ({"row": project.id} if by_project else {}))
         return marks
 
     # ------------------------------------------------------------------------------------------------- views
