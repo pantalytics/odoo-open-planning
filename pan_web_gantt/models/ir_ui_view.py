@@ -54,7 +54,7 @@ ATTRIBUTES = {
     "string",
     "week_start",
 }
-SCALES = {"day", "week", "month", "year"}
+SCALES = {"day", "week", "month", "quarter", "year"}
 
 
 class IrUiView(models.Model):
@@ -163,10 +163,17 @@ class IrUiView(models.Model):
             self._raise_view_error(
                 _("week_start is a day from 1, Monday, to 7, Sunday"), node
             )
+        # Period is from one day to another, as the user chooses: a view cannot open with it.
         scales = {scale.strip() for scale in (node.get("scales") or "week").split(",")}
-        if not scales <= SCALES or node.get("default_scale", "week") not in SCALES:
+        if (
+            not scales <= SCALES | {"period"}
+            or node.get("default_scale", "week") not in SCALES
+        ):
             self._raise_view_error(
-                _("The scales of a Gantt view are day, week, month and year"), node
+                _(
+                    "The scales of a Gantt view are day, week, month, quarter, year and period; it opens with one of the first five"
+                ),
+                node,
             )
         for child in node.iterchildren(tag=etree.Element):
             if child.tag not in ("field", "header"):

@@ -8,7 +8,6 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
-import { getLocalYearAndWeek } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
 import { usePopover } from "@web/core/popover/popover_hook";
 import { evaluateExpr } from "@web/core/py_js/py";
@@ -16,6 +15,7 @@ import { useBus, useOwnedDialogs, useService } from "@web/core/utils/hooks";
 import { useModel } from "@web/model/model";
 import { useSetupAction } from "@web/search/action_hook";
 import { CogMenu } from "@web/search/cog_menu/cog_menu";
+import { QUARTERS } from "@web/search/utils/dates";
 import { Layout } from "@web/search/layout";
 import { SearchBar } from "@web/search/search_bar/search_bar";
 import { useSearchBarToggler } from "@web/search/search_bar/search_bar_toggler";
@@ -23,11 +23,19 @@ import { standardViewProps } from "@web/views/standard_view_props";
 import { ViewScaleSelector } from "@web/views/view_components/view_scale_selector";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
+import { countDays, weekNumber } from "./pan_gantt_scales";
 
 const { DateTime } = luxon;
 
 const OFFER_DELAY = 15000; // milliseconds a question stays: longer than something to read only
-const SCALE_LABELS = { day: _t("Day"), week: _t("Week"), month: _t("Month"), year: _t("Year") };
+const SCALE_LABELS = {
+    day: _t("Day"),
+    week: _t("Week"),
+    month: _t("Month"),
+    quarter: _t("Quarter"),
+    year: _t("Year"),
+    period: _t("Custom Range"),
+};
 
 /** Puts the options of a selection field to the user, such as: only this one, or the later ones too. */
 export class PanGanttAskDialog extends Component {
@@ -41,6 +49,33 @@ export class PanGanttAskDialog extends Component {
 
     choose() {
         this.props.onChoose(this.state.value);
+        this.props.close();
+    }
+}
+
+/** From which day to which: the scale period. */
+export class PanGanttRangeDialog extends Component {
+    static template = "pan_web_gantt.RangeDialog";
+    static components = { DateTimeInput, Dialog };
+    static props = { close: Function, range: Array, onChoose: Function };
+
+    setup() {
+        const [from, to] = this.props.range;
+        this.state = useState({ from, to });
+    }
+
+    /** Two years at most: more columns than that nobody reads. */
+    get last() {
+        return this.state.from ? this.state.from.plus({ years: 2 }) : undefined;
+    }
+
+    get isValid() {
+        const { from, to } = this.state;
+        return Boolean(from && to && from <= to && to <= this.last);
+    }
+
+    choose() {
+        this.props.onChoose([this.state.from, this.state.to]);
         this.props.close();
     }
 }
@@ -132,6 +167,19 @@ export class PanGanttController extends Component {
         if (scale === "year") {
             return start.toFormat("y");
         }
+        if (scale === "quarter") {
+            // The weeks on the screen start and end outside it.
+            const { quarter, year } = this.model.date;
+            return `${QUARTERS[quarter].description} ${year}`;
+        }
+        if (scale === "period") {
+            const day = { day: "numeric", month: "short" };
+            const end = last.toLocaleString({ ...day, year: "numeric" });
+            if (start.hasSame(last, "day")) {
+                return end;
+            }
+            return `${start.toLocaleString(start.year === last.year ? day : { ...day, year: "numeric" })} - ${end}`;
+        }
         const month = this.ui.isSmall ? "LLL" : "LLLL";
         if (start.hasSame(last, "month")) {
             return start.toFormat(`${month} y`);
@@ -146,24 +194,54 @@ export class PanGanttController extends Component {
         if (this.model.scale !== "week") {
             return null;
         }
-        const { start } = this.model.period;
-        return start.weekday === 1 ? start.weekNumber : getLocalYearAndWeek(start).week;
+        return weekNumber(this.model.period.start);
     }
 
     move(step) {
-        const { date, scale } = this.model;
+        const { date, scale, range, period } = this.model;
+        if (scale === "period") {
+            const days = step * countDays(period.start, period.stop);
+            return this.loadRange(range.map((day) => day.plus({ days })));
+        }
         return this.model.load({ date: date.plus({ [`${scale}s`]: step }) });
     }
 
+    /** Any other scale opens where the period starts, or today when that is in it. */
+    loadRange([from, to]) {
+        const now = DateTime.local();
+        const date = now >= from.startOf("day") && now <= to.endOf("day") ? now : from;
+        return this.model.load({ scale: "period", range: [from, to], date });
+    }
+
     today() {
+        const { period, scale } = this.model;
+        if (scale === "period") {
+            const from = DateTime.local().startOf("day");
+            return this.loadRange([from, from.plus({ days: countDays(period.start, period.stop) - 1 })]);
+        }
         return this.model.load({ date: DateTime.local() });
     }
 
     setScale(scale) {
+        if (scale === "period") {
+            return this.pickRange();
+        }
         return this.model.load({ scale });
     }
 
+    /** Starts with the days on the screen. */
+    pickRange() {
+        const { period } = this.model;
+        this.addDialog(PanGanttRangeDialog, {
+            range: [period.start, period.stop.minus({ days: 1 })],
+            onChoose: (range) => this.loadRange(range),
+        });
+    }
+
     pickDate() {
+        if (this.model.scale === "period") {
+            return this.pickRange();
+        }
         this.picker.open(this.titleRef.el, {
             pickerProps: {
                 type: "date",
@@ -288,7 +366,7 @@ export class PanGanttController extends Component {
             return model.split(record, at);
         }
         const middle = (record.start + record.stop) / 2;
-        const byDay = model.scale !== "day" && model.cutAt(record, middle, true) !== null;
+        const byDay = model.grid !== "day" && model.cutAt(record, middle, true) !== null;
         const { dateStart, dateStop, fields } = model.meta;
         this.addDialog(PanGanttSplitDialog, {
             type: [dateStart, dateStop].some((name) => fields[name].type === "date") ? "date" : "datetime",

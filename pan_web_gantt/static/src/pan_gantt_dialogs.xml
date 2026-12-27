@@ -32,6 +32,21 @@
         </Dialog>
     </t>
 
+    <t t-name="pan_web_gantt.RangeDialog">
+        <Dialog title.translate="Custom Range" size="'sm'">
+            <div class="o_pan_gantt_range">
+                <label for="pan_gantt_from">From</label>
+                <DateTimeInput id="'pan_gantt_from'" type="'date'" value="state.from" onChange="(day) => this.state.from = day"/>
+                <label for="pan_gantt_to">To</label>
+                <DateTimeInput id="'pan_gantt_to'" type="'date'" value="state.to" minDate="state.from or undefined" maxDate="last" onChange="(day) => this.state.to = day"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary o_pan_gantt_apply" t-att-disabled="!isValid" t-on-click="choose">Apply</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+
     <t t-name="pan_web_gantt.SplitDialog">
         <Dialog title.translate="Split" size="'sm'">
             <DateTimeInput type="props.type" value="state.at" rounding="15" onChange="(at) => this.state.at = at" onApply="(at) => this.state.at = at"/>

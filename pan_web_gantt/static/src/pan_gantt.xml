@@ -57,7 +57,7 @@
 
     <t t-name="pan_web_gantt.Renderer">
         <div class="o_pan_gantt_scroller flex-grow-1 overflow-auto position-relative" t-ref="scroller" t-on-scroll="measure">
-            <div class="o_pan_gantt_grid" t-attf-class="o_pan_gantt_scale_{{model.scale}}" t-att-class="{ o_pan_gantt_highlighting: model.highlight.size }" role="grid" t-att-aria-rowcount="model.rows.length" t-att-style="gridStyle"
+            <div class="o_pan_gantt_grid" t-attf-class="o_pan_gantt_scale_{{model.grid}}" t-att-class="{ o_pan_gantt_highlighting: model.highlight.size }" role="grid" t-att-aria-rowcount="model.rows.length" t-att-style="gridStyle"
                 t-on-click="onClick" t-on-dblclick="onDblClick" t-on-keydown="onKeydown" t-on-focusin="onFocusIn" t-on-pointermove="onPointerMove" t-on-pointerleave="() => this.hideTools()">
                 <div class="o_pan_gantt_head d-flex" role="row">
                     <div class="o_pan_gantt_corner" role="columnheader"/>

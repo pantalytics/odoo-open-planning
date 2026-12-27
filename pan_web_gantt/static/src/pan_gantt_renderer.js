@@ -86,8 +86,8 @@ export class PanGanttRenderer extends Component {
     // --------------------------------------------------------------------------------------------- drawing
 
     get gridStyle() {
-        const { columns, scale } = this.model;
-        return `--o-pan-gantt-columns: ${columns.length}; --o-pan-gantt-column: ${SCALES[scale].minWidth}px;`;
+        const { columns, grid } = this.model;
+        return `--o-pan-gantt-columns: ${columns.length}; --o-pan-gantt-column: ${SCALES[grid].minWidth}px;`;
     }
 
     /** Only the rows on the screen, and some around it. */
@@ -130,12 +130,12 @@ export class PanGanttRenderer extends Component {
     }
 
     scrollToStart() {
-        const { columns, scale, meta } = this.model;
+        const { columns, grid, meta } = this.model;
         const { el } = this.scrollerRef;
         const width = el.querySelector(".o_pan_gantt_lines").offsetWidth / columns.length;
         const now = Date.now();
         const index =
-            scale === "day"
+            grid === "day"
                 ? Math.floor(Math.max(0, meta.dayStart - 1))
                 : columns.findIndex((column) => column.start <= now && now < column.stop);
         if (el.scrollWidth > el.clientWidth) {
@@ -180,7 +180,7 @@ export class PanGanttRenderer extends Component {
             add("o_pan_gantt_bar_cut_right", bar.isCutRight);
             bar.look = {
                 label,
-                times: model.meta.showTime && ["day", "week"].includes(model.scale) ? times : "",
+                times: model.meta.showTime && ["day", "week"].includes(model.grid) ? times : "",
                 aria: [times, label, row.label, (isWarning || isDanger) && _t("Warning")].filter(Boolean).join(", "),
                 classes: classes.join(" "),
                 isWarning,
@@ -331,11 +331,11 @@ export class PanGanttRenderer extends Component {
 
     getCut(bar, position) {
         const { model } = this;
-        const { columns, scale } = model;
+        const { columns, grid } = model;
         if (!model.canSplit(bar.record)) {
             return null;
         }
-        const at = model.cutAt(bar.record, toMoment(columns, position), scale !== "day");
+        const at = model.cutAt(bar.record, toMoment(columns, position), grid !== "day");
         const left = at === null ? 0 : toPosition(columns, at);
         // A night drawn on one day has its change of day at the end of the bar: nothing to aim at.
         if (left <= bar.left || left >= bar.right) {
@@ -343,7 +343,7 @@ export class PanGanttRenderer extends Component {
         }
         const date = DateTime.fromMillis(at);
         const day = date.toLocaleString({ weekday: "short", day: "numeric", month: "short" });
-        return { at, left, top: this.barTop(bar), title: _t("Split: %s", scale === "day" ? model.formatTime(at) : day) };
+        return { at, left, top: this.barTop(bar), title: _t("Split: %s", grid === "day" ? model.formatTime(at) : day) };
     }
 
     onCut() {
@@ -374,7 +374,7 @@ export class PanGanttRenderer extends Component {
     createAt(row, position) {
         const { model } = this;
         const moment = toMoment(model.columns, position);
-        if (model.scale === "day") {
+        if (model.grid === "day") {
             const start = model.columns[Math.min(model.columns.length - 1, Math.floor(position))].start;
             this.props.onCreate(row, start, start + HOUR);
         } else {
@@ -494,7 +494,7 @@ export class PanGanttRenderer extends Component {
                 this.wantsFocus = true;
             } else if (this.model.canFill) {
                 const today = this.model.columns.findIndex((column) => column.isToday);
-                this.createAt(row, this.model.scale === "day" ? this.model.meta.dayStart : Math.max(0, today));
+                this.createAt(row, this.model.grid === "day" ? this.model.meta.dayStart : Math.max(0, today));
             }
         } else if (ev.key === "Delete" && bar && this.model.meta.canDelete && this.model.canMove(bar.record)) {
             this.props.onDelete(bar.record);
@@ -546,8 +546,8 @@ export class PanGanttRenderer extends Component {
             to = to || bar.row;
         }
         const days = { days: across || 0 };
-        const step = model.scale === "day" ? { ms: (across || 0) * (HOUR / 4) } : days;
-        const resizeStep = model.scale === "week" ? { ms: across * HOUR } : step;
+        const step = model.grid === "day" ? { ms: (across || 0) * (HOUR / 4) } : days;
+        const resizeStep = model.grid === "week" ? { ms: across * HOUR } : step;
         const start = isResize ? record.start : shift(record.start, step);
         const stop = shift(record.stop, isResize ? resizeStep : step);
         if (stop <= start) {

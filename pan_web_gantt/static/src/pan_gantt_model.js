@@ -272,7 +272,7 @@ export class PanGanttModel extends PanGanttData {
         try {
             return await this.saving.exec(() =>
                 this.orm.call(resModel, "pan_gantt_plan", [[id], values, dateStart, dateStop], {
-                    context: { ...context, pan_gantt_scale: this.scale },
+                    context: { ...context, pan_gantt_scale: this.grid },
                 })
             );
         } finally {
@@ -294,7 +294,7 @@ export class PanGanttModel extends PanGanttData {
     /** The defaults for a new record in a row, with a time when there is one. */
     newContext(row, start, stop) {
         const { dateStart, dateStop, context } = this.meta;
-        const defaults = { pan_gantt_scale: this.scale };
+        const defaults = { pan_gantt_scale: this.grid };
         for (const [name, value] of Object.entries(row ? this.rowValues(row) : {})) {
             defaults[`default_${name}`] = value;
         }

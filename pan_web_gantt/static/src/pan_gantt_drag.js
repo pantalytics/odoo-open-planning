@@ -57,12 +57,12 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
     /** The times and the row a drop here gives. */
     const target = (x, y) => {
         const model = getModel();
-        const { columns, scale } = model;
+        const { columns, grid } = model;
         const { position, row } = locate(x, y);
         const { mode, bar } = drag;
         if (mode === "create") {
             const [a, b] = [drag.position, position].sort((one, other) => one - other);
-            if (scale === "day") {
+            if (grid === "day") {
                 const [first, last] = [Math.floor(a * 4) / 4, Math.ceil(b * 4) / 4];
                 return { row: drag.row, start: toMoment(columns, first), stop: toMoment(columns, last) };
             }
@@ -70,7 +70,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             return { row: drag.row, start, stop };
         }
         const { record } = bar;
-        const step = snap(scale, columns, position - drag.position, mode !== "move");
+        const step = snap(grid, columns, position - drag.position, mode !== "move");
         if (mode === "move") {
             const canDrop = !row.isGroup && model.canDropOn(bar.row, row);
             const { start } = record;
@@ -122,8 +122,8 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
         const { row, start, stop } = (drag.target = target(drag.x, drag.y));
         const count = model.columns.length;
         let [left, right] = [toPosition(model.columns, start), toPosition(model.columns, stop)];
-        if (model.scale !== "day") {
-            [left, right] = getExtent(model.scale, model.columns, start, stop);
+        if (model.grid !== "day") {
+            [left, right] = getExtent(model.grid, model.columns, start, stop);
         }
         Object.assign(drag.ghost.style, {
             insetInlineStart: `${(left / count) * 100}%`,

@@ -14,7 +14,7 @@ import { evaluate } from "@web/core/py_js/py";
 import { user } from "@web/core/user";
 import { KeepLast, Mutex } from "@web/core/utils/concurrency";
 import { Model } from "@web/model/model";
-import { getColumns, getExtent, getPeriod, HOUR, share, stack, toPosition } from "./pan_gantt_scales";
+import { getColumns, getExtent, getGrid, getPeriod, HOUR, share, stack, toPosition, weekNumber } from "./pan_gantt_scales";
 
 const { DateTime } = luxon;
 
@@ -43,8 +43,11 @@ export class PanGanttData extends Model {
         this.marks = [];
         this.totals = [];
         this.highlight = new Set();
-        const stored = browser.localStorage.getItem(this.storageKey);
-        this.scale = params.state?.scale || (params.scales.includes(stored) ? stored : params.scale);
+        const [scale, ...days] = (browser.localStorage.getItem(this.storageKey) || "").split("/");
+        const range = days.map((day) => DateTime.fromISO(day));
+        const isKnown = params.scales.includes(scale) && (scale !== "period" || (range.length === 2 && range.every((day) => day.isValid)));
+        this.scale = params.state?.scale || (isKnown ? scale : params.scale);
+        this.range = params.state?.range || (isKnown && scale === "period" ? range : null);
         this.date = params.state?.date || null;
     }
 
@@ -68,16 +71,25 @@ export class PanGanttData extends Model {
             this.date = initial_date ? deserializeDateTime(initial_date) : DateTime.local();
         }
         const scale = params.scale || this.scale;
+        const range = params.range || this.range;
         const date = params.date || this.date;
         const asked = (this.meta.groupBy || [])
             .map((name) => name.split(":")[0])
             .filter((name) => fields[name] && !isDate(fields[name]));
         const groupBy = asked.length ? asked : this.meta.defaultGroupBy.filter((name) => fields[name]);
-        const period = getPeriod(scale, date, this.meta.weekStart);
+        const period = getPeriod(scale, date, this.meta.weekStart, range);
         const data = await this.keepLast.add(this.fetch(period, groupBy));
-        Object.assign(this, { scale, date, period, groupBy, server: data });
-        browser.localStorage.setItem(this.storageKey, scale);
-        this.columns = getColumns(scale, period);
+        // How it is drawn: a period from one day to another as the scale that fits.
+        const grid = getGrid(scale, period);
+        Object.assign(this, { scale, range, date, period, grid, groupBy, server: data });
+        const days = scale === "period" ? range.map((day) => day.toISODate()) : [];
+        browser.localStorage.setItem(this.storageKey, [scale, ...days].join("/"));
+        this.columns = getColumns(grid, period);
+        if (scale === "quarter") {
+            for (const column of this.columns) {
+                column.subtitle = _t("W%s", weekNumber(column.date));
+            }
+        }
         this.records = new Map(data.records.map((raw) => [raw.id, this.makeRecord(raw)]));
         this.highlight = new Set((params.highlight || []).filter((id) => this.records.has(id)));
         this.build();
@@ -379,13 +391,13 @@ export class PanGanttData extends Model {
     /** The bars of one row, their lines, its hours and what is known about it. */
     fill(row) {
         const { capacity, capacitySplit } = this.meta;
-        const { columns, scale } = this;
+        const { columns, grid } = this;
         // Hours of a record that is on several rows are divided over them.
         const several = capacitySplit ? this.groupBy.filter((name) => isToMany(this.meta.fields[name])) : [];
         const [first, last] = [columns[0].start, columns[columns.length - 1].stop];
         row.hours = 0;
         row.bars = row.records.map((record) => {
-            const [left, right] = getExtent(scale, columns, record.start, record.stop);
+            const [left, right] = getExtent(grid, columns, record.start, record.stop);
             const bar = { key: `${row.key}/${record.id}`, record, row, left, right };
             bar.isCutLeft = record.start < first;
             bar.isCutRight = record.stop > last;
@@ -422,7 +434,7 @@ export class PanGanttData extends Model {
 
     /** Closed time on the grid. Where bars fill whole (half) days, only a whole one that is closed is drawn as such. */
     closedPart(start, stop, reason, isLight = false) {
-        const { columns, scale } = this;
+        const { columns, grid } = this;
         const from = Math.max(start, columns[0].start);
         const to = Math.min(stop, columns[columns.length - 1].stop);
         if (to <= from) {
@@ -433,10 +445,16 @@ export class PanGanttData extends Model {
             const { start: a, stop: b } = columns[index];
             return index + (ms - a) / (b - a);
         });
-        if (scale === "week") {
+        if (grid === "week") {
             [left, right] = [Math.ceil(left * 2 - 0.01) / 2, Math.floor(right * 2 + 0.01) / 2];
-        } else if (scale === "month") {
+        } else if (grid === "month") {
             [left, right] = [Math.ceil(left - 0.01), Math.floor(right + 0.01)];
+        } else if (grid === "quarter") {
+            const days = (position, round) => {
+                const { days } = columns[Math.min(columns.length - 1, Math.floor(position))];
+                return Math.floor(position) + round((position % 1) * days) / days;
+            };
+            [left, right] = [days(left, (day) => Math.ceil(day - 0.05)), days(right, (day) => Math.floor(day + 0.05))];
         }
         return { left, right, reason: reason || false, isLight };
     }
@@ -454,6 +472,6 @@ export class PanGanttData extends Model {
     }
 
     get exportedState() {
-        return { scale: this.scale, date: this.date };
+        return { scale: this.scale, date: this.date, range: this.range };
     }
 }

@@ -36,8 +36,8 @@ not stored or a missing date is an error, not an empty screen.
 |---|---|---|
 | `date_start`, `date_stop` | The date or datetime fields. A stop that is a date counts as the whole day. Required | |
 | `default_group_by` | Fields for the rows, outermost first, when the search bar has no group. Required | |
-| `scales` | Which of `day,week,month,year` | all |
-| `default_scale` | The scale it opens with | the first of `scales` |
+| `scales` | Which of `day,week,month,quarter,year,period`. A quarter shows the whole weeks it is in. `period` is from one day to another, as the user chooses, two years at most | all |
+| `default_scale` | The scale it opens with, any but `period`. After that a browser opens a view with the scale somebody used last, and with the days of their own period | the first of `scales` |
 | `label_fields` | Fields for the text on a bar, in this order; the field of the row itself is left out. Its old name `label` still works, but Odoo gives that one to translators, and a translated name breaks the view | the name |
 | `show_time` | The hours before the text | no |
 | `color` | An integer field (Odoo's 0 to 11) or a many2one | |
@@ -63,7 +63,7 @@ read. Fields an attribute uses are added by themselves.
 
 A button in `<header>` gets in its context `pan_gantt_scale`,
 `pan_gantt_first_day` and `pan_gantt_last_day` (dates of the user, both
-included), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
+included; for a quarter those of its weeks), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
 and `pan_gantt_domain` (the filter of the search bar).
 
 ### What a button changed, in the light
@@ -114,7 +114,8 @@ Methods to override on the model:
   the row of that id. A date is the end of that day, a moment is in UTC.
   `danger` draws it red, `done` as passed.
 - `_pan_gantt_plan(vals)`: what choosing a record for an empty spot writes. The context has
-  `pan_gantt_scale`: in every scale but `day` the spot stands for its whole day.
+  `pan_gantt_scale`: in every scale but `day` the spot stands for its whole day. For a period of the user's own that is
+  the scale it is drawn as, here and in the defaults of a new record; a button gets `period`.
 - `_pan_gantt_after(vals)`: what may have to follow a change by hand. Called on the changed record after a drag, a
   resize, a new or removed dependency and a time for a record that had none, when `vals` are written. It writes
   nothing. Return False, or one question to the user, shown once in a notification with a button; nothing moves
@@ -176,7 +177,9 @@ for the moment, and take any quarter.
 
 A step is a quarter of an hour in a day; in a week a move is by days and a
 resize by hours; in a month and a year it is days. A move by days keeps the
-time on the clock, also when the clock changes. In a week a bar fills the half
+time on the clock, also when the clock changes. In a quarter and a year it is days too,
+and a period of one's own is drawn, and steps, as the scale that fits: a day, up to
+14 days a week, up to 62 a month, up to 190 a quarter, and else a year. In a week a bar fills the half
 days it is in; in a month a night belongs to the day it starts on.
 
 ## What it does not do
