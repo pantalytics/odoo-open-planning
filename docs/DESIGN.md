@@ -108,7 +108,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Somebody else on a shift | The role that is there stays, also when that person does not have it: it is the same work. A shift without a role gets theirs, and so does a form that is not saved yet. Not a conflict |
 | Flexible hours | As much as a colleague with fixed hours and the same contract; a day off takes the hours of a day. Nothing is outside working hours. Without a calendar no hours to count against are shown |
 | Printing | The week on the screen with its filter, drafts too, marked Draft and Changed; the filter Published leaves drafts out. A night is on the day it starts. Time off is not printed, as only planners see it |
-| By Project, By Sales Order | A row for every open project, and for every order with something to plan. A new shift on the row of an order is for its first line with something to plan |
+| By Project, By Sales Order | A row for every open project, and for every order with something to plan. A new shift on the row of an order is for its line with something to plan; with more of those the form asks which. Days chosen in the rows of several orders are refused when one of them has more lines: plan that one on its own |
 | Progress of a shift | Hours of timesheets of that person, day and project or task, against its hours, once it started. One hour counts for one shift, that of the task first. Only for who approves timesheets |
 | Splitting a shift | The rest is a draft on its own, also of a repeat. The employee sees the whole until the planner publishes. A question to swap is about both parts, and a copy of the whole in another week stands for both |
 | Not there | A chatter on a shift, changes of a colleague live on the screen |

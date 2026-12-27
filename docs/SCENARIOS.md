@@ -50,6 +50,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P35 | Planner | Drags with Ctrl over days of several people, chooses a template | A shift on each day for each | must | js, unit; hand, 1440 |
 | P36 | Planner | Drags over Monday to Friday, then chooses a template | Five shifts, and the form says so before saving | must | unit; hand, 1440 |
 | P37 | Planner | Drags an open shift onto somebody without its role | The role stays | must | unit |
+| P38 | Planner | Chooses days on the row of an order with several lines | The form asks which line; rows of several orders: refused with the order to do on its own | must | js, unit; hand, 1440 |
 | P31 | Planner | Splits a published shift, or one of a repeat | Two parts with their own hours; the employee sees the whole until Publish, the repeat goes on | | unit, http; hand with the key S |
 | P32 | Planner | Copies last week | The copies stand out, the rest is lighter | | unit, hand |
 | P26 | Planner | Drags a shift that somebody else changed meanwhile | Refused, and the timeline shows it as it is now | must | E28, js, unit, both |

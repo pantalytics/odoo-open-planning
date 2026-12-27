@@ -226,6 +226,55 @@ class TestSale(SaleCase):
         shifts = self.Shift.browse(ids)
         self.assertEqual((len(shifts), shifts.sale_line_id), (2, line))
 
+    def test_days_on_an_order_with_more_lines(self):
+        """The form asks for the line; without it nothing is made."""
+        line, simple = self.order(80), self.order(80)
+        order = line.order_id
+        second = line.copy({"order_id": order.id})
+        days = ["2030-01-07", "2030-01-08"]
+        row, other = (
+            [{"sale_order_id": one.id}, days] for one in (order, simple.order_id)
+        )
+        Shift = self.Shift.with_user(self.planner)
+        with self.assertRaisesRegex(ValidationError, order.name):
+            Shift.action_fill_rows({}, [other, row])
+        with self.assertRaisesRegex(ValidationError, order.name):
+            Shift.action_fill_rows({"sale_line_id": simple.id}, [row])
+        in_calendar = Shift.with_context(**order.action_pan_shifts()["context"])
+        with self.assertRaisesRegex(ValidationError, order.name):
+            in_calendar.action_create_days({}, days)
+        view = "pan_planning.shift_form_days"
+        with self.assertRaisesRegex(AssertionError, "sale_line_id"):
+            Form(in_calendar, view).save()
+        form = Form(in_calendar, view)
+        form.sale_line_id = second
+        self.assertEqual(form.role_id, self.kitchen)
+        values = {"sale_line_id": second.id}
+        for ids in (
+            Shift.action_fill_rows(values, [row]),
+            in_calendar.action_create_days(values, days),
+        ):
+            shifts = self.Shift.browse(ids)
+            self.assertEqual((len(shifts), shifts.sale_line_id), (2, second))
+
+    def test_every_day_until_on_an_order_with_more_lines(self):
+        line = self.order(80)
+        second = line.copy({"order_id": line.order_id.id})
+        Shift = self.Shift.with_user(self.planner).with_context(
+            default_sale_order_id=line.order_id.id
+        )
+        values = {
+            "company_id": self.company.id,
+            "start": self.at("2030-01-07 08:00"),
+            "stop": self.at("2030-01-07 17:00"),
+            "fill_until": "2030-01-09",
+        }
+        with self.assertRaisesRegex(ValidationError, line.order_id.name):
+            Shift.create({**values, "sale_line_id": False})
+        Shift.create({**values, "sale_line_id": second.id})
+        shifts = self.Shift.search([("sale_order_id", "=", line.order_id.id)])
+        self.assertEqual((len(shifts), shifts.sale_line_id), (3, second))
+
     def new(self, order):
         """Planned on the order, and then New."""
         action = order.with_user(self.planner).action_pan_shifts()

@@ -42,6 +42,34 @@ class PlanningShift(models.Model):
                 values["role_id"] = role.id
         return values
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        is_days = [bool(vals.get("fill_until")) for vals in vals_list]
+        shifts = super().create(vals_list)
+        for shift, is_day in zip(shifts, is_days, strict=True):
+            if is_day:
+                shift._check_on_order()
+        return shifts
+
+    @api.model
+    def action_create_days(self, values, days):
+        ids = super().action_create_days(values, days)
+        self.browse(ids)._check_on_order()
+        return ids
+
+    def _check_on_order(self):
+        """Days that are planned on an order are for a line of it, also when somebody has to say which."""
+        order = self.env["sale.order"].browse(
+            self.env.context.get("default_sale_order_id") or []
+        )
+        if order and any(shift.sale_order_id != order for shift in self):
+            raise ValidationError(
+                self.env._(
+                    "Choose the order line for %s. With several orders at once, plan this one on its own.",
+                    order.display_name,
+                )
+            )
+
     @api.onchange("sale_line_id")
     def _onchange_sale_line_id(self):
         if self.sale_line_id and not self.role_id:
