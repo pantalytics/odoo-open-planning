@@ -29,12 +29,12 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | Repeats, six months ahead, period in the settings | there | |
 | Publish and Save on one shift | there | Publish on the form |
 | Mail to who has a login and who has not | there | |
-| Who has no login takes, swaps and gives back shifts | building | The link shows only, so far |
+| Who has no login takes, swaps and gives back shifts | there | On the page of their link, when the company allows it |
 | Auto Plan open shifts by role, time off, hours and contract | building | |
 | Auto Plan makes shifts for sold services | building | To Plan does it one at a time so far |
 | Copy Previous Week | there | |
 | Ask to switch, unassignment | there | Off until the company allows it |
-| Shifts in one's own calendar app | building | |
+| Shifts in one's own calendar app | there | An address to subscribe to, which follows changes |
 | Planned against worked hours | there | By timesheets and by attendances |
 | Printing the week | building | |
 | Work entries for payroll from shifts | not doing | Community has no payroll |

@@ -6,7 +6,7 @@ one expectation somebody can check. `must`: a user leaves over it. The last colu
 - `todo`: not run yet
 - `unit`: an Odoo test; `js`: a JavaScript unit test; `http`: an Odoo test over HTTP or RPC
 - `both`: an Odoo test with two transactions at the same moment
-- `E01`: the check with that number in a browser, up to E29 in tools/e2e/run.cjs, from E30 in tools/e2e/timelines.cjs
+- `E01`: the check with that number in a browser, up to E29 and from E60 in tools/e2e/run.cjs, E30 to E41 in tools/e2e/timelines.cjs
 - `hand`: run once on a lab database, not kept as a script
 - `✗`: does not do what is expected, with the reason
 
@@ -113,7 +113,16 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | M09 | Employee | Looks for colleagues | Not there, unless the company opens it | must | E18, unit |
 | M10 | No login | Opens their link | Their published shifts, nothing else | must | E19, http |
 | M11 | Stranger | Opens an ended, withdrawn or guessed link | Not found | must | E19, http |
-| M12 | Employee | Puts the schedule in their own calendar app | Follows changes | | ✗: not built |
+| M12 | Employee | Puts the schedule in their own calendar app | Follows changes once they are published | | E60, http; not in Google, Outlook or Apple themselves |
+| M15 | Employee | Renews or withdraws the address, or leaves; the company turns it off | The address is not there any more | must | http, unit |
+| M16 | Planner, colleague | Looks for somebody's calendar address | Not there, over RPC and in the log neither | must | http, unit |
+| M17 | No login | Takes, asks to swap, keeps, gives back on the page of their link, on a phone and without JavaScript | As with a login; the planner is told | must | E61, http, unit |
+| M18 | No login | Does so where the company only shows schedules | No buttons, and refused | must | http |
+| M19 | Mail scanner | Opens every address in a mail and on the page | Nothing changes | must | http |
+| M20 | Stranger | Sends the form with a guessed, ended or withdrawn link, or without its token | Refused | must | http |
+| M21 | Two people | Take one shift at once, one with a link and one with a login | One gets it | must | both |
+| M22 | Planner | Opens somebody's link while logged in, to try it | Reads it, can do nothing in their name | must | http |
+| M23 | No login | Gets the mail of Publish | With their link; the same one in the next mail | must | unit |
 | M13 | Portal user | Opens Planning | Nothing there | must | http |
 | M14 | Employee | Opens My Schedule on a desk, with shifts from next week on | Their coming shifts | must | E29 |
 

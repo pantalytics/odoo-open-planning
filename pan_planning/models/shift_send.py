@@ -5,7 +5,7 @@ from collections import defaultdict
 from odoo import api, fields, models
 from odoo.tools import format_date, format_duration
 
-from ..tools import get_times
+from ..tools import get_times, to_local
 
 
 class PlanningShift(models.Model):
@@ -160,17 +160,20 @@ class PlanningShift(models.Model):
         return sending.sudo(False)
 
     def _get_candidates(self, company):
-        """The employees with a user who could take one of these open shifts."""
+        """The employees who could take one of these open shifts: with a user, or by their link."""
         if not self:
             return self.env["resource.resource"]
+        settings = company.sudo()
+        by_link = settings.pan_planning_links and settings.pan_planning_link_act
         people = (
             self.env["resource.resource"]
             .sudo()
             .search(
                 [
                     ("resource_type", "=", "user"),
-                    ("user_id", "!=", False),
                     ("company_id", "=", company.id),
+                    *(["|", ("employee_id", "!=", False)] if by_link else []),
+                    ("user_id", "!=", False),
                 ]
             )
         )
@@ -208,6 +211,16 @@ class ResourceResource(models.Model):
             or False
         )
 
+    def _pan_get_partner(self, company):
+        """In whose name Odoo tells what somebody did."""
+        self.ensure_one()
+        resource = self.sudo()
+        return (
+            resource.user_id.partner_id
+            or resource.with_context(active_test=False).employee_id[:1].work_contact_id
+            or company.sudo().partner_id
+        )
+
     def _pan_get_lang(self, company):
         """The language to write somebody in."""
         self.ensure_one()
@@ -227,10 +240,6 @@ class PlanningSending(models.Model):
     def _mail(self, resource, email, items, open_shifts):
         """One mail with everything there is to tell, in the language and by the clock of who gets it."""
         self.ensure_one()
-        # An account that is closed, or one of the portal, does not open My Schedule.
-        user = resource.sudo().user_id.filtered(
-            lambda user: user.active and not user.share
-        )
         lang = resource._pan_get_lang(self.company_id)
         tz = resource.tz or "UTC"
         self = self.with_context(lang=lang)
@@ -273,16 +282,13 @@ class PlanningSending(models.Model):
                 "note": False,
             }
 
-        base_url = self.get_base_url()
-        if user:
-            url = f"{base_url}/odoo/my-schedule"
-        else:
-            link = (
-                self.env["pan.planning.link"]
-                .sudo()
-                .search([("resource_id", "=", resource.id)])
-            )
-            url = link.filtered(lambda link: link.state == "open")[:1].url
+        last = max(
+            (shift.stop for shift in [*items["new"], *items["changed"], *open_shifts]),
+            default=None,
+        )
+        url = resource._pan_get_schedule_url(
+            self.company_id, last and to_local(last, tz).date()
+        )
         sections = [
             (self.env._("New"), [line(shift) for shift in items["new"]]),
             (
@@ -324,14 +330,16 @@ class PlanningSending(models.Model):
     @api.model
     def _send_mail(self, email, subject, body):
         """In the queue, so that a mail server that is slow or down does not stop anything."""
-        company = self.company_id or self.env.company
+        company, user = self.company_id or self.env.company, self.env.user
+        # Who does something with a link is nobody to answer.
+        sender = not user._is_public() and user.email_formatted
         self.env["mail.mail"].sudo().create(
             {
                 "subject": subject,
                 "body_html": body,
                 "email_to": email,
-                "email_from": company.email_formatted or self.env.user.email_formatted,
-                "reply_to": self.env.user.email_formatted or company.email_formatted,
+                "email_from": company.email_formatted or sender,
+                "reply_to": sender or company.email_formatted,
                 "auto_delete": True,
             }
         )

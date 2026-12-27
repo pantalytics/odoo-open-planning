@@ -36,8 +36,8 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
     };
     const company = (await admin.call("res.users", "read", [[(await admin.call("res.users", "search", [[["login", "=", "admin"]]]))[0]], ["company_id"]]))[0].company_id[0];
     const setting = (values) => admin.call("res.company", "write", [[company], values]);
-    const before = (await admin.call("res.company", "read", [[company], ["pan_planning_change", "pan_planning_links", "pan_planning_open_all"]]))[0];
-    await setting({pan_planning_change: "swap", pan_planning_links: true, pan_planning_open_all: false});
+    const before = (await admin.call("res.company", "read", [[company], ["pan_planning_change", "pan_planning_links", "pan_planning_link_act", "pan_planning_feed", "pan_planning_open_all"]]))[0];
+    await setting({pan_planning_change: "swap", pan_planning_links: true, pan_planning_link_act: true, pan_planning_feed: true, pan_planning_open_all: false});
     const calendar = await admin.create("resource.calendar", {name: `40 hours ${RUN}`, tz: "Europe/Amsterdam"});
     const role = await admin.create("pan.planning.role", {name: `Bar ${RUN}`, color: 4});
     const me = await user("Planner", "pan_planning.group_planner", "sales_team.group_sale_salesman", "project.group_project_user", "hr_timesheet.group_hr_timesheet_approver");
@@ -488,6 +488,53 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await shot("my-schedule-task-390", phone);
         return (button.includes("08:00") && text.includes(`Roof ${RUN}`) && clean() === true && clean(phone)) || [button, text];
     });
+    await check("E60", "Anna puts her schedule in her own calendar app, and it follows what is published", async () => {
+        await phone.go("odoo/my-schedule");
+        await phone.page.locator("button[name=action_add_to_calendar]").first().tap();
+        await phone.dialog().locator("[name=url]").waitFor();
+        await shot("add-to-calendar-390", phone);
+        const address = await phone.dialog().locator("[name=url]").innerText();
+        const path = new URL(address.match(/http\S+\.ics/)[0]).pathname;
+        const read = async () => (await fetch(BASE + path)).text();
+        const before = (await read()).split("BEGIN:VEVENT").length - 1;
+        const more = await planner.create(SHIFT, {resource_id: people.Anna, role_id: role, start: at(5, 8), stop: at(5, 17), note: "For the app"});
+        const quiet = (await read()).includes("For the app");
+        const send = await planner.create("pan.planning.publish", {shift_ids: [[6, 0, [more]]]});
+        await planner.call("pan.planning.publish", "action_publish", [[send]]);
+        const told = (await read()).includes("For the app");
+        await phone.dialog().locator("button[name=action_withdraw]").tap();
+        await phone.page.getByRole("button", {name: "Ok", exact: true}).tap();
+        await phone.settle(600);
+        const after = (await fetch(BASE + path)).status;
+        return same([before > 0, quiet, told, after, clean(phone)], [true, false, true, 404, true]);
+    });
+    await check("E61", "Tom, who has no login and no JavaScript, takes a shift and asks to swap it", async () => {
+        const tom = await admin.create("hr.employee", {
+            name: `Tom ${RUN}`, work_email: `tom-${RUN}@example.com`, resource_calendar_id: calendar, tz: "Europe/Amsterdam",
+        });
+        const resource = (await admin.get("hr.employee", tom, "resource_id"))[0];
+        await admin.call("resource.resource", "write", [[resource], {pan_role_ids: [[6, 0, [role]]], tz: "Europe/Amsterdam"}]);
+        const free = await planner.create(SHIFT, {role_id: role, start: at(6, 8), stop: at(6, 17), note: "For Tom"});
+        const send = await planner.create("pan.planning.publish", {shift_ids: [[6, 0, [free]]]});
+        await planner.call("pan.planning.publish", "action_publish", [[send]]);
+        const link = await planner.create("pan.planning.link", {resource_id: resource});
+        const guest = await open(null, {phone: true, js: false});
+        await guest.go(new URL(await planner.get("pan.planning.link", link, "url")).pathname.slice(1));
+        await shot("schedule-link-open-390", guest);
+        const card = guest.page.locator(".o_pan_planning_shift", {hasText: "For Tom"});
+        const answer = guest.page.locator(".o_pan_planning_answer");
+        await card.locator("button", {hasText: "Take"}).tap();
+        const taken = await answer.innerText();
+        const who = (await planner.get(SHIFT, free, "resource_id"))[0];
+        await card.locator("button", {hasText: "Ask to Swap"}).tap();
+        await answer.waitFor();
+        const swap = await planner.get(SHIFT, free, "swap_requested");
+        await card.locator("button", {hasText: "Keep"}).waitFor();
+        await guest.page.locator(".o_pan_planning_calendar button").first().tap();
+        await guest.page.locator("#pan_planning_feed").waitFor();
+        await shot("schedule-link-act-390", guest);
+        return same([taken, who === resource, swap, clean(guest)], ["This shift is yours now.", true, true, true]);
+    });
     await check("E27", "the menus and the public page speak Dutch to who does", async () => {
         const wizard = await admin.create("base.language.install", {lang_ids: [[6, 0, await admin.call("res.lang", "search", [[["code", "=", "nl_NL"]]], {context: {active_test: false}})]], overwrite: true});
         await admin.call("base.language.install", "lang_install", [[wizard]]);
@@ -515,7 +562,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
     const employees = await admin.call("hr.employee", "search", [[["name", "ilike", RUN]]]);
     await admin.call("hr.employee", "action_archive", [employees]);
     await admin.call("pan.planning.role", "action_archive", [[role]]);
-    await setting({pan_planning_change: before.pan_planning_change, pan_planning_links: before.pan_planning_links, pan_planning_open_all: before.pan_planning_open_all});
+    await setting({pan_planning_change: before.pan_planning_change, pan_planning_links: before.pan_planning_links, pan_planning_link_act: before.pan_planning_link_act, pan_planning_feed: before.pan_planning_feed, pan_planning_open_all: before.pan_planning_open_all});
     await quit();
     done();
 })().catch(async (error) => {

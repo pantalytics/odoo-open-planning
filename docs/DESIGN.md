@@ -44,7 +44,8 @@ with Planning, and can be installed by hand without it.
 3. **A person or a material** (`resource.resource`), or nobody: an open shift. Allocated hours and percentage follow the working calendar.
 4. **Conflicts** (double booked, time off, outside working hours, more than the contract) are shown, never blocked, and can be filtered.
 5. **Repeats** are worked out in the resource's time zone, made ahead by a job in batches, and never twice. Changing one asks: this, or this and later.
-6. **Links** to a schedule for somebody without a login are off by default, end by themselves and can be withdrawn.
+6. **Links** to a schedule for somebody without a login are off by default, end by themselves and can be withdrawn. What can be done there is a
+   setting of its own, off too. So is the **calendar feed**, an address for a calendar app.
 7. **Rights:** user sees own and published, planner plans their company, manager sets up. Nobody files anything in another's name; a note for the
    planner is not readable by others. Proven over RPC, not only on the screen.
 8. Copy week, publish and repeat are safe against a double click and two tabs.
@@ -72,6 +73,14 @@ The simplest that a small company expects. Changing one is a change to this list
 | Mail | In the queue, one per person, deleted once sent. The list Sent keeps who got how many new, changed and cancelled |
 | Somebody who leaves | Archiving keeps past shifts, coming ones become open drafts, links stop; they get no mail. Who takes over a shift of a repeat with This and later gets the whole rest of it |
 | Employees and Materials | Two lists in the settings of Planning. A new person is made in Employees, and needs the right for that |
+| Reading and acting with a link | Two settings. A link is a secret in a mail, and mails are forwarded: showing a schedule to the wrong person is one thing, giving away a shift another. Acting follows Employees Can, by the same rules and code as My Schedule, only ever by a form that is sent and never by opening an address |
+| Who acts with a link | Whoever has it, as the person it is about. Somebody of the company who is logged in as another user sees the page without buttons, so that a planner who tries a link does nothing in the name of an employee |
+| The link in the mail of Publish | Who has no login gets theirs when links are on. The one that is open serves again; a new one is made when there is none, or when it ends before the last shift in the mail (or before half the days of a new link, for a shift further ahead). A planner's own end date is never moved |
+| Mail about open shifts | To who can take them: who has a login, and with acting by a link everybody with the role |
+| Calendar feed | What My Schedule or the link shows, as it was sent, a month back and a year ahead. One address per person and company. It has no last day: a calendar app that is refused goes quiet, and nobody notices a missing shift. It ends when the person renews or withdraws it, when the employee or their user is archived or the two are taken apart, and when the company turns it off. Made with a link, also when a planner withdraws a link of that person or links are turned off; not when a link ends by itself |
+| Who sees a feed's address | Only who it is about: planners, managers and the log of Odoo do not |
+| An event in the feed | One UID per shift, also once it is deleted and until the next Publish. No SEQUENCE and no LAST-MODIFIED: the app reads the whole each time, what is gone is cancelled, and a time of change would tell that a planner is busy with a shift |
+| Outlook or Apple | Opens `webcal:`, which more apps know than `webcals:`. An app may ask over http first: the server has to send that on to https, or the address is copied by hand |
 | Language | A mail and a link are in the language of the user, else of the employee, else of the company |
 | Planned against attended | A row per person per day, by the clock of that person. A shift counts whole on the day it starts, drafts too, as in the other reports. An attendance counts whole on the day of the shift it has most time in common with, by its first 16 hours, and without a shift on the day of the check-in: a night is one night, and who forgets to check out is not there the next day |
 | Not there | No attendance for that day, once the shift has started. Who is still there is there, their hours come with the check-out. The absence that Odoo writes down itself, a second long, is nobody there |
@@ -84,7 +93,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Two planners on one shift | Who drags what somebody changed meanwhile is refused, and the timeline is read again |
 | My Schedule | Opens with cards of what is coming, on a desk too: a calendar of this week is empty for who works next week |
 | Settings | Need Odoo's own Settings right, as in every app |
-| Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
+| Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, printing |
 
 ## The timelines of other apps
 
@@ -162,7 +171,7 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | | `recurrency_id` | `repeat_id`, with `repeat_index` counted from the first shift; `first_step` of the repeat is 0 |
 | | `was_copied` | None: `copied_from_id` needs to know from which. Copy Previous Week sees that the same shift is there |
 | | `previous_template_id`, `template_reset` | None: they undo a choice on the form while it is open |
-| | `access_token` | None: old links stop. A new one is a `pan.planning.link` |
+| | `access_token` | None: old links stop. A new one is a `pan.planning.link`, a calendar address a `pan.planning.feed` |
 | | `sale_line_id`, `sale_order_id` | `sale_line_id` of `pan_planning_sale`; `sale_order_id` follows from it but is stored: fill both in SQL |
 | `planning_role` | `id`, `name`, `color`, `sequence`, `active` | `pan.planning.role`, the field with that name |
 | | `slot_properties_definition` | `shift_properties_definition` |

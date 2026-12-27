@@ -52,6 +52,7 @@ class PlanningSchedule(models.Model):
             "properties",
             "resource_id",
             "role_id",
+            "shift_number",
             "start",
             "stop",
         ],
@@ -60,6 +61,8 @@ class PlanningSchedule(models.Model):
 
     # Behind it is the shift as it is now, which is not for employees.
     shift_id = fields.Many2one("pan.planning.shift", readonly=True, groups=PLANNER)
+    # The same for a shift that was deleted.
+    shift_number = fields.Integer(readonly=True, groups=PLANNER)
     resource_id = fields.Many2one("resource.resource", "Resource", readonly=True)
     user_id = fields.Many2one("res.users", readonly=True)
     company_id = fields.Many2one("res.company", readonly=True)
@@ -95,16 +98,16 @@ class PlanningSchedule(models.Model):
         )
         return SQL(
             """
-            SELECT shift.id * 2 AS id, shift.id AS shift_id, shift.user_id, shift.swap_requested, %(names)s
+            SELECT shift.id * 2 AS id, shift.id AS shift_id, shift.id AS shift_number, shift.user_id, shift.swap_requested, %(names)s
               FROM pan_planning_shift shift
              WHERE %(is_live)s
          UNION ALL
-            SELECT shift.id * 2, shift.id, resource.user_id, shift.swap_requested, %(sent)s
+            SELECT shift.id * 2, shift.id, shift.id, resource.user_id, shift.swap_requested, %(sent)s
               FROM pan_planning_shift shift
          LEFT JOIN resource_resource resource ON resource.id = shift.sent_resource_id
              WHERE shift.sent_start IS NOT NULL AND NOT %(is_live)s
          UNION ALL
-            SELECT gone.id * 2 + 1, NULL, resource.user_id, FALSE, %(gone)s
+            SELECT gone.id * 2 + 1, NULL, gone.shift_number, resource.user_id, FALSE, %(gone)s
               FROM pan_planning_cancelled gone
               JOIN resource_resource resource ON resource.id = gone.resource_id
             """,
@@ -133,40 +136,55 @@ class PlanningSchedule(models.Model):
     @api.depends_context("uid")
     @api.depends("start", "resource_id", "role_id", "swap_requested", "company_id")
     def _compute_employee_can(self):
-        """What the planner is changing right now can wait until it is published."""
+        for company, rows in self.grouped("company_id").items():
+            can = rows._get_can(self._get_my_resource(company))
+            for row in rows:
+                row.is_mine = row.user_id == self.env.user
+                for name in ("can_take", "can_swap", "can_give_back"):
+                    row[name] = can[row][name]
+
+    def _get_can(self, me):
+        """What ``me``, a resource or nobody, can do with each row: ``{row: {"can_take": True, ...}}``.
+
+        What the planner is changing right now can wait until it is published.
+        """
         now = fields.Datetime.now()
-        mine = {
-            company: rows[0]._get_my_resource()
-            for company, rows in self.grouped("company_id").items()
-        }
+        can = {}
         for row in self:
-            me, company, shift = (
-                mine[row.company_id],
-                row.company_id.sudo(),
-                row.sudo().shift_id,
-            )
-            row.is_mine = row.user_id == self.env.user
-            is_mine = bool(me) and row.resource_id == me
+            company, shift = row.company_id.sudo(), row.sudo().shift_id
+            # Somebody of no company can work for more than one.
+            is_ours = bool(me) and me.company_id.id in (False, company.id)
+            is_mine = is_ours and row.resource_id == me
             is_coming = (
                 shift.state == "published" and not shift.to_resend and row.start > now
             )
             is_free = not row.resource_id or row.swap_requested
-            row.can_take = bool(
-                me and is_coming and is_free and not is_mine and shift._fits(me)
-            )
             in_time = is_coming and row.start - now >= timedelta(
                 days=max(company.pan_planning_change_days, 0)
             )
-            row.can_swap = bool(
-                is_mine and in_time and company.pan_planning_change == "swap"
-            )
-            row.can_give_back = bool(
-                is_mine and in_time and company.pan_planning_change == "give_back"
-            )
+            can[row] = {
+                "can_take": bool(
+                    is_ours
+                    and is_coming
+                    and is_free
+                    and not is_mine
+                    and shift._fits(me)
+                ),
+                "can_swap": bool(
+                    is_mine and in_time and company.pan_planning_change == "swap"
+                ),
+                "can_give_back": bool(
+                    is_mine and in_time and company.pan_planning_change == "give_back"
+                ),
+                "can_keep": bool(
+                    is_mine and shift.swap_requested and shift.resource_id == me
+                ),
+            }
+        return can
 
-    def _get_my_resource(self):
-        """The resource of the user in the company of the shift."""
-        self.ensure_one()
+    @api.model
+    def _get_my_resource(self, company):
+        """The resource of the user in a company."""
         resources = (
             self.env["resource.resource"]
             .sudo()
@@ -174,36 +192,55 @@ class PlanningSchedule(models.Model):
                 [
                     ("user_id", "=", self.env.uid),
                     ("resource_type", "=", "user"),
-                    ("company_id", "=", self.company_id.id),
+                    ("company_id", "=", company.id),
                 ]
             )
         )
         return resources.filtered("employee_id")[:1] or resources[:1]
 
-    def _claim_mine(self, name, refusal):
-        """Lock the shift and look again, as somebody else may have been first.
-
-        :return: the shift, with all rights
-        """
+    def _get_me(self):
+        """Who asks, by their login; they have to see the shift."""
         self.ensure_one()
         if not self.env.user._is_internal():
             raise AccessError(self.env._("Only employees have shifts."))
         if not self.exists() or not self.has_access("read"):
             # Often one a colleague took a moment ago: say that, in words for people.
             raise AccessError(self.env._("This shift is not free any more."))
-        shift = self.sudo().shift_id
-        shift._claim()
-        self.invalidate_recordset()
-        if not shift or not self.exists() or not self[name]:
-            raise UserError(refusal)
-        return shift
+        return self._get_my_resource(self.company_id)
 
     def action_take(self):
         """Take an open shift, or one a colleague wants to swap."""
+        return self._take(self._get_me())
+
+    def action_ask_swap(self):
+        return self._ask_swap(self._get_me())
+
+    def action_keep(self):
+        """Take back the question to swap."""
+        return self._keep(self._get_me())
+
+    def action_give_back(self):
+        return self._give_back(self._get_me())
+
+    # The same for who comes with a link instead of a login. It is up to the caller that ``me`` is who asks.
+
+    def _claim_mine(self, me, name, refusal):
+        """Lock the shift and look again, as somebody else may have been first.
+
+        :return: the shift, with all rights
+        """
+        self.ensure_one()
+        shift = self.sudo().shift_id
+        shift._claim()
+        self.invalidate_recordset()
+        if not shift or not self.exists() or not self._get_can(me)[self][name]:
+            raise UserError(refusal)
+        return shift
+
+    def _take(self, me):
         shift = self._claim_mine(
-            "can_take", self.env._("This shift is not free any more.")
+            me, "can_take", self.env._("This shift is not free any more.")
         )
-        me = self._get_my_resource()
         # Two shifts taken in two tabs at once: the second one waits here, and sees the first.
         self.env.cr.execute(
             "UPDATE resource_resource SET id = id WHERE id = %s", [me.id]
@@ -234,33 +271,58 @@ class PlanningSchedule(models.Model):
         )
         if giver:
             shift._mail_taken(giver, me)
-        shift._tell_planner("take", me.name)
+        shift._tell_planner("take", me)
         return True
 
-    def action_ask_swap(self):
+    def _ask_swap(self, me):
         shift = self._claim_mine(
-            "can_swap", self.env._("You cannot swap this shift any more.")
+            me, "can_swap", self.env._("You cannot swap this shift any more.")
         )
         shift._write_shifts({"swap_requested": True, "to_resend": False})
-        shift._tell_planner("swap", shift.resource_id.name)
+        shift._tell_planner("swap", me)
         return True
 
-    def action_keep(self):
-        """Take back the question to swap."""
-        refusal = self.env._("This shift is not yours any more.")
-        shift = self._claim_mine("is_mine", refusal)
-        if not shift.swap_requested or shift.resource_id != self.resource_id:
-            raise UserError(refusal)
+    def _keep(self, me):
+        shift = self._claim_mine(
+            me, "can_keep", self.env._("This shift is not yours any more.")
+        )
         shift._write_shifts({"swap_requested": False})
         return True
 
-    def action_give_back(self):
+    def _give_back(self, me):
         shift = self._claim_mine(
-            "can_give_back", self.env._("You cannot give back this shift any more.")
+            me, "can_give_back", self.env._("You cannot give back this shift any more.")
         )
-        giver = shift.resource_id
         shift._write_shifts(
             {"resource_id": False, "role_id": shift.role_id.id, "to_resend": False}
         )
-        shift._tell_planner("give_back", giver.name)
+        shift._tell_planner("give_back", me)
         return True
+
+    # The button for the calendar app.
+
+    def action_add_to_calendar(self):
+        """The private address for a calendar app, of who asks."""
+        user, company = self.env.user, self.env.company
+        if not user._is_internal():
+            raise AccessError(self.env._("Only employees have shifts."))
+        me = self._get_my_resource(company)
+        if not me:
+            raise UserError(
+                self.env._("You are not an employee of %s.", company.display_name)
+            )
+        feed = self.env["pan.planning.feed"]._get_or_make(me, company, user)
+        return feed.sudo(False)._open()
+
+    @api.model
+    def _get_view_cache_key(self, view_id=None, view_type="form", **options):
+        key = super()._get_view_cache_key(view_id, view_type, **options)
+        return (*key, self.env.company.pan_planning_feed)
+
+    @api.model
+    def _get_view(self, view_id=None, view_type="form", **options):
+        arch, view = super()._get_view(view_id, view_type, **options)
+        if not self.env.company.pan_planning_feed:
+            for button in arch.xpath("//button[@name='action_add_to_calendar']"):
+                button.getparent().remove(button)
+        return arch, view

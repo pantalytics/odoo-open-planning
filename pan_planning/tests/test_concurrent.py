@@ -224,6 +224,52 @@ class TestConcurrent(BaseCase):
         results = self.together(*((self.user_ids[0], take) for take in takes))
         self.assertEqual(sum(result is True for result in results), 1, results)
 
+    def test_with_a_link_and_with_a_login(self):
+        """One person by their link, the other by their login: the shift goes to one of them."""
+        with self.transaction() as env:
+            env["res.company"].browse(self.company_id).write(
+                {"pan_planning_links": True, "pan_planning_link_act": True}
+            )
+            values = {"resource_id": self.resource_ids[0]}
+            link_id = env["pan.planning.link"].create(values).id
+            nobody = env.ref("base.public_user").id
+        ids = self.make_shifts(resource_id=False, state="published")
+        other = self.make_shifts(resource_id=False, state="published")
+
+        def by_link(row):
+            return lambda env: (
+                env["pan.planning.link"].sudo().browse(link_id)._act("take", str(row))
+            )
+
+        def by_login(row):
+            return lambda env: env["pan.planning.schedule"].browse(row).action_take()
+
+        results = self.together(
+            (nobody, by_link(ids[0] * 2)), (self.user_ids[1], by_login(ids[0] * 2))
+        )
+        self.assertEqual(sum(result is True for result in results), 1, results)
+        self.assertEqual(
+            sum("not free any more" in str(result) for result in results), 1, results
+        )
+        with self.transaction() as env:
+            env["pan.planning.shift"].browse(ids).unlink()
+        more = self.make_shifts(resource_id=False, state="published")
+        results = self.together(
+            *((nobody, by_link(row * 2)) for row in (*other, *more))
+        )
+        self.assertEqual(sum(result is True for result in results), 1, results)
+
+    def test_two_taps_on_add_to_my_calendar(self):
+        with self.transaction() as env:
+            env["res.company"].browse(self.company_id).pan_planning_feed = True
+
+        def add(env):
+            return env["pan.planning.schedule"].action_add_to_calendar()["res_id"]
+
+        first, second = self.together(*((self.user_ids[0], add) for __ in range(2)))
+        self.assertIsInstance(first, int)
+        self.assertEqual(first, second)
+
     def test_two_runs_of_the_job(self):
         self.make_shifts(is_repeated=True, repeat_unit="day")
         with self.transaction() as env:

@@ -55,6 +55,11 @@
         <field name="model_id" ref="model_pan_planning_link" />
         <field name="domain_force">[("company_id", "in", company_ids)]</field>
     </record>
+    <record id="rule_feed_own" model="ir.rule">
+        <field name="name">Calendar feeds: only one's own, for planners too</field>
+        <field name="model_id" ref="model_pan_planning_feed" />
+        <field name="domain_force">[("user_id", "=", user.id)]</field>
+    </record>
     <record id="rule_hours_report_company" model="ir.rule">
         <field name="name">Hours: companies of the user</field>
         <field name="model_id" ref="model_pan_planning_hours_report" />

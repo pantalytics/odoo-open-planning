@@ -45,7 +45,9 @@ These do too, and also work without Planning: install the one you want.
 - **Copy Previous Week** in one click. **Repeats** by day, week, month or year keep their time over the clock change.
 - **Publish**: people see nothing new until then, and get one mail with what is new, changed and cancelled.
 - **Open shifts** can be taken by who has the role. Swapping and giving back only when the company allows it.
-- **Links** to a schedule for who has no login: off by default, and they end by themselves.
+- **Links** to a schedule for who has no login: off by default, and they end by themselves. Taking and swapping shifts there is a
+  setting of its own.
+- **Calendar feed**: a private address (iCalendar) with somebody's own shifts, for a calendar app that can subscribe to one.
 - **Reports**: hours by person, role and week, and against the contract. With Attendances: who was planned and not
   there, and who was there and not planned.
 
