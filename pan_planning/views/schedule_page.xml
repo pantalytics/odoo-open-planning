@@ -2,6 +2,62 @@
 <!-- Copyright 2026 Pantalytics B.V.
      License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
 <odoo>
+    <template id="schedule_page_form">
+        <form t-att-action="action" method="post" t-att-class="form_class or 'd-inline'">
+            <input type="hidden" name="csrf_token" t-att-value="csrf" />
+            <input t-if="shift" type="hidden" name="shift" t-att-value="shift['id']" />
+            <button type="submit" t-att-class="'btn ' + (button_class or 'btn-secondary')"><t t-out="0" /></button>
+        </form>
+    </template>
+
+    <template id="schedule_page_shift">
+        <div class="card mb-2 o_pan_planning_shift">
+            <div class="card-body py-2">
+                <div class="fw-bold" t-out="shift['times']" />
+                <div t-if="shift['of']" t-out="shift['of']" />
+                <div t-if="shift['role']" t-out="shift['role']" />
+                <div t-if="shift['note']" class="text-muted text-break" style="white-space: pre-line;" t-out="shift['note']" />
+                <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-1">
+                    <span t-if="shift['swap']" class="badge text-bg-warning me-auto">Swap Asked</span>
+                    <t t-if="shift['can_take']" t-call="pan_planning.schedule_page_form">
+                        <t t-set="action" t-value="path + '/take'" />
+                        <t t-set="button_class" t-value="'btn-primary'" />Take</t>
+                    <t t-if="shift['can_swap'] and not shift['swap']" t-call="pan_planning.schedule_page_form">
+                        <t t-set="action" t-value="path + '/swap'" />Ask to Swap</t>
+                    <t t-if="shift['can_keep']" t-call="pan_planning.schedule_page_form">
+                        <t t-set="action" t-value="path + '/keep'" />Keep</t>
+                    <details t-if="shift['can_give_back']" class="text-end">
+                        <summary class="btn btn-secondary">Give Back</summary>
+                        <div class="my-2">Give back this shift?</div>
+                        <t t-call="pan_planning.schedule_page_form">
+                            <t t-set="action" t-value="path + '/give_back'" />
+                            <t t-set="button_class" t-value="'btn-primary'" />Give Back</t>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="schedule_page_calendar">
+        <div class="my-3 o_pan_planning_calendar">
+            <t t-if="not feed" t-call="pan_planning.schedule_page_form">
+                <t t-set="action" t-value="path + '/calendar/add'" />Add to My Calendar</t>
+            <details t-else="" t-att-open="feed_open or None">
+                <summary class="btn btn-secondary">Add to My Calendar</summary>
+                <div class="d-flex flex-wrap gap-2 my-3">
+                    <a class="btn btn-primary" t-att-href="feed.google_url" target="_blank" rel="noreferrer noopener">Google Calendar</a>
+                    <a class="btn btn-primary" t-att-href="feed.webcal_url">Outlook or Apple</a>
+                </div>
+                <label class="form-label" for="pan_planning_feed">Private Address</label>
+                <input id="pan_planning_feed" class="form-control mb-3" type="text" readonly="readonly" t-att-value="feed.url" />
+                <t t-call="pan_planning.schedule_page_form">
+                    <t t-set="action" t-value="path + '/calendar/renew'" />Renew</t>
+                <t t-call="pan_planning.schedule_page_form">
+                    <t t-set="action" t-value="path + '/calendar/withdraw'" />Withdraw</t>
+            </details>
+        </div>
+    </template>
+
     <template id="schedule_page">
         <t t-call="web.frontend_layout">
             <t t-set="title">Schedule</t>
@@ -10,19 +66,19 @@
             <main class="container py-4" style="max-width: 640px;">
                 <h1 class="h3 mb-0" t-out="name" />
                 <p class="text-muted"><t t-out="company.name" />, <t t-out="tz" /></p>
+                <div t-if="answer" role="status" t-attf-class="alert o_pan_planning_answer #{'alert-success' if answer[0] else 'alert-danger'}" t-out="answer[1]" />
+                <t t-if="has_feed" t-call="pan_planning.schedule_page_calendar" />
                 <p t-if="not shifts" class="o_pan_planning_empty">No shifts</p>
                 <t t-set="last_week" t-value="0" />
                 <t t-foreach="shifts" t-as="shift">
                     <h2 t-if="shift['week'] != last_week" class="h6 text-muted mt-4">Week <t t-out="shift['week']" /></h2>
                     <t t-set="last_week" t-value="shift['week']" />
-                    <div class="card mb-2 o_pan_planning_shift">
-                        <div class="card-body py-2">
-                            <div class="fw-bold" t-out="shift['times']" />
-                            <div t-if="shift['role']" t-out="shift['role']" />
-                            <div t-if="shift['note']" class="text-muted" style="white-space: pre-line;" t-out="shift['note']" />
-                        </div>
-                    </div>
+                    <t t-call="pan_planning.schedule_page_shift" />
                 </t>
+                <section t-if="offered" class="o_pan_planning_open">
+                    <h2 class="h4 mt-5">Open Shifts</h2>
+                    <t t-foreach="offered" t-as="shift" t-call="pan_planning.schedule_page_shift" />
+                </section>
             </main>
         </t>
     </template>

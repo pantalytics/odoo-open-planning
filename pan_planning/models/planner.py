@@ -29,14 +29,14 @@ class PlanningShift(models.Model):
             lambda user: user.active and self.company_id in user.company_ids
         )
 
-    def _tell_planner(self, what, name):
+    def _tell_planner(self, what, person):
         """Tell the planner in Odoo, or by mail for who has notifications by mail."""
         self.ensure_one()
         for user in self._get_planners():
             shift = self.with_context(lang=user.lang)
             tz = user.tz or self._get_tz()
             values = {
-                "name": name,
+                "name": person.name,
                 "times": get_times(shift.env, self.start, self.stop, tz, user.lang),
             }
             text = {
@@ -48,17 +48,18 @@ class PlanningShift(models.Model):
                     "%(name)s gave back the shift of %(times)s", **values
                 ),
             }[what]
-            self._notify_planner(user, text)
+            self._notify_planner(user, text, person._pan_get_partner(self.company_id))
 
-    def _notify_planner(self, user, text):
+    def _notify_planner(self, user, text, author=None):
         """With the shift to open. Who does it themselves is not told."""
         self.ensure_one()
-        if user != self.env.user:
+        author = author or self.env.user.partner_id
+        if user.partner_id != author:
             self.env["mail.thread"].with_context(lang=user.lang).message_notify(
                 subject=text,
                 body=plaintext2html(text),
                 partner_ids=user.partner_id.ids,
-                author_id=self.env.user.partner_id.id,
+                author_id=author.id,
                 email_from=self.company_id.email_formatted
                 or self.env.user.email_formatted,
                 model=self._name,
@@ -91,7 +92,7 @@ class PlanningShift(models.Model):
                 "company": self.company_id,
                 "sections": [(shift.env._("Taken by %s", taker.name), [line])],
                 "note": False,
-                "url": f"{self.get_base_url()}/odoo/my-schedule",
+                "url": giver._pan_get_schedule_url(self.company_id),
             },
             lang=lang,
         )

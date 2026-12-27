@@ -24,3 +24,9 @@ class ResConfigSettings(models.TransientModel):
     pan_planning_link_days = fields.Integer(
         related="company_id.pan_planning_link_days", readonly=False
     )
+    pan_planning_link_act = fields.Boolean(
+        related="company_id.pan_planning_link_act", readonly=False
+    )
+    pan_planning_feed = fields.Boolean(
+        related="company_id.pan_planning_feed", readonly=False
+    )

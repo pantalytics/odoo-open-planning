@@ -10,6 +10,7 @@ access_sending_planner,sending planner,model_pan_planning_sending,group_planner,
 access_sending_line_planner,sending line planner,model_pan_planning_sending_line,group_planner,1,0,0,0
 access_cancelled_planner,cancelled planner,model_pan_planning_cancelled,group_planner,1,0,0,0
 access_link_planner,link planner,model_pan_planning_link,group_planner,1,1,1,1
+access_feed_user,feed user,model_pan_planning_feed,base.group_user,1,0,0,0
 access_publish_planner,publish planner,model_pan_planning_publish,group_planner,1,1,1,1
 access_hours_report_planner,hours report planner,model_pan_planning_hours_report,group_planner,1,0,0,0
 access_resource_manager,resource manager,resource.model_resource_resource,group_manager,1,1,1,0

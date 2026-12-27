@@ -58,3 +58,5 @@ class PlanningCancelled(models.Model):
     note = fields.Text()
     allocated_hours = fields.Float("Hours")
     properties = fields.Json()
+    # Of the shift that is gone, for a calendar app that knows it by that.
+    shift_number = fields.Integer()

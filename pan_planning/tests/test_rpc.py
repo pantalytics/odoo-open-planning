@@ -214,6 +214,10 @@ class TestRpc(HttpCase):
             "action_give_back",
         ):
             self.assertEqual(self.seen("portal", name, self.free), "AccessError")
+        for name in ("_take", "_ask_swap", "_keep", "_give_back"):
+            self.assertEqual(
+                self.seen("ann", name, self.bobs, self.people["bob"].id), "AccessError"
+            )
         self.assertIs(self.seen("ann", "action_take", self.free), True)
         self.assertEqual(self.free.resource_id, self.people["ann"])
         self.assertEqual(
@@ -223,3 +227,32 @@ class TestRpc(HttpCase):
         self.assertEqual(self.seen("bob", "action_ask_swap", self.mine), "UserError")
         self.assertEqual(self.seen("bob", "action_keep", self.mine), "UserError")
         self.assertEqual(self.mine.resource_id, self.people["ann"])
+
+    def test_the_calendar_address_is_only_ones_own(self):
+        feed = "pan.planning.feed"
+        self.assertEqual(
+            self.seen("ann", "action_add_to_calendar", None, []), "UserError"
+        )
+        self.env.company.pan_planning_feed = True
+        self.assertEqual(
+            self.seen("portal", "action_add_to_calendar", None, []), "AccessError"
+        )
+        mine = self.seen("ann", "action_add_to_calendar", None, [])["res_id"]
+        self.assertTrue(self.call("ann", feed, "read", [mine], ["url"])[0]["url"])
+        self.assertEqual(self.call("bob", feed, "search_read", [], ["url"]), [])
+        for login in ("bob", "portal"):
+            for name in (
+                "action_google",
+                "action_other_app",
+                "action_renew",
+                "action_withdraw",
+            ):
+                self.assertEqual(
+                    self.call(login, feed, name, [mine]), "AccessError", name
+                )
+        values = {"resource_id": self.people["bob"].id}
+        self.assertEqual(self.call("ann", feed, "create", [values]), "AccessError")
+        self.assertEqual(self.call("ann", feed, "unlink", [mine]), "AccessError")
+        for name in ("_get_or_make", "_get_by_token", "_get_calendar"):
+            self.assertEqual(self.call("ann", feed, name, [mine]), "AccessError")
+        self.assertTrue(self.call("ann", feed, "action_renew", [mine])["res_id"])

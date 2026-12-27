@@ -16,6 +16,7 @@
                         <setting string="Schedule Links" company_dependent="1" help="For somebody who has no login">
                             <field name="pan_planning_links" />
                             <div class="mt-2" invisible="not pan_planning_links">Ends after <field name="pan_planning_link_days" class="oe_inline o_input_3ch" /> days</div>
+                            <div class="mt-2" invisible="not pan_planning_links"><field name="pan_planning_link_act" class="oe_inline" /><label for="pan_planning_link_act" string="Can take and swap shifts there" /></div>
                         </setting>
                     </block>
                     <block title="Employees" name="pan_planning_employees">
@@ -25,6 +26,9 @@
                         <setting string="Employees Can" company_dependent="1">
                             <field name="pan_planning_change" widget="radio" class="mt-2" />
                             <div class="mt-2" invisible="pan_planning_change == 'no'">Until <field name="pan_planning_change_days" class="oe_inline o_input_2ch" /> days before</div>
+                        </setting>
+                        <setting string="Calendar Feed" company_dependent="1" help="Employees see their shifts in Google Calendar, Outlook or Apple Calendar">
+                            <field name="pan_planning_feed" />
                         </setting>
                     </block>
                 </app>

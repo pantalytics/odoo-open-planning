@@ -167,8 +167,8 @@ class PlanningShift(models.Model):
         names = SQL(", ").join(SQL.identifier(name) for name in self._get_told_fields())
         self.env.execute_query(
             SQL(
-                """INSERT INTO pan_planning_cancelled (%(names)s, create_uid, write_uid, create_date, write_date)
-                   SELECT %(names)s, %(uid)s, %(uid)s, now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
+                """INSERT INTO pan_planning_cancelled (%(names)s, shift_number, create_uid, write_uid, create_date, write_date)
+                   SELECT %(names)s, shift_number, %(uid)s, %(uid)s, now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
                      FROM %(schedule)s AS schedule
                     WHERE shift_id IN %(ids)s AND resource_id IS NOT NULL AND stop > %(now)s
                 RETURNING id""",
