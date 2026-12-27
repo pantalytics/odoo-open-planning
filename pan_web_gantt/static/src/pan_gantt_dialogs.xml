@@ -67,7 +67,7 @@
                     </button>
                 </span>
             </div>
-            <button t-if="props.canCreate" class="btn btn-primary o_pan_gantt_add" t-on-click="() => this.onAdd()" t-ref="addButton">New</button>
+            <button t-if="props.newCount" class="btn btn-primary o_pan_gantt_add" t-on-click="() => this.onAdd()" t-ref="addButton">New (<t t-esc="props.newCount"/>)</button>
             <button t-foreach="props.buttons" t-as="button" t-key="button.id" type="button" class="btn btn-secondary" t-att-name="button.clickParams.name" t-att-title="button.title" t-on-click="() => props.onButton(button)" t-esc="button.string"/>
             <button t-if="props.canDelete" class="btn btn-secondary o_pan_gantt_delete_selected" t-on-click="() => props.reactive.onDelete()">Delete</button>
         </div>

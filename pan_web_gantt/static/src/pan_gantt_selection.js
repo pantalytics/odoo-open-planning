@@ -27,7 +27,7 @@ export class PanGanttSelection extends MultiSelectionButtons {
     static props = {
         ...MultiSelectionButtons.props,
         count: Number,
-        canCreate: Boolean,
+        newCount: Number, // days selected: how many New makes
         canDelete: Boolean,
         times: Array, // hours a day starts and stops at, until somebody chose others
         buttons: Array,

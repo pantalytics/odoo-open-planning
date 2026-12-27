@@ -12,8 +12,8 @@ export function usePrinting(state) {
     const { scheduler } = useComponent().__owl__.app;
     const set = async (isPrinting) => {
         state.isPrinting = isPrinting;
-        // A few steps, all before the browser goes on: the change is noticed, then rendered, then put on the page.
-        for (let step = 0; step < 8; step++) {
+        // Some steps, all before the browser goes on: the change is noticed, then rendered, then put on the page.
+        for (let step = 0; step < 40; step++) {
             await Promise.resolve();
             scheduler.processTasks();
         }
