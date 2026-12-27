@@ -88,6 +88,11 @@ export class PanGanttData extends Model {
         if (!this.date) {
             const { initial_date } = context || {};
             this.date = initial_date ? deserializeDateTime(initial_date) : DateTime.local();
+            if (initial_date && this.scale === "period") {
+                // The days kept from last time are of something else.
+                this.scale = this.meta.scale;
+                this.range = null;
+            }
         }
         for (const key of ["scale", "range", "date"]) {
             if (params[key]) {
@@ -115,12 +120,15 @@ export class PanGanttData extends Model {
             // Whoever asked for the last one hears when it fails.
             return this.loading.catch(() => {});
         }
+        const isChosen = Boolean(this.asked.scale);
         this.asked = {};
         // How it is drawn: a period from one day to another as the scale that fits.
         const grid = getGrid(scale, period);
         Object.assign(this, { scale, range, date, period, grid, groupBy, server: data });
-        const days = scale === "period" ? range.map((day) => day.toISODate()) : [];
-        browser.localStorage.setItem(this.storageKey, [scale, ...days].join("/"));
+        if (isChosen) {
+            const days = scale === "period" ? range.map((day) => day.toISODate()) : [];
+            browser.localStorage.setItem(this.storageKey, [scale, ...days].join("/"));
+        }
         this.columns = getColumns(grid, period);
         if (scale === "quarter") {
             for (const column of this.columns) {
@@ -219,7 +227,8 @@ export class PanGanttData extends Model {
             .filter((name) => !taken.has(name))
             .map((name) => this.formatValue(name, record.raw[name]))
             .filter(Boolean);
-        return parts.length ? parts.join(" · ") : record.raw.display_name || "";
+        // A name made of what the row says already says nothing more.
+        return parts.join(" · ") || (taken.size && this.meta.label.some((name) => taken.has(name)) ? "" : record.raw.display_name || "");
     }
 
     formatValue(name, value) {

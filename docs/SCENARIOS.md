@@ -328,3 +328,10 @@ Run on a model of the lab, not on shifts.
 | G12 | Planner | Works from right to left | Days, bars, drag and arrow keys turn around | | unit; hand in Arabic, 1440 |
 | G13 | Planner | Moves a bar with the keys and leaves the screen at once | It is saved | | unit |
 | G14 | Planner in a hurry | Presses Next, a scale, a filter or a group while the one before is still loading | Both, whichever is read first; a read that fails leaves what was there | | unit, with reads held |
+| G15 | Planner | Drags a task before one that has to stay | A message without a button says so | | unit; hand, on the project timeline, 1440 |
+| G16 | Event manager | Chooses a period of their own in one event, and opens another | The other one opens on its own first day; the period is still there elsewhere | | unit |
+| G17 | Planner | Selects several bars and drags one | All move the same, or none and a message says why; they stay selected | | unit; hand, 1440 |
+| G18 | Planner | Presses F5, or Back in the browser | The same period; from the menu today | | unit; hand, 1440 |
+| G19 | Planner | Looks at a month | The hour each bar starts, and not again what the row says | | unit; hand, 1440 and 390 |
+| G20 | Planner | Double clicks a button of the header, or of the question after a change | It runs once | | unit |
+| G21 | Planner | Cuts a bar without giving a time | Nothing is cut | | unit |

@@ -152,7 +152,40 @@ class Base(models.AbstractModel):
         self.check_access("write")
         self._pan_gantt_check_seen(seen)
         self.write(vals)
+        if self.env.context.get("pan_gantt_is_one_of_many"):
+            return True
         return self._pan_gantt_after(vals) or True
+
+    @api.model
+    def pan_gantt_write_many(self, changes):
+        """Save the drag of several records at once: all of them, or none. One message says of each what is wrong.
+
+        :param changes: ``[[id, vals, seen]]``, for each record what :meth:`pan_gantt_write` gets
+        :return: what :meth:`_pan_gantt_after` offers for all of them together, or True
+        """
+        records = self.browse(id_ for id_, __, __ in changes)
+        records.check_access("write")
+        many = records.with_context(pan_gantt_is_one_of_many=True)
+        failed = {}
+        # First whether all are as the screen showed them: writing one may change another.
+        for is_check in (True, False):
+            for record, (__, vals, seen) in zip(many, changes, strict=True):
+                try:
+                    with self.env.cr.savepoint():
+                        if is_check:
+                            record._pan_gantt_check_seen(seen)
+                        else:
+                            record.pan_gantt_write(vals, {})
+                except UserError as error:
+                    failed[record] = error.args[0]
+            if failed:
+                lines = [f"{one.display_name}: {why}" for one, why in failed.items()]
+                nothing = self.env._("Nothing is moved.")
+                raise UserError("\n".join([nothing, *lines]))
+        written = {
+            name: value for __, vals, __ in changes for name, value in vals.items()
+        }
+        return records._pan_gantt_after(written) or True
 
     def _pan_gantt_after(self, vals):
         """What may have to follow a change by hand: a drag, a resize, a new dependency, or a time for a record that
@@ -163,7 +196,7 @@ class Base(models.AbstractModel):
 
             * ``message``: what is the matter, such as "2 tasks start before this one ends."
             * ``method``: a public method of this model, called on the records when the user says yes. When it returns
-              a list of ids, those are highlighted
+              a list of ids, those are highlighted. Without it the message is shown without a button
             * ``args``: what the method gets, a list; optional
             * ``button``: the text of the button; optional, "Move Along" by default
             * ``ids``: the records the method is called on; optional, these by default

@@ -1,10 +1,10 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { describe, expect, test } from "@odoo/hoot";
-import { hover, keyDown, keyUp, pointerDown, press, queryAll, queryFirst } from "@odoo/hoot-dom";
-import { animationFrame } from "@odoo/hoot-mock";
-import { contains, mockService, onRpc } from "@web/../tests/web_test_helpers";
-import { at, bar, cells, drop, mount, server, setupShifts } from "./pan_gantt_helpers";
+import { hover, keyDown, keyUp, pointerDown, press, queryAll, queryFirst, queryRect } from "@odoo/hoot-dom";
+import { advanceTime, animationFrame } from "@odoo/hoot-mock";
+import { contains, makeServerError, mockService, onRpc } from "@web/../tests/web_test_helpers";
+import { at, bar, cells, dragTo, drop, mount, server, setupShifts } from "./pan_gantt_helpers";
 
 setupShifts();
 describe.current.tags("desktop");
@@ -156,4 +156,95 @@ test("a series asks what the delete is for", async () => {
     await contains(".modal .o_pan_gantt_choose").click();
     expect.verifySteps([[[1, 2], "later"]]);
     expect(server.loads).toHaveLength(2);
+});
+
+async function selectBars(...ids) {
+    for (const id of ids) {
+        await contains(bar(id)).click({ ctrlKey: true });
+    }
+}
+
+const stepMany = (answer = true) =>
+    onRpc("shift", "pan_gantt_write_many", function ({ args: [changes] }) {
+        expect.step(changes.map(([id, vals]) => [id, vals]));
+        for (const [id, { scope, ...vals }] of changes) {
+            this.env.shift.write([id], vals);
+        }
+        return answer;
+    });
+const day = (day, times) => ({ start: `2026-12-${day} ${times[0]}:00:00`, stop: `2026-12-${day} ${times[1]}:00:00` });
+
+test("a drag of one that is selected moves all of them, in one go, and they stay selected", async () => {
+    stepMany({ message: "1 start too early", method: "move_along" });
+    onRpc("shift", "move_along", ({ args }) => {
+        expect.step(args);
+        return false;
+    });
+    await mount(`ask="scope" ask_if="id == 3"`);
+    await selectBars(1, 3);
+    await dragTo(bar(1), at(1, 0.5), 1, 2.5);
+    await drop(1, 2.5);
+    await animationFrame();
+    // Of a series only the one that is selected.
+    expect.verifySteps([[[1, day(23, ["08", "16"])], [3, { ...day(24, ["08", "16"]), scope: "this" }]]]);
+    expect(selected()).toEqual([1, 3]);
+    await contains(".o_notification_buttons button").click();
+    expect.verifySteps([[[1, 3]]]);
+});
+
+test("selected in one row they go to another one together", async () => {
+    stepMany();
+    await mount();
+    await selectBars(1, 2);
+    await dragTo(bar(1), at(1, 0.5), 2, 0.5);
+    await drop(2, 0.5);
+    await animationFrame();
+    expect.verifySteps([[[1, { worker_id: 2 }], [2, { worker_id: 2 }]]]);
+});
+
+test("nothing moves when one of them cannot, or from several rows to one", async () => {
+    stepMany();
+    await mount(`readonly="id == 2"`);
+    await selectBars(1, 2);
+    await dragTo(bar(1), at(1, 0.5), 1, 1.5);
+    await drop(1, 1.5);
+    await animationFrame();
+    expect(".o_notification:last").toHaveText(/1 of the 2 records cannot be moved/);
+    await selectBars(2, 3);
+    await dragTo(bar(1), at(1, 0.5), 3, 0.5);
+    await drop(3, 0.5);
+    await animationFrame();
+    expect(".o_notification:last").toHaveText(/Records of several rows can only move in time/);
+    expect(selected()).toEqual([1, 3]);
+    expect.verifySteps([]);
+});
+
+test("a refused move puts all of them back", async () => {
+    expect.errors(1);
+    onRpc("shift", "pan_gantt_write_many", () => {
+        throw makeServerError({ message: "Nothing is moved." });
+    });
+    await mount();
+    const before = queryRect(bar(3)).left;
+    await selectBars(1, 3);
+    await dragTo(bar(1), at(1, 0.5), 1, 2.5);
+    await drop(1, 2.5);
+    await animationFrame();
+    await animationFrame();
+    expect.verifyErrors([/Nothing is moved/]);
+    expect(queryRect(bar(3)).left).toBe(before);
+    expect(selected()).toEqual([1, 3]);
+});
+
+test("a longer one that is selected is made longer by itself", async () => {
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args[0]));
+    stepMany();
+    await mount();
+    await selectBars(1, 3);
+    queryFirst(bar(1)).focus();
+    await keyDown("Shift");
+    await press("ArrowRight");
+    await keyUp("Shift");
+    await advanceTime(1000);
+    expect.verifySteps([[1]]);
 });

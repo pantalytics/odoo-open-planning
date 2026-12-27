@@ -39,7 +39,7 @@ not stored or a missing date is an error, not an empty screen.
 | `scales` | Which of `day,week,month,quarter,year,period`. A quarter shows the whole weeks it is in. `period` is from one day to another, as the user chooses, two years at most | all |
 | `default_scale` | The scale it opens with, any but `period`. After that a browser opens a view with the scale somebody used last, and with the days of their own period | the first of `scales` |
 | `label_fields` | Fields for the text on a bar, in this order; the field of the row itself is left out. Its old name `label` still works, but Odoo gives that one to translators, and a translated name breaks the view | the name |
-| `show_time` | The hours before the text | no |
+| `show_time` | The hours before the text; in a month the hour it starts | no |
 | `color` | An integer field (Odoo's 0 to 11) or a many2one | |
 | `progress` | A field from 0 to 100, drawn in the bar | |
 | `capacity` | A field to add up: per row next to its name, per column below. A field with `hours` or `time` in its name reads as hours | |
@@ -97,7 +97,8 @@ Ids that are not on the screen are left out; when none is, nothing gets lighter.
 Everything on the screen comes from one call, `pan_gantt_load`, with the rights
 of the reader, a drag or resize is saved with `pan_gantt_write`, and a record chosen for
 an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile. A bar cut in two
-goes through `pan_gantt_split`.
+goes through `pan_gantt_split`. A drag of several is one call of `pan_gantt_write_many`: it calls
+`pan_gantt_write` for each, all or none, and `_pan_gantt_after` once for all of them.
 Methods to override on the model:
 
 - `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
@@ -141,7 +142,7 @@ Methods to override on the model:
   ```
 
   The method checks rights and state again, as anything a browser calls: time passed since the question. When it
-  returns a list of ids, those bars are highlighted. A `UserError` reaches the user as it is.
+  returns a list of ids, those bars are highlighted. Without a `method` the message is shown without a button. A `UserError` reaches the user as it is.
 - `_pan_gantt_split(first, second)`: cuts the record in two and returns the new one. `first` is what shortens this
   record, `{stop field: value}`; `second` is what the copy gets, `{start field: value, stop field: value}`, both as
   strings or dates that `write` takes. By default it writes `first` and then returns `self.copy(second)`. The rights
@@ -165,7 +166,7 @@ The first two, and what a search or a computed field does meanwhile, see
 
 | | Mouse | Finger | Keyboard, on a bar |
 |---|---|---|---|
-| Move | drag | rest, then drag | Ctrl + arrows |
+| Move | drag; one that is selected takes all that are selected along | rest, then drag | Ctrl + arrows |
 | Copy | Ctrl while dragging | | |
 | Resize | drag an end | | Shift + left or right |
 | Make | drag over empty time, or click | tap | Enter on a row |
@@ -180,6 +181,13 @@ The first two, and what a search or a computed field does meanwhile, see
 The scissors cut a day at a quarter of an hour, and every other scale between two
 days; there they are not on a bar within one day. The details and the key S ask
 for the moment, and take any quarter.
+
+Several bars move by the same time, or together from one row to another; from several rows only in time. When one of
+them cannot move nothing does, and the user is told. `ask` is not asked then: each gets the first option, so put the
+one that changes least first.
+
+The period stays with Back in the browser, a breadcrumb and F5. From a menu a timeline opens on today, or on
+`initial_date` of the context; the scale is remembered, a period of the user's own not where there is an `initial_date`.
 
 A step is a quarter of an hour in a day; in a week a move is by days and a
 resize by hours; in a month and a year it is days. A move by days keeps the

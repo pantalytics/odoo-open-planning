@@ -59,7 +59,7 @@
     </t>
 
     <t t-name="pan_web_gantt.HeaderButton">
-        <button type="button" class="btn text-nowrap" t-att-class="button.className || 'btn-secondary'" t-att-name="button.clickParams.name" t-att-title="button.title" t-att-data-hotkey="button.attrs['data-hotkey']" t-on-click="() => this.onButton(button)">
+        <button type="button" class="btn text-nowrap" t-att-class="button.className || 'btn-secondary'" t-att-name="button.clickParams.name" t-att-title="button.title" t-att-data-hotkey="button.attrs['data-hotkey']" t-on-click="(ev) => this.onButton(button, [], ev)">
             <i t-if="button.icon" t-attf-class="fa {{button.icon}} me-1"/><t t-esc="button.string"/>
         </button>
     </t>

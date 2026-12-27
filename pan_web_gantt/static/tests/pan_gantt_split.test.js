@@ -1,7 +1,7 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { expect, test } from "@odoo/hoot";
-import { hover, press, queryFirst, queryRect } from "@odoo/hoot-dom";
+import { click, edit, hover, press, queryFirst, queryRect } from "@odoo/hoot-dom";
 import { advanceTime, animationFrame } from "@odoo/hoot-mock";
 import { contains, onRpc } from "@web/../tests/web_test_helpers";
 import { bar, cells, mount, setupShifts, Shift } from "./pan_gantt_helpers";
@@ -98,4 +98,19 @@ test("the key S, and no cut outside the record", async () => {
     await contains(".modal .o_datetime_input").edit("12/21/2026 10:30:00");
     await contains(".modal .o_pan_gantt_split_here").click();
     expect.verifySteps([[[1], { stop: "2026-12-21 10:30:00" }, { start: "2026-12-21 10:30:00" }]]);
+});
+
+test("a cut without a time does nothing", async () => {
+    stepSplit();
+    await mount(`split="1"`);
+    queryFirst(bar(1)).focus();
+    await press("s");
+    await animationFrame();
+    await contains(".modal .o_datetime_input").click();
+    await edit("");
+    // From the input straight to the button: it is not grey yet.
+    await click(".modal .o_pan_gantt_split_here");
+    await animationFrame();
+    expect(".modal .o_pan_gantt_split_here").toHaveAttribute("disabled");
+    expect.verifySteps([]);
 });

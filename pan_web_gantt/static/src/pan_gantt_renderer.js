@@ -208,6 +208,12 @@ export class PanGanttRenderer extends Component {
             const { record, row } = bar;
             const label = model.getLabel(record, row);
             const times = model.formatTimes(record.start, record.stop);
+            const { dateStart, fields, showTime } = model.meta;
+            let shown = showTime && ["day", "week"].includes(model.grid) ? times : "";
+            if (showTime && model.grid === "month" && fields[dateStart].type === "datetime") {
+                // A day of a month has room for the start.
+                shown = model.formatTime(record.start);
+            }
             const isDashed = model.is(model.meta.dashed, record);
             const isWarning = model.is(model.meta.warning, record);
             const isDanger = model.is(model.meta.danger, record);
@@ -220,7 +226,7 @@ export class PanGanttRenderer extends Component {
             add("o_pan_gantt_bar_cut_right", bar.isCutRight);
             bar.look = {
                 label,
-                times: model.meta.showTime && ["day", "week"].includes(model.grid) ? times : "",
+                times: shown || (label ? "" : times),
                 aria: [times, label, row.label, (isWarning || isDanger) && _t("Warning")].filter(Boolean).join(", "),
                 classes: classes.join(" "),
                 isWarning,

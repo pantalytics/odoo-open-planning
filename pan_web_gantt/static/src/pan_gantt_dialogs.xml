@@ -40,6 +40,7 @@
                 <label for="pan_gantt_to">To</label>
                 <DateTimeInput id="'pan_gantt_to'" type="'date'" value="state.to" minDate="state.from or undefined" maxDate="last" onChange="(day) => this.state.to = day"/>
             </div>
+            <div t-if="problem" class="text-danger mt-2" role="alert" t-esc="problem"/>
             <t t-set-slot="footer">
                 <button class="btn btn-primary o_pan_gantt_apply" t-att-disabled="!isValid" t-on-click="choose">Apply</button>
                 <button class="btn btn-secondary" t-on-click="props.close">Discard</button>
@@ -51,7 +52,7 @@
         <Dialog title.translate="Split" size="'sm'">
             <DateTimeInput type="props.type" value="state.at" rounding="15" onChange="(at) => this.state.at = at" onApply="(at) => this.state.at = at"/>
             <t t-set-slot="footer">
-                <button class="btn btn-primary o_pan_gantt_split_here" t-att-disabled="!props.canCut(state.at)" t-on-click="split">Split</button>
+                <button class="btn btn-primary o_pan_gantt_split_here" t-att-disabled="!canCut" t-on-click="split">Split</button>
                 <button class="btn btn-secondary" t-on-click="props.close">Discard</button>
             </t>
         </Dialog>
@@ -68,7 +69,7 @@
                 </span>
             </div>
             <button t-if="props.newCount" class="btn btn-primary o_pan_gantt_add" t-on-click="() => this.onAdd()" t-ref="addButton">New (<t t-esc="props.newCount"/>)</button>
-            <button t-foreach="props.buttons" t-as="button" t-key="button.id" type="button" class="btn btn-secondary" t-att-name="button.clickParams.name" t-att-title="button.title" t-on-click="() => props.onButton(button)" t-esc="button.string"/>
+            <button t-foreach="props.buttons" t-as="button" t-key="button.id" type="button" class="btn btn-secondary" t-att-name="button.clickParams.name" t-att-title="button.title" t-on-click="(ev) => props.onButton(button, ev)" t-esc="button.string"/>
             <button t-if="props.canDelete" class="btn btn-secondary o_pan_gantt_delete_selected" t-on-click="() => props.reactive.onDelete()">Delete</button>
         </div>
     </t>

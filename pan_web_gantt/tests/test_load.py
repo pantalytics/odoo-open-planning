@@ -1,5 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from unittest.mock import patch
+
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tests import TransactionCase, new_test_user, tagged
@@ -205,6 +207,67 @@ class TestLoad(TransactionCase):
         with self.assertRaisesRegex(UserError, "Somebody changed this"):
             cron.pan_gantt_write({"nextcall": "2030-01-08 12:00:00"}, seen)
         self.assertEqual(str(cron.nextcall), "2030-01-08 11:00:00")
+
+    def test_several_at_once_or_none(self):
+        days = [f"2030-01-0{day}" for day in (7, 8, 9)]
+        crons = [self.cron(f"{day} 08:00:00", f"{day} 10:00:00") for day in days]
+        moves = [
+            [
+                cron.id,
+                {"nextcall": f"{day} 11:00:00"},
+                {"nextcall": f"{day} 10:00:00"},
+            ]
+            for cron, day in zip(crons, days, strict=True)
+        ]
+        question = {"message": "2 start too early", "method": "toggle_active"}
+        asked = []
+
+        def after(records, vals):
+            asked.append((records.ids, list(vals)))
+            return question
+
+        self.patch(self.registry["ir.cron"], "_pan_gantt_after", after)
+        # One that somebody changed holds all of them, and is named.
+        crons[1].nextcall = f"{days[1]} 12:00:00"
+        with self.assertRaisesRegex(UserError, "Nothing is moved") as caught:
+            self.Cron.pan_gantt_write_many(moves)
+        self.assertIn(
+            f"{crons[1].display_name}: Somebody changed", caught.exception.args[0]
+        )
+        self.assertNotIn(crons[0].display_name, caught.exception.args[0])
+        self.assertEqual(str(crons[0].nextcall), f"{days[0]} 10:00:00")
+        crons[1].nextcall = f"{days[1]} 10:00:00"
+        # So does one that the model refuses, when others are written already.
+        write = type(self.Cron).pan_gantt_write
+
+        def refuse(cron, vals, seen):
+            if cron.id == crons[2].id:
+                raise UserError("Not this one")
+            return write(cron, vals, seen)
+
+        with (
+            patch.object(self.registry["ir.cron"], "pan_gantt_write", refuse),
+            self.assertRaisesRegex(UserError, "Not this one"),
+            self.env.cr.savepoint(),
+        ):
+            self.Cron.pan_gantt_write_many(moves)
+        self.env.invalidate_all()
+        self.assertEqual(str(crons[0].nextcall), f"{days[0]} 10:00:00")
+        self.assertFalse(asked)
+        # One question for all of them.
+        self.assertEqual(self.Cron.pan_gantt_write_many(moves), question)
+        self.assertEqual(asked, [([cron.id for cron in crons], ["nextcall"])])
+        self.assertEqual(
+            [str(cron.nextcall) for cron in crons], [f"{day} 11:00:00" for day in days]
+        )
+
+    @mute_logger("odoo.addons.base.models.ir_model")
+    def test_several_need_the_right_to_write(self):
+        cron = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
+        with self.assertRaises(AccessError):
+            self.Cron.with_user(self.user).pan_gantt_write_many(
+                [[cron.id, {"name": "x"}, {}]]
+            )
 
     def test_what_a_screen_shows_of_empty_and_of_dates(self):
         partner = self.env["res.partner"].create({"name": "Somebody"})

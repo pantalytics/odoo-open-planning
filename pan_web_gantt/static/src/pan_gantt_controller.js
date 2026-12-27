@@ -22,6 +22,7 @@ import { standardViewProps } from "@web/views/standard_view_props";
 import { ViewScaleSelector } from "@web/views/view_components/view_scale_selector";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
+import { recall, useMemory } from "./pan_gantt_memory";
 import { PanGanttSelection } from "./pan_gantt_selection";
 import { countDays, weekNumber } from "./pan_gantt_scales";
 
@@ -74,6 +75,15 @@ export class PanGanttRangeDialog extends Component {
         return Boolean(from && to && from <= to && to <= this.last);
     }
 
+    /** Why these days are not a period, once both are there. */
+    get problem() {
+        const { from, to } = this.state;
+        if (!from || !to || this.isValid) {
+            return "";
+        }
+        return to < from ? _t("The last day is before the first.") : _t("Two years at most.");
+    }
+
     choose() {
         this.props.onChoose([this.state.from, this.state.to]);
         this.props.close();
@@ -96,7 +106,15 @@ export class PanGanttSplitDialog extends Component {
         this.state = useState({ at: this.props.at });
     }
 
+    get canCut() {
+        return Boolean(this.state.at) && this.props.canCut(this.state.at);
+    }
+
     split() {
+        // A click straight from the input comes before the button is grey.
+        if (!this.canCut) {
+            return;
+        }
         this.props.onSplit(this.state.at);
         this.props.close();
     }
@@ -120,7 +138,8 @@ export class PanGanttController extends Component {
         this.addDialog = useOwnedDialogs();
         const formView = (this.env.config.views || []).find((view) => view[1] === "form");
         this.formViewId = this.props.archInfo.formViewId || (formView && formView[0]) || false;
-        const { Model, archInfo, resModel, fields, state } = this.props;
+        const { Model, archInfo, resModel, fields } = this.props;
+        const state = this.props.state || recall(this.props);
         this.model = new Model(this.env, { ...archInfo, resModel, fields, state }, { orm: useService("orm") });
         const search = ({ domain, context, groupBy }) => ({ domain, context, groupBy });
         onWillStart(async () => {
@@ -146,6 +165,7 @@ export class PanGanttController extends Component {
         });
         useBus(this.model.bus, "select", () => this.onSelect());
         useSetupAction({ rootRef: useRef("root"), getLocalState: () => this.model.exportedState });
+        useMemory(() => this.model.exportedState, resModel);
         this.searchBarToggler = useSearchBarToggler();
         this.titleRef = useRef("title");
         this.picker = usePopover(DateTimePickerPopover, { position: "bottom-start" });
@@ -307,7 +327,7 @@ export class PanGanttController extends Component {
             context: model.newContext(row),
             multiSelect: false,
             noCreate: !model.meta.canCreate,
-            onSelected: async ([id]) => this.offer(id, await model.plan(id, row, start, stop)),
+            onSelected: async ([id]) => this.offer([id], await model.plan(id, row, start, stop)),
             onCreateEdit: () => this.create(row, start, stop),
         });
     }
@@ -337,39 +357,83 @@ export class PanGanttController extends Component {
 
     async change(record, drop) {
         const { model } = this;
+        const step = model.selection.ids.size > 1 && model.selection.ids.has(record.id) && model.stepOf(record, drop);
+        if (step) {
+            return this.moveSelected(record, step, drop);
+        }
         const values = model.changes(record, drop);
         const extra = Object.keys(values).length && (await this.ask(record, _t("Change")));
         if (extra) {
             this.closeOffer?.();
-            return this.offer(record.id, await model.save(record, values, extra));
+            return this.offer([record.id], await model.save(record, values, extra));
         }
         model.putBack(record);
         return model.load();
     }
 
+    /** One of the selected bars was dragged: all of them go, or none. */
+    async moveSelected(record, step, { from, to }) {
+        const { model } = this;
+        const refuse = (message) => {
+            model.putBack(record);
+            this.notification.add(message, { type: "warning" });
+        };
+        // The dragged one as it was: a move by keyboard shows it at its new place already.
+        const records = model.selectedRecords.map((other) => (other.id === record.id ? record : other));
+        const fixed = records.filter((other) => !model.canMove(other)).length;
+        if (fixed) {
+            return refuse(_t("%(count)s of the %(total)s records cannot be moved.", { count: fixed, total: records.length }));
+        }
+        const inRow = new Set(from.records.map(({ id }) => id));
+        if (from.key !== to.key && !records.every(({ id }) => id === record.id || inRow.has(id))) {
+            return refuse(_t("Records of several rows can only move in time."));
+        }
+        const { ask, fields } = model.meta;
+        const changes = records.map((other) => ({
+            record: other,
+            values: model.changes(other, { ...model.moved(other, step), from, to }),
+            // What is selected, and nothing more: the first answer is the one that changes least.
+            extra: this.mustAsk(other) ? { [ask]: fields[ask].selection[0][0] } : {},
+        }));
+        if (!changes.some(({ values }) => Object.keys(values).length)) {
+            return model.putBack(record);
+        }
+        this.closeOffer?.();
+        return this.offer(records.map(({ id }) => id), await model.saveAll(changes));
+    }
+
     async link(first, second, on) {
         this.closeOffer?.();
-        return this.offer(second.id, await this.model.link(first, second, on));
+        return this.offer([second.id], await this.model.link(first, second, on));
     }
 
     /** What the server thinks may have to follow a change, once, in a notification. Nothing moves without a click. */
-    offer(id, answer) {
-        if (!answer?.method || status(this) === "destroyed") {
+    offer(ids, answer) {
+        if (!answer?.message || status(this) === "destroyed") {
             return;
         }
         this.closeOffer?.();
+        let isDone = false;
         this.closeOffer = this.notification.add(answer.message, {
             type: "warning",
             autocloseDelay: OFFER_DELAY,
-            buttons: [
-                {
-                    name: answer.button || _t("Move Along"),
-                    onClick: () => {
-                        this.closeOffer();
-                        return this.model.follow({ ids: [id], ...answer });
-                    },
-                },
-            ],
+            // Without a method there is nothing to do about it here: only something to know.
+            buttons: answer.method
+                ? [
+                      {
+                          name: answer.button || _t("Move Along"),
+                          onClick: () => {
+                              // It is still there for the second click of a double click.
+                              if (isDone) {
+                                  return;
+                              }
+                              isDone = true;
+                              this.closeOffer();
+                              return this.model.follow({ ids, ...answer });
+                          },
+                      },
+                  ]
+                : [],
         });
     }
 
@@ -463,7 +527,7 @@ export class PanGanttController extends Component {
             canDelete: selection.visible && model.selectedRecords.some((record) => model.canRemove(record)),
             times: [dayStart, dayStop],
             buttons: ids.size ? this.selectionButtons : [],
-            onButton: (button) => this.onButton(button, [...ids]),
+            onButton: (button, ev) => this.onButton(button, [...ids], ev),
         };
     }
 
@@ -504,8 +568,9 @@ export class PanGanttController extends Component {
         );
     }
 
-    async onButton({ clickParams }, resIds = []) {
-        if (this.isBusy) {
+    async onButton({ clickParams }, resIds = [], ev = {}) {
+        // Nor the second click of a double click, when the first one is done already.
+        if (this.isBusy || ev.detail > 1) {
             return;
         }
         this.isBusy = true;

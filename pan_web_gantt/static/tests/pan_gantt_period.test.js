@@ -1,7 +1,9 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { expect, test } from "@odoo/hoot";
-import { queryAllTexts } from "@odoo/hoot-dom";
+import { manuallyDispatchProgrammaticEvent, queryAllTexts } from "@odoo/hoot-dom";
+import { page } from "@pan_web_gantt/pan_gantt_memory";
+import { browser } from "@web/core/browser/browser";
 import { contains, getMockEnv } from "@web/../tests/web_test_helpers";
 import { bar, mount, server, setupShifts } from "./pan_gantt_helpers";
 
@@ -62,4 +64,55 @@ test("a period does not end before it starts, and has two years at most", async 
     expect(".modal .o_pan_gantt_apply").toHaveAttribute("disabled");
     await range("12/22/2026", "12/22/2028");
     expect(".modal .o_pan_gantt_apply").not.toHaveAttribute("disabled");
+});
+
+test("with a day to start on, the scale is kept but not a period of one's own", async () => {
+    const start = { context: { initial_date: "2027-02-10 09:00:00" } };
+    await mount();
+    await choose("period");
+    await range("12/22/2026", "12/24/2026");
+    await contains(".modal .o_pan_gantt_apply").click();
+    await mount("", undefined, start);
+    expect(server.loads.at(-1)).toBe("2027-02-08 2027-02-14 worker_id");
+    // It is still there where no day is asked.
+    await mount();
+    expect(server.loads.at(-1)).toBe("2026-12-22 2026-12-24 worker_id");
+    for (const [scale, days] of [["day", "2027-02-10 2027-02-10"], ["month", "2027-02-01 2027-02-28"]]) {
+        await choose(scale);
+        await mount("", undefined, start);
+        expect(server.loads.at(-1)).toBe(`${days} worker_id`);
+        await mount();
+    }
+});
+
+test("a period says what is wrong with it", async () => {
+    await mount();
+    await choose("period");
+    await range("12/22/2026", "12/21/2026");
+    expect(".modal .text-danger").toHaveText("The last day is before the first.");
+    await range("12/22/2026", "12/23/2028");
+    expect(".modal .text-danger").toHaveText("Two years at most.");
+    await range("12/22/2026", "12/24/2026");
+    expect(".modal .text-danger").toHaveCount(0);
+});
+
+test("Back in the browser and F5 open on the same period, a menu on today", async () => {
+    const globalState = { pan_gantt: { scale: "month", date: "2027-02-10T09:00:00.000+00:00", range: null } };
+    page.isNew = false;
+    await mount("", undefined, { globalState });
+    expect(server.loads.at(-1)).toBe("2027-02-01 2027-02-28 worker_id");
+    // F5: the page goes, and the first timeline after it is the same one.
+    await manuallyDispatchProgrammaticEvent(window, "pagehide");
+    page.isNew = true;
+    browser.localStorage.clear();
+    await mount();
+    expect(server.loads.at(-1)).toBe("2027-02-01 2027-02-28 worker_id");
+    await mount();
+    expect(server.loads.at(-1)).toBe("2026-12-21 2026-12-27 worker_id");
+    // The first timeline of a page that was loaded somewhere else is not the one of before.
+    page.isNew = true;
+    const last = JSON.parse(browser.sessionStorage.getItem("pan_gantt.last"));
+    browser.sessionStorage.setItem("pan_gantt.last", JSON.stringify({ ...last, path: "/odoo/else" }));
+    await mount();
+    expect(server.loads.at(-1)).toBe("2026-12-21 2026-12-27 worker_id");
 });

@@ -1,7 +1,7 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { describe, expect, test } from "@odoo/hoot";
-import { hover, pointerDown, pointerUp, queryRect } from "@odoo/hoot-dom";
+import { dblclick, hover, pointerDown, pointerUp, queryRect } from "@odoo/hoot-dom";
 import { animationFrame } from "@odoo/hoot-mock";
 import { contains, fields, makeServerError, onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { at, bar, cells, dragTo, drop, mount, server, setupShifts, Shift } from "./pan_gantt_helpers";
@@ -143,4 +143,37 @@ test("after a drag the server may ask one question; a click calls what it said",
     expect.verifySteps([[[1], { start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00" }], [[1], ["x"]]]);
     expect(server.loads.length).toBe(before + 1);
     expect(".o_notification").toHaveCount(0);
+});
+
+test("a message without a method is shown without a button", async () => {
+    stepWrite({ message: "1 starts too early and stays" });
+    await mount();
+    await dragTo(bar(1), at(1, 0.5), 1, 1.5);
+    await drop(1, 1.5);
+    await animationFrame();
+    expect.verifySteps([[[1], { start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00" }]]);
+    expect(".o_notification").toHaveText(/1 starts too early and stays/);
+    expect(".o_notification_buttons button").toHaveCount(0);
+});
+
+test("a double click on the button of the question moves along once", async () => {
+    stepWrite({ message: "1 start too early", method: "move_along" });
+    onRpc("shift", "move_along", () => {
+        expect.step("along");
+        return false;
+    });
+    await mount();
+    await dragTo(bar(1), at(1, 0.5), 1, 1.5);
+    await drop(1, 1.5);
+    await animationFrame();
+    await dblclick(".o_notification_buttons button");
+    await animationFrame();
+    expect.verifySteps([[[1], { start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00" }], "along"]);
+});
+
+test("a line between two that follow each other in one row comes out under them", async () => {
+    Shift._records[1] = { ...Shift._records[1], start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00", before_ids: [1] };
+    await mount(LINKS);
+    expect(queryRect(bar(2)).left - queryRect(bar(1)).right).toBeLessThan(2);
+    expect(queryRect(".o_pan_gantt_link").bottom).toBeGreaterThan(queryRect(bar(1)).bottom);
 });

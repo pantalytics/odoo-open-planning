@@ -5,7 +5,7 @@ import { Domain } from "@web/core/domain";
 import { serializeDate, serializeDateTime } from "@web/core/l10n/dates";
 import { user } from "@web/core/user";
 import { isToMany, PanGanttData } from "./pan_gantt_data";
-import { HOUR } from "./pan_gantt_scales";
+import { countDays, HOUR, shift } from "./pan_gantt_scales";
 
 const { DateTime } = luxon;
 
@@ -78,8 +78,26 @@ export class PanGanttModel extends PanGanttData {
         return changed.length > 0 && changed.every(([name]) => !this.meta.fields[name].readonly);
     }
 
+    /** How far a drop moves a record as a whole, by the clock on the wall; null when it makes it longer or shorter. */
+    stepOf(record, { start, stop }) {
+        const day = (ms) => DateTime.fromMillis(ms).startOf("day");
+        const step = this.grid === "day" ? { ms: start - record.start } : { days: countDays(day(record.start), day(start)) };
+        const moved = this.moved(record, step);
+        return moved.start === start && moved.stop === stop ? step : null;
+    }
+
+    moved(record, step) {
+        return { start: shift(record.start, step), stop: shift(record.stop, step) };
+    }
+
     /** Shows a change that is not saved yet. */
     preview(record, values) {
+        this.show(record, values);
+        this.build();
+        this.notify();
+    }
+
+    show(record, values) {
         const { dateStart, dateStop, fields } = this.meta;
         const shown = { ...values };
         if (dateStart in values && fields[dateStop].readonly) {
@@ -95,8 +113,6 @@ export class PanGanttModel extends PanGanttData {
             }
         }
         this.records.set(record.id, this.makeRecord({ ...record.raw, ...shown }));
-        this.build();
-        this.notify();
     }
 
     /** What the screen showed of a record, for the server to see whether somebody changed it meanwhile. */
@@ -140,6 +156,34 @@ export class PanGanttModel extends PanGanttData {
             throw error;
         }
         await this.load();
+        return result;
+    }
+
+    /** The same for several records, all of them or none. They stay selected, to move them again. */
+    async saveAll(changes) {
+        const { resModel, context } = this.meta;
+        const ids = changes.map(({ record }) => record.id);
+        const args = changes.map(({ record, values, extra }) => [
+            record.id,
+            { ...values, ...extra },
+            this.seen(record, Object.keys(values)),
+        ]);
+        changes.forEach(({ record, values }) => this.show(record, values));
+        this.build();
+        this.notify();
+        const reload = async () => {
+            await this.load();
+            this.select(new Set(ids.filter((id) => this.records.has(id))));
+        };
+        let result;
+        try {
+            result = await this.saving.exec(() => this.orm.call(resModel, "pan_gantt_write_many", [args], { context }));
+        } catch (error) {
+            changes.forEach(({ record }) => this.putBack(record));
+            reload().catch(() => {});
+            throw error;
+        }
+        await reload();
         return result;
     }
 

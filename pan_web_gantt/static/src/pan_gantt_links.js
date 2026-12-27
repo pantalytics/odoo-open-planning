@@ -21,6 +21,10 @@ export function getCorner({ from, to, isLate }) {
         // Out of the end of the one, into the start of the other.
         classes.push("o_pan_gantt_link_on");
         Object.assign(corner, { left: from.right, right: to.left, offset: -8 });
+        if (a === b && to.left - from.right < 1e-6) {
+            // One right after the other: the bars leave no room between them, so just under them.
+            corner.bottom += HALF + 4;
+        }
     } else if (to.right <= from.left + 1e-6) {
         classes.push("o_pan_gantt_link_back");
         Object.assign(corner, { left: to.right, right: from.left, offset: 0, side: "end" });

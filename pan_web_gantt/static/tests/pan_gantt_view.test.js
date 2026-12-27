@@ -1,7 +1,7 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { expect, test } from "@odoo/hoot";
-import { hover, keyDown, keyUp, pointerDown, pointerUp, press, queryAll, queryAllTexts, queryFirst, queryRect } from "@odoo/hoot-dom";
+import { click, hover, keyDown, keyUp, pointerDown, pointerUp, press, queryAll, queryAllTexts, queryFirst, queryRect } from "@odoo/hoot-dom";
 import { advanceTime, animationFrame, mockDate, mockTouch } from "@odoo/hoot-mock";
 import {
     contains,
@@ -645,4 +645,37 @@ test("the main button is next to New, the others have the room of the period's r
     expect(".o_control_panel button[name=publish]").toHaveCount(1);
     expect(".o_pan_gantt_bar_top button[name=copy_week]").toHaveCount(1);
     expect("button[name=publish], button[name=copy_week]").toHaveCount(2);
+});
+
+test("a month shows when a bar starts, and not what the row says already", async () => {
+    Shift._records[1].name = false;
+    await mount(`default_scale="month"`);
+    expect(bar(1)).toHaveText("8:00Bar");
+    expect(bar(2)).toHaveText("8:00");
+});
+
+test("without a time and a name a bar still says something", async () => {
+    Shift._records[1].name = false;
+    await mountView({ type: "pan_gantt", resModel: "shift", searchViewId: false, arch: arch().replace(`show_time="1"`, "") });
+    expect(bar(2)).toHaveText("8:00 - 16:00");
+});
+
+test.tags("desktop");
+test("a double click on a button runs it once", async () => {
+    onRpc("shift", "publish", () => {
+        expect.step("publish");
+        return false;
+    });
+    await mount("", `<header><button name="publish" type="object" string="Publish" class="btn-primary"/></header>`);
+    await click("button[name=publish]");
+    await animationFrame();
+    await animationFrame();
+    // The first one is done already.
+    await click("button[name=publish]");
+    await animationFrame();
+    expect.verifySteps(["publish"]);
+    await advanceTime(1000);
+    await click("button[name=publish]");
+    await animationFrame();
+    expect.verifySteps(["publish"]);
 });
