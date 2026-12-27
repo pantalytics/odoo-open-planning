@@ -31,7 +31,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P13 | Planner | Copies twice, or from two tabs | No doubles | must | E08, unit, both |
 | P14 | Planner | Copies a week with a repeat in it | The repeat is not doubled * | must | unit |
 | P15 | Planner | Copies with a filter on | Only what is on the screen * | must | unit |
-| P16 | Planner | Makes next week for ten people | Within five minutes | must | todo |
+| P16 | Planner | Makes next week for ten people | Within five minutes | must | script: 50 shifts made and published with 9 clicks and 2 drags in 10 seconds; one by one it was 156 clicks, about five minutes; no person was timed |
 | P17 | Planner | Opens a month with 100 people and 5,000 shifts | Within two seconds | must | hand: 1.4 to 1.7 s |
 | P18 | Planner | Works on a phone | The same timeline, a tap opens the details | | E20 |
 | P19 | Planner | Works in the same week as another planner | Sees the other's shifts after a reload, not by itself | | ✗: not live |
