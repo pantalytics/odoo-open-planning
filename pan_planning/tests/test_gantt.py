@@ -44,6 +44,62 @@ class TestGantt(PlanningCase):
             self.names(domain=[("state", "=", "draft")]), ["Open Shifts", "Ann", "Bob"]
         )
 
+    def test_a_filter_on_people_leaves_the_open_shifts(self):
+        """Or somebody makes one, does not see it, and makes it again. Every button takes what is on the screen."""
+        values = {"start": "2030-01-07 08:00", "stop": "17:00"}
+        ann, bob = (
+            self.shift(person, *values.values()) for person in (self.ann, self.bob)
+        )
+        bar, kitchen = (
+            self.shift(None, *values.values(), role_id=role.id)
+            for role in (self.bar, self.kitchen)
+        )
+        opened = bar | kitchen
+        only_ann = ("resource_id", "ilike", "ann")
+        for domain, expected in (
+            ([only_ann], ann | opened),
+            ([("resource_id", "=", self.bob.id)], bob | opened),
+            (["!", only_ann], bob | opened),
+            ([("department_id.name", "ilike", "nothing")], opened),
+            ([("resource_id.resource_type", "=", "material")], opened),
+            ([only_ann, ("role_id", "=", self.bar.id)], ann | bar),
+            ([only_ann, ("state", "=", "published")], self.Shift),
+            ([("resource_id", "=", False)], opened),
+            ([("resource_id", "!=", False)], ann | bob),
+            ([("resource_id", "in", [False, self.ann.id])], ann | opened),
+            ([], ann | bob | opened),
+        ):
+            with self.subTest(domain):
+                if ("role_id", "=", self.bar.id) in domain:
+                    ann.role_id = self.bar
+                rows = self.load(domain=domain)
+                self.assertEqual(
+                    {row["id"] for row in rows["records"]}, set(expected.ids)
+                )
+                wizard = self.env["pan.planning.publish"].create(
+                    {
+                        "first_day": "2030-01-07",
+                        "last_day": "2030-01-13",
+                        "domain": domain,
+                    }
+                )
+                self.assertEqual(wizard._get_shifts(), expected)
+        context = {
+            "pan_gantt_scale": "week",
+            "pan_gantt_first_day": "2030-01-14",
+            "pan_gantt_domain": [only_ann],
+        }
+        self.Shift.with_context(**context).action_copy_previous_week()
+        copies = self.Shift.search([("copied_from_id", "!=", False)])
+        self.assertEqual(copies.copied_from_id, ann | opened)
+
+    def test_the_shifts_of_an_employee_are_only_theirs(self):
+        ann = self.shift(self.ann, "2030-01-07 08:00", "17:00")
+        self.shift(None, "2030-01-07 08:00", "17:00")
+        action = self.ann.employee_id.action_pan_planning()
+        found = self.load(domain=action["domain"])["records"]
+        self.assertEqual([row["id"] for row in found], ann.ids)
+
     def test_capacity_and_closed_time(self):
         self.leave(self.ann, "2030-01-08 00:00", "2030-01-09 00:00")
         info = self.load()["info"]

@@ -75,6 +75,10 @@ class TestWeekReport(PlanningCase):
         self.assertEqual(
             list(self.rows(pan_gantt_domain=only_bar)), ["Open Shifts", "Ann"]
         )
+        only_ann = [("resource_id", "=", self.ann.id)]
+        self.assertEqual(
+            list(self.rows(pan_gantt_domain=only_ann)), ["Open Shifts", "Ann"]
+        )
         published = [("state", "=", "published")]
         self.assertEqual(self.rows(pan_gantt_domain=published), {"Ann": {}, "Bob": {}})
 

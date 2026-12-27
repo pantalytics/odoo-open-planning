@@ -75,6 +75,10 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | L15 | Two sellers | Rent out the last one at the same moment | One gets it, the other hears that it did not fit | must | both |
 | L16 | Employee, portal, seller | Calls it over RPC | Refused | must | http, unit |
 | L17 | Planner | Uses it on a phone | Under the three dots, with the same message | | hand, 390 wide |
+| L18 | Planner | Filters the timeline on a name, a department or materials | The open shifts stay; Auto Plan, Copy, Publish and Print take what is on the screen * | must | unit |
+| L19 | Planner | Gets Outside Working Hours or No Role | Told what to change, or which product has no role | | unit |
+| L20 | Rental | Asks for two rooms while the planner split the shift of the first | The second room is still found | must | unit |
+| L21 | Planner | Presses Planned on an order, and New | On the line of that order, with its role; with more lines the form asks which | must | unit |
 
 ## Conflicts
 

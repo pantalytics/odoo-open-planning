@@ -19,5 +19,9 @@ class HrEmployee(models.Model):
         action = self.env["ir.actions.act_window"]._for_xml_id(
             "pan_planning.action_shift_planner"
         )
-        action["domain"] = [("resource_id", "in", self.resource_id.ids)]
+        # Of this person only: without the first, open shifts are there too.
+        action["domain"] = [
+            ("resource_id", "!=", False),
+            ("resource_id", "in", self.resource_id.ids),
+        ]
         return action

@@ -181,5 +181,5 @@ class SaleOrder(models.Model):
         return {
             **action,
             "domain": [("sale_order_id", "=", self.id)],
-            "context": {},
+            "context": {"default_sale_order_id": self.id},
         }

@@ -5,7 +5,7 @@ from collections import Counter
 from odoo import api, fields, models
 from odoo.fields import Domain
 
-from ..availability import PAST, Availability, get_reasons, get_resources
+from ..availability import OUTSIDE, PAST, Availability, get_reasons, get_resources
 from ..tools import take_turns, to_local
 
 
@@ -25,7 +25,7 @@ class PlanningShift(models.Model):
                 fields.Datetime.to_datetime(context.get(f"pan_gantt_{name}"))
                 for name in ("start", "stop")
             )
-            domain = Domain(context.get("pan_gantt_domain") or [])
+            domain = self._get_timeline_domain(context.get("pan_gantt_domain"))
             result = self._auto_plan_period(start, stop, domain)
         return self._get_auto_plan_action(result)
 
@@ -106,6 +106,10 @@ class PlanningShift(models.Model):
                     count=left.total(),
                     reasons=self._get_auto_plan_reasons(left),
                 )
+            )
+        if left[OUTSIDE]:
+            result["notes"].append(
+                self.env._("Change the shifts or the working hours.")
             )
         return result
 

@@ -6,6 +6,7 @@ from math import ceil
 
 from odoo import api, fields, models
 from odoo.addons.pan_planning.availability import (
+    NO_ROLE,
     Availability,
     get_reasons,
     get_resources,
@@ -47,12 +48,20 @@ class SaleOrderLine(models.Model):
         if not left:
             return []
         reasons = Counter(reason for __, reason in left.values())
+        no_role = get_reasons(self.env)[NO_ROLE]
+        # The role is missing on the product, so say which.
+        products = {
+            line.product_id.display_name
+            for line, (__, reason) in left.items()
+            if reason == no_role
+        }
         return [
             self.env._(
                 "Order lines left: %(count)s (%(reasons)s).",
                 count=len(left),
                 reasons=", ".join(
-                    f"{reason}: {count}" for reason, count in reasons.most_common()
+                    f"{reason}: {', '.join(sorted(products)) if reason == no_role else count}"
+                    for reason, count in reasons.most_common()
                 ),
             )
         ]
@@ -65,7 +74,7 @@ class SaleOrderLine(models.Model):
 
         With ``start`` and ``stop`` (UTC): exactly that period, as for something that is rented. Every unit gets a
         resource of its own, less what the line has shifts for already; what is sold by the hour or day is one unit.
-        Calling it again makes no doubles.
+        Calling it again makes no doubles, and shifts that a planner split are still one unit.
 
         :param units: with a period, how many resources each line has to have, instead of its quantity
         :param among: with a period, ``{line: resources}``: the only ones that may be chosen for that line
@@ -120,11 +129,11 @@ class SaleOrderLine(models.Model):
         reasons = get_reasons(self.env)
         availability = self._pan_get_availability(start, stop)
         there = {
-            line: count
-            for line, count in self.env["pan.planning.shift"]
+            line: len(shifts._pan_get_tracks())
+            for line, shifts in self.env["pan.planning.shift"]
             .sudo()
             ._read_group(
-                [("sale_line_id", "in", self.ids)], ["sale_line_id"], ["__count"]
+                [("sale_line_id", "in", self.ids)], ["sale_line_id"], ["id:recordset"]
             )
         }
         rows, left = [], {}

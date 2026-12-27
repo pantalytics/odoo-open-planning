@@ -116,6 +116,10 @@ class TestSaleAutoPlan(SaleCase):
         shifts, left = self.plan(line)
         self.assertFalse(shifts)
         self.assertEqual(left, {line: (8, "No Role")})
+        self.assertEqual(
+            line.with_user(self.planner).action_pan_auto_plan()["params"]["message"],
+            f"Nothing planned. Order lines left: 1 (No Role: {self.service.name}).",
+        )
 
     def test_not_for_a_quotation(self):
         shifts, left = self.plan(self.order(8, confirm=False))
@@ -177,6 +181,29 @@ class TestSaleAutoPlan(SaleCase):
         shifts, left = self.plan(line, *period)
         self.assertEqual(len(shifts), 1, "a closing day does not send a room home")
         self.assertEqual(left, {line: (2, "Nobody Free")})
+
+    def test_a_split_shift_is_one_unit(self):
+        """Two rooms are asked for, one is there in two parts: the second room is still to be found."""
+        self.bob.pan_role_ids = False
+        rooms = self.rooms(3)
+        start, half, stop = (
+            self.at(f"2030-01-07 {hour}:00") for hour in ("08", "12", "17")
+        )
+        line = self.order(2, "uom.product_uom_unit")
+        first, __ = self.plan(line, start, stop, units=1)
+        first._pan_gantt_split({"stop": half}, {"start": half, "stop": stop})
+        shifts, left = self.plan(line, start, stop, among={line: rooms[0]})
+        self.assertFalse(shifts)
+        self.assertEqual(left, {line: (1, "Nobody Free")})
+        shifts, left = self.plan(line, start, stop)
+        self.assertEqual((shifts.resource_id, left), (rooms[1], {}))
+        shifts._pan_gantt_split(
+            {"stop": self.at("2030-01-07 10:00")},
+            {"start": self.at("2030-01-07 09:45"), "stop": stop},
+        )
+        self.assertFalse(self.plan(line, start, stop)[0], "both in two parts")
+        shifts, __ = self.plan(line, start, stop, units=3)
+        self.assertEqual(shifts.resource_id, rooms[2])
 
     def test_only_some_may_be_chosen(self):
         """A rental knows that a room is still being cleaned."""
@@ -272,10 +299,14 @@ class TestSaleAutoPlan(SaleCase):
         line = self.order(8)
         for domain in (
             [("role_id", "=", self.bar.id)],
-            [("resource_id", "=", self.bob.id)],
+            [("resource_id", "!=", False)],
             [("state", "=", "published")],
         ):
             self.assertEqual(self.timeline(domain=domain), "Nothing planned.")
         domain = [("role_id", "=", self.kitchen.id), ("resource_id", "=", False)]
         self.assertEqual(self.timeline(domain=domain), "Shifts planned: 1.")
         self.assertEqual(line.pan_planned_hours, 8)
+        other = self.order(8)
+        domain = [("resource_id", "=", self.ann.id)]
+        self.assertEqual(self.timeline(domain=domain), "Shifts planned: 1.")
+        self.assertEqual(other.pan_planned_hours, 8, "as an open shift would be there")

@@ -47,7 +47,7 @@ class WeekReport(models.AbstractModel):
         midnight = datetime.combine(monday, time.min)
         # A day around it, as every resource has its own clock.
         shifts = shifts.search(
-            domain
+            shifts._get_timeline_domain(domain)
             & Domain("start", "<", midnight + timedelta(days=8))
             & Domain("stop", ">", midnight - timedelta(days=1))
         )

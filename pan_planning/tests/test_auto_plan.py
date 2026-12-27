@@ -36,9 +36,10 @@ class TestAutoPlan(PlanningCase):
     def assertLeft(self, shift, reason):
         params = self.plan(shift)
         self.assertFalse(shift.resource_id)
-        self.assertEqual(
-            params["message"], f"Nothing planned. Open shifts left: 1 ({reason}: 1)."
-        )
+        message = f"Nothing planned. Open shifts left: 1 ({reason}: 1)."
+        if reason == "Outside Working Hours":
+            message += " Change the shifts or the working hours."
+        self.assertEqual(params["message"], message)
         self.assertNotIn("undo", params)
 
     def test_to_who_has_the_role(self):
@@ -51,6 +52,16 @@ class TestAutoPlan(PlanningCase):
             self.Shift.search(params["show"]["domain"]), bar | kitchen, "to look at"
         )
         self.assertFalse((bar | kitchen).filtered("conflict"))
+
+    def test_with_a_filter_on_a_person(self):
+        """The open shifts are on the screen then, so they are planned."""
+        shift = self.open()
+        params = self.timeline(domain=[("resource_id", "ilike", "bob")])
+        self.assertEqual(shift.resource_id, self.ann)
+        self.assertEqual(params["message"], "Shifts planned: 1.")
+        other = self.open("2030-01-08 08:00")
+        self.timeline(domain=[("role_id", "=", self.kitchen.id)])
+        self.assertFalse(other.resource_id)
 
     def test_without_a_role(self):
         self.make_person("Cas")
