@@ -95,6 +95,30 @@ class TestWeekReport(PlanningCase):
         html = report._render_qweb_html("pan_planning.report_week", [], data=data)[0]
         return html.decode()
 
+    def test_no_query_per_person(self):
+        def queries(count):
+            people = self.env["resource.resource"].create(
+                [
+                    {
+                        "name": f"P{count}-{number}",
+                        "company_id": self.company.id,
+                        "tz": "UTC",
+                    }
+                    for number in range(count)
+                ]
+            )
+            for person in people:
+                self.shift(person, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
+            self.env.flush_all()
+            self.env.invalidate_all()
+            before = self.env.cr.sql_log_count
+            self.print()
+            return self.env.cr.sql_log_count - before
+
+        queries(1)
+        few = queries(2)
+        self.assertLessEqual(queries(30), few + 2)
+
     def test_in_the_language_of_the_reader(self):
         self.env["res.lang"]._activate_lang("nl_NL")
         self.shift(self.ann, "2030-01-07 08:00", "17:00")

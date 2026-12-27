@@ -78,7 +78,15 @@ The simplest that a small company expects. Changing one is a change to this list
 | Two planners on one shift | Who drags what somebody changed meanwhile is refused, and the timeline is read again |
 | My Schedule | Opens with cards of what is coming, on a desk too: a calendar of this week is empty for who works next week |
 | Settings | Need Odoo's own Settings right, as in every app |
-| Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
+| Templates on the form | Those of the roles of the person and of the shift, and those without a role; without any role all. Only planners read them, as a name can hold a project |
+| Save as Template | A tick on the form, done on Save, for the Administrator as templates are theirs. The same times, role and project are the same template |
+| Several days at once | In the month of the calendar, on a desk: at the times of the template, else at the hours of the person. One person or open shift at a time, all drafts |
+| Flexible hours | As much as a colleague with fixed hours and the same contract; a day off takes the hours of a day. Nothing is outside working hours. Without a calendar no hours to count against are shown |
+| Printing | The week on the screen with its filter, drafts too, marked Draft and Changed; the filter Published leaves drafts out. A night is on the day it starts. Time off is not printed, as only planners see it |
+| By Project, By Sales Order | A row for every open project, and for every order with something to plan. A new shift on the row of an order is for its first line with something to plan |
+| Progress of a shift | Hours of timesheets of that person, day and project or task, against its hours, once it started. One hour counts for one shift, that of the task first. Only for who approves timesheets |
+| Splitting a shift | The rest is a draft on its own, also of a repeat. The employee sees the whole until the planner publishes |
+| Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed |
 
 ## The timelines of other apps
 
@@ -125,6 +133,8 @@ What `pan_planning_holidays`, `_project` and `_sale` need is here, so they overr
 | `resource.resource._pan_get_leave_reason(leave)` | What a planner reads of one |
 | `pan.planning.shift._get_copied_fields()` | Fields a copy, a repeat and a duplicate take along, such as a task or an order line |
 | `pan.planning.timeline._pan_gantt_row_info(...)` | A note, an image or other capacity on a row; `_pan_gantt_rows` for rows of its own. The shift and the schedule both inherit it |
+| `pan.planning.template._get_details()`, `_get_shift_fields()` | What the name of a template says besides its times, and which of its fields a shift gets |
+| `pan.planning.timeline._get_row_domain(field, domain)` | The filter of the timeline as one on the rows of that field |
 | `pan.planning.shift._get_told_fields()` | A field employees see, and the `sent_` field that keeps it as it was sent. The schedule and the cancelled shift need a field with the same name |
 | `pan.planning.shift._get_mail_details(values)` | What a mail and the page of a link say of a shift, besides when and the note |
 | `pan.planning.shift._write_shifts(values)` | Writing without the question about repeats |
@@ -152,6 +162,7 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | `planning_role` | `id`, `name`, `color`, `sequence`, `active` | `pan.planning.role`, the field with that name |
 | | `slot_properties_definition` | `shift_properties_definition` |
 | `planning_slot_template` | `id`, `sequence`, `active`, `role_id`, `start_time`, `end_time`, `duration_days` | `pan.planning.template`, the field with that name |
+| | `project_id` | `project_id` of `pan_planning_project` |
 | `planning_recurrency` | `id`, `company_id`, `repeat_interval`, `repeat_unit`, `repeat_until`, `repeat_number` | `pan.planning.repeat`, the field with that name |
 | | `repeat_type` | `repeat_type`, `x_times` becomes `number` |
 | | `last_generated_end_datetime` | None: `next_start` and `last_index` follow from the shifts there are |
