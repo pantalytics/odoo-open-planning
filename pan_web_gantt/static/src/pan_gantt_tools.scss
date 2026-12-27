@@ -40,9 +40,9 @@
         background: $o-action;
     }
 
-    // At the edge there is nothing beside the bar.
-    &_last {
-        margin-inline-start: -16px;
+    // On the bar, before the part that makes it longer.
+    &_tight {
+        margin-inline-start: -22px;
     }
 }
 

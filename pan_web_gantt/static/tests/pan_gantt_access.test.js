@@ -1,9 +1,9 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { expect, test } from "@odoo/hoot";
+import { destroy, expect, test } from "@odoo/hoot";
 import { press, queryAll, queryAllAttributes, queryFirst, queryRect } from "@odoo/hoot-dom";
-import { animationFrame } from "@odoo/hoot-mock";
-import { patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { advanceTime, animationFrame } from "@odoo/hoot-mock";
+import { onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { localization } from "@web/core/l10n/localization";
 import { bar, mount, server, setupShifts } from "./pan_gantt_helpers";
 
@@ -31,12 +31,24 @@ test("a move by keyboard is said, as the focus stays on the bar", async () => {
     await press(["Control", "ArrowDown"]);
     await animationFrame();
     expect(".o_pan_gantt_spoken").toHaveText("8:00 - 16:00, Bob");
+    await advanceTime(1000);
+});
+
+test.tags("desktop");
+test("a move by keyboard is saved also when somebody leaves right after it", async () => {
+    onRpc("shift", "pan_gantt_write", ({ args }) => expect.step(args.slice(0, 2)));
+    const view = await mount();
+    queryFirst(bar(1)).focus();
+    await press(["Control", "ArrowDown"]);
+    destroy(view);
+    await animationFrame();
+    expect.verifySteps([[[1], { worker_id: 2 }]]);
 });
 
 test.tags("desktop");
 test("from right to left the days, the bars and the keys turn around", async () => {
-    patchWithCleanup(localization, { direction: "rtl" });
     await mount();
+    patchWithCleanup(localization, { direction: "rtl" });
     queryFirst(".o_pan_gantt").parentElement.style.direction = "rtl";
     const [monday, tuesday] = queryAll(".o_pan_gantt_head .o_pan_gantt_column").map((el) => el.getBoundingClientRect());
     expect(monday.left).toBeGreaterThan(tuesday.left);
@@ -51,6 +63,7 @@ test("from right to left the days, the bars and the keys turn around", async () 
 test("on paper every row is there, before the browser makes its pages", async () => {
     server.extra.rows = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, name: `W${index}` }));
     await mount();
+    await animationFrame();
     const onScreen = queryAll(".o_pan_gantt_row").length;
     expect(onScreen).toBeLessThan(200);
     window.dispatchEvent(new Event("beforeprint"));

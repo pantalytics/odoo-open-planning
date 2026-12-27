@@ -71,6 +71,16 @@ test("a circle: the words of the model, and the line is not there", async () => 
     expect.verifyErrors([/cyclic/]);
 });
 
+test("the dot is on the bar where another one follows right away", async () => {
+    Object.assign(Shift._records[1], { start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00" });
+    await mount(LINKS);
+    for (const [id, isInside] of [[1, true], [2, false]]) {
+        await hover(bar(id));
+        await animationFrame();
+        expect(queryRect(dot).left < queryRect(bar(id)).right - 1).toBe(isInside);
+    }
+});
+
 /** Rests the mouse on the upright part of the only line, halfway. */
 async function restOnLine(row) {
     const line = queryRect(".o_pan_gantt_link");

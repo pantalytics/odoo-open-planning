@@ -33,6 +33,8 @@ export const isToMany = (field) => ["many2many", "one2many"].includes(field?.typ
 export class PanGanttData extends Model {
     setup(params) {
         this.meta = { ...params };
+        // Not the one of the component: a move that was still to be saved when somebody left would be lost with it.
+        this.orm = this.env.services.orm;
         this.keepLast = new KeepLast();
         this.saving = new Mutex();
         this.closed = new Set();

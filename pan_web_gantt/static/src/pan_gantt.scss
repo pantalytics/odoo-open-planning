@@ -15,6 +15,14 @@
     min-width: calc(var(--o-pan-gantt-label) + var(--o-pan-gantt-columns) * var(--o-pan-gantt-column));
 }
 
+// On My Dashboard nothing gives a height: without one there are no days on top and no scrolling sideways.
+@media screen {
+    .o_dashboard .o_pan_gantt {
+        height: auto !important;
+        max-height: 70vh;
+    }
+}
+
 .o_pan_gantt_head,
 .o_pan_gantt_foot {
     position: sticky;

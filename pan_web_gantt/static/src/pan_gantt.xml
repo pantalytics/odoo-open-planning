@@ -175,7 +175,7 @@
                     <i class="fa fa-scissors"/>
                 </button>
             </t>
-            <span t-if="hover.dot" class="o_pan_gantt_dot" t-att-class="{ o_pan_gantt_dot_last: hover.dot.isLast }" t-att-style="placeStyle(hover.dot)" t-att-data-key="hover.dot.key" title="Drag to what comes after"/>
+            <span t-if="hover.dot" class="o_pan_gantt_dot" t-att-class="{ o_pan_gantt_dot_tight: hover.dot.isTight }" t-att-style="placeStyle(hover.dot)" t-att-data-key="hover.dot.key" title="Drag to what comes after"/>
             <button t-if="hover.cross" type="button" class="btn btn-light o_pan_gantt_cross" tabindex="-1" t-att-style="crossStyle" title="Remove dependency" aria-label="Remove dependency" t-on-click.stop="() => props.onUnlink()">
                 <i class="oi oi-close"/>
             </button>

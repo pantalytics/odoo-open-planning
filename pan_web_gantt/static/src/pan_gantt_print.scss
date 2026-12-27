@@ -15,6 +15,11 @@
         overflow: visible !important;
     }
 
+    // It would have an upright page of its own.
+    .o_action:has(.o_pan_gantt_grid) .o_control_panel {
+        display: none !important;
+    }
+
     .o_pan_gantt {
         page: pan_gantt;
         print-color-adjust: exact;

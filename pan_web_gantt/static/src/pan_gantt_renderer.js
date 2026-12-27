@@ -20,6 +20,7 @@ import { PanGanttTools } from "./pan_gantt_tools";
 const { DateTime } = luxon;
 
 const SPARE = 400; // pixels of rows drawn above and below the screen
+const DOT = 16; // pixels the dot after a bar takes
 const TOOLS_DELAY = 250; // milliseconds the tools of a bar stay when the pointer leaves it
 const KEY_DELAY = 700; // milliseconds without a key before a move by keyboard is saved
 
@@ -395,7 +396,13 @@ export class PanGanttRenderer extends Component {
         if (!editDepends || !canEdit) {
             return null;
         }
-        return { key: bar.key, left: bar.right, top: this.barTop(bar), isLast: bar.right >= this.model.columns.length };
+        // Where there is no room after it, the dot is on the bar itself: at the edge, or with a bar right after it.
+        const { columns } = this.model;
+        const room = (DOT / this.bodyRef.el.querySelector(".o_pan_gantt_lines").offsetWidth) * columns.length;
+        const isTight =
+            bar.right + room > columns.length ||
+            bar.row.bars.some((other) => other.lane === bar.lane && other.left >= bar.right && other.left < bar.right + room);
+        return { key: bar.key, left: bar.right, top: this.barTop(bar), isTight };
     }
 
     getCut(bar, position) {
