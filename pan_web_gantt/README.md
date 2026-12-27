@@ -98,7 +98,8 @@ Everything on the screen comes from one call, `pan_gantt_load`, with the rights
 of the reader, a drag or resize is saved with `pan_gantt_write`, and a record chosen for
 an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile. A bar cut in two
 goes through `pan_gantt_split`. A drag of several is one call of `pan_gantt_write_many`: it calls
-`pan_gantt_write` for each, all or none, and `_pan_gantt_after` once for all of them.
+`pan_gantt_write` for each, all or none, and `_pan_gantt_after` once for all of them. The one in front goes
+first: the last one when they go later, the first one when they go earlier.
 Methods to override on the model:
 
 - `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
@@ -186,7 +187,8 @@ Several bars move by the same time, or together from one row to another; from se
 them cannot move nothing does, and the user is told. `ask` is not asked then: each gets the first option, so put the
 one that changes least first.
 
-The period stays with Back in the browser, a breadcrumb and F5. From a menu a timeline opens on today, or on
+The period stays with Back in the browser, a breadcrumb and F5. Only one that somebody went to: the one with today
+in it is today's again. From a menu a timeline opens on today, or on
 `initial_date` of the context; the scale is remembered, a period of the user's own not where there is an `initial_date`.
 
 A step is a quarter of an hour in a day; in a week a move is by days and a

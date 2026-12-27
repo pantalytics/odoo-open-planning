@@ -53,6 +53,8 @@ export class PanGanttData extends Model {
         this.scale = params.state?.scale || (isKnown ? scale : params.scale);
         this.range = params.state?.range || (isKnown && scale === "period" ? range : null);
         this.date = params.state?.date || null;
+        // Whether somebody went to it, so that it is kept: a timeline that just opened shows today, whenever that is.
+        this.isVisited = Boolean(this.date);
     }
 
     get storageKey() {
@@ -121,6 +123,10 @@ export class PanGanttData extends Model {
             return this.loading.catch(() => {});
         }
         const isChosen = Boolean(this.asked.scale);
+        if (this.asked.date || this.asked.range) {
+            const now = DateTime.local();
+            this.isVisited = Boolean(context?.initial_date) || now < period.start || now >= period.stop;
+        }
         this.asked = {};
         // How it is drawn: a period from one day to another as the scale that fits.
         const grid = getGrid(scale, period);
@@ -531,6 +537,6 @@ export class PanGanttData extends Model {
     }
 
     get exportedState() {
-        return { scale: this.scale, date: this.date, range: this.range };
+        return { scale: this.scale, date: this.isVisited ? this.date : null, range: this.range };
     }
 }

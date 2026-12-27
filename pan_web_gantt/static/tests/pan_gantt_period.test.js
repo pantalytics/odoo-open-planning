@@ -2,6 +2,7 @@
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { expect, test } from "@odoo/hoot";
 import { manuallyDispatchProgrammaticEvent, queryAllTexts } from "@odoo/hoot-dom";
+import { mockDate } from "@odoo/hoot-mock";
 import { page } from "@pan_web_gantt/pan_gantt_memory";
 import { browser } from "@web/core/browser/browser";
 import { contains, getMockEnv } from "@web/../tests/web_test_helpers";
@@ -115,4 +116,25 @@ test("Back in the browser and F5 open on the same period, a menu on today", asyn
     browser.sessionStorage.setItem("pan_gantt.last", JSON.stringify({ ...last, path: "/odoo/else" }));
     await mount();
     expect(server.loads.at(-1)).toBe("2026-12-21 2026-12-27 worker_id");
+});
+
+test("only a period somebody went to is kept: a tab that was open for weeks opens on today", async () => {
+    const reload = async () => {
+        await manuallyDispatchProgrammaticEvent(window, "pagehide");
+        page.isNew = true;
+        await mount();
+        return server.loads.at(-1);
+    };
+    page.isNew = false;
+    await mount();
+    mockDate("2027-01-13 12:00:00");
+    expect(await reload()).toBe("2027-01-11 2027-01-17 worker_id");
+    // There and back again, or Today, is today.
+    await contains(".o_pan_gantt_next:last").click();
+    await contains(".o_pan_gantt_today:last").click();
+    mockDate("2027-01-27 12:00:00");
+    expect(await reload()).toBe("2027-01-25 2027-01-31 worker_id");
+    await contains(".o_pan_gantt_next:last").click();
+    mockDate("2027-02-24 12:00:00");
+    expect(await reload()).toBe("2027-02-01 2027-02-07 worker_id");
 });

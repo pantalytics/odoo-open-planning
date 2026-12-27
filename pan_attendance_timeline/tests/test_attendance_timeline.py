@@ -244,3 +244,27 @@ class TestAttendanceTimeline(TransactionCase):
             [mode for __, mode in action.views], ["list", "pan_gantt", "form"]
         )
         self.assertNotIn("pan_gantt", action.view_mode)
+
+    def test_two_of_one_day_move_together(self):
+        both = self.attend(self.bob, "2030-01-08 07:00:00", "2030-01-08 11:00:00")
+        both |= self.attend(self.bob, "2030-01-08 11:30:00", "2030-01-08 16:00:00")
+        for hours in ("08 12 12 17", "07 11 11 16"):
+            first, noon, again, end = hours.split()
+            times = [(f"{first}:00", f"{noon}:00"), (f"{again}:30", f"{end}:00")]
+            self.Attendance.pan_gantt_write_many(
+                [
+                    [
+                        one.id,
+                        {
+                            "check_in": f"2030-01-08 {start}:00",
+                            "pan_stop": f"2030-01-08 {stop}:00",
+                        },
+                        {},
+                    ]
+                    for one, (start, stop) in zip(both, times, strict=True)
+                ]
+            )
+            self.assertEqual(
+                [(f"{one.check_in:%H:%M}", f"{one.check_out:%H:%M}") for one in both],
+                times,
+            )

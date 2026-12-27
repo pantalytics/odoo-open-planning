@@ -1,6 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from datetime import date
+from datetime import date, datetime
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -165,7 +165,10 @@ class Base(models.AbstractModel):
         """
         records = self.browse(id_ for id_, __, __ in changes)
         records.check_access("write")
-        many = records.with_context(pan_gantt_is_one_of_many=True)
+        changes = self._pan_gantt_in_order(changes)
+        many = self.with_context(pan_gantt_is_one_of_many=True).browse(
+            id_ for id_, __, __ in changes
+        )
         failed = {}
         # First whether all are as the screen showed them: writing one may change another.
         for is_check in (True, False):
@@ -186,6 +189,25 @@ class Base(models.AbstractModel):
             name: value for __, vals, __ in changes for name, value in vals.items()
         }
         return records._pan_gantt_after(written) or True
+
+    def _pan_gantt_in_order(self, changes):
+        """Later in time the last one first, earlier the first one: none lands where another one still is."""
+        vals = changes[0][1] if changes else {}
+        dates = (
+            name
+            for name, field in self._fields.items()
+            if name in vals and field.type in ("date", "datetime")
+        )
+        name = next(dates, None)
+        if not name or not vals[name]:
+            return changes
+        to_datetime = fields.Datetime.to_datetime
+        old = {
+            record.id: to_datetime(record[name]) or datetime.min
+            for record in self.browse(id_ for id_, __, __ in changes)
+        }
+        is_later = to_datetime(vals[name]) > old[changes[0][0]]
+        return sorted(changes, key=lambda change: old[change[0]], reverse=is_later)
 
     def _pan_gantt_after(self, vals):
         """What may have to follow a change by hand: a drag, a resize, a new dependency, or a time for a record that
