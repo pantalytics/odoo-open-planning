@@ -155,6 +155,19 @@ class TestSaleAutoPlan(SaleCase):
         self.assertFalse(shifts)
         self.assertEqual(left, {other: (2, "Nobody Free")})
 
+    def test_a_room_with_the_hours_of_the_company(self):
+        """Odoo gives a new material the calendar of the company; a guest is there at night too."""
+        self.bob.pan_role_ids = False
+        room = self.rooms(1)
+        room.calendar_id = self.calendar
+        period = self.at("2030-01-10 20:00"), self.at("2030-01-11 09:00")
+        line = self.order(1, "uom.product_uom_unit")
+        shifts, left = self.plan(line, *period)
+        self.assertEqual((shifts.resource_id, left), (room, {}))
+        self.assertFalse(self.plan(line, *period)[0], "a second time")
+        other = self.order(1, "uom.product_uom_unit")
+        self.assertEqual(self.plan(other, *period)[1], {other: (1, "Nobody Free")})
+
     def test_what_fits_of_a_period(self):
         self.bob.pan_role_ids = False
         self.rooms(1)
@@ -164,6 +177,18 @@ class TestSaleAutoPlan(SaleCase):
         shifts, left = self.plan(line, *period)
         self.assertEqual(len(shifts), 1, "a closing day does not send a room home")
         self.assertEqual(left, {line: (2, "Nobody Free")})
+
+    def test_only_some_may_be_chosen(self):
+        """A rental knows that a room is still being cleaned."""
+        self.bob.pan_role_ids = False
+        rooms = self.rooms(3)
+        period = self.at("2030-01-11 20:00"), self.at("2030-01-14 09:00")
+        line, other = (self.order(2, "uom.product_uom_unit") for __ in range(2))
+        shifts, left = self.plan(line, *period, among={line: rooms[2]})
+        self.assertEqual(shifts.resource_id, rooms[2])
+        self.assertEqual(left, {line: (1, "Nobody Free")})
+        shifts, left = self.plan(other, *period, among={line: rooms[2]})
+        self.assertEqual((shifts.resource_id, left), (rooms[:2], {}))
 
     def test_a_person_for_a_period(self):
         """Hours are of one person, who has to work then."""

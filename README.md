@@ -41,6 +41,8 @@ These do too, and also work without Planning: install the one you want.
 - **Copy Previous Week** in one click. **Repeats** by day, week, month or year keep their time over the clock change.
 - **Publish**: people see nothing new until then, and get one mail with what is new, changed and cancelled.
 - **Open shifts** can be taken by who has the role. Swapping and giving back only when the company allows it.
+- **Auto Plan** gives open shifts to who has the role, is free and has hours left, and makes the shifts for sold
+  services. Undo in one click.
 - **Links** to a schedule for who has no login: off by default, and they end by themselves.
 - **Reports**: hours by person, role and week, and against the contract.
 

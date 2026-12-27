@@ -5,6 +5,7 @@ from datetime import timedelta
 from odoo.exceptions import AccessError
 from odoo.tests import tagged
 
+from ..availability import BUSY, FLEXIBLE, OUTSIDE, OVER, Availability
 from .common import PlanningCase
 
 
@@ -263,6 +264,30 @@ class TestAutoPlan(PlanningCase):
         days = [self.open(f"{day} 08:00") for day in ("2030-03-29", "2030-04-01")]
         self.plan(self.Shift.union(*days))
         self.assertEqual([shift.resource_id for shift in days], [self.ann] * 2)
+
+    def test_every_reason_and_without_some_shifts(self):
+        """For a module that asks about one resource."""
+        self.calendar.hours_per_week = 8
+        mine = self.shift(self.ann, "2030-01-07 08:00", "17:00")
+        period = self.at("2030-01-07 08:00"), self.at("2030-01-07 19:00")
+        availability = Availability(self.ann, *period)
+
+        def ask(**values):
+            return availability.get_refusals(self.ann, *period, **values)
+
+        self.assertEqual(ask(), {OUTSIDE, BUSY, OVER})
+        self.assertEqual(ask(without=mine.ids), {OUTSIDE, OVER}, "ten hours of eight")
+        self.assertEqual(ask(without=mine.ids, percentage=50), {OUTSIDE})
+        self.assertEqual(ask(), {OUTSIDE, BUSY, OVER}, "nothing was booked")
+        day = mine.start, mine.stop
+        self.assertEqual(
+            availability.get_refusals(self.ann, *day, without=mine.ids), set()
+        )
+        self.ann.employee_id.resource_calendar_id = self.calendar.copy(
+            {"flexible_hours": True}
+        )
+        refusals = Availability(self.ann, *day).get_refusals(self.ann, *day)
+        self.assertLessEqual({FLEXIBLE, BUSY}, refusals)
 
     def test_only_planners(self):
         shift = self.open()

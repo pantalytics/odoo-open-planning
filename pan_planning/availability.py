@@ -83,6 +83,7 @@ class Availability:
                 shift.stop,
                 shift.allocated_percentage,
                 shift.allocated_hours,
+                shift.id,
             )
 
     @cached_property
@@ -126,9 +127,9 @@ class Availability:
             resource.id,
         )
 
-    def book(self, resource, start, stop, percentage, amount):
+    def book(self, resource, start, stop, percentage, amount, shift_id=None):
         self._chunks.pop(resource.id, None)
-        self.booked[resource.id].append((start, stop, percentage))
+        self.booked[resource.id].append((start, stop, percentage, amount, shift_id))
         self.total[resource.id] += amount
         for week, part in self.get_weeks(resource, start, stop):
             self.weeks[resource.id, week] += amount * part
@@ -138,11 +139,23 @@ class Availability:
 
     # ---------------------------------------------------------------------------------------- a given period
 
-    def find(self, role, company, start, stop, percentage=100, count=1, exact=False):
+    def find(
+        self,
+        role,
+        company,
+        start,
+        stop,
+        percentage=100,
+        count=1,
+        exact=False,
+        among=None,
+    ):
         """Who can have a shift from ``start`` to ``stop``, booked at once.
 
         :param count: how many different ones are asked for
-        :param exact: the period is what a customer has it for, so for a material closing days are part of it
+        :param exact: the period is what a customer has it for, so for a material working hours and
+            closing days do not count
+        :param among: only these resources, when the caller knows more of who is free
         :return: who, and why not more of them (``None`` when there are enough)
         """
         if not role:
@@ -152,11 +165,18 @@ class Availability:
             key=lambda r: self.get_order(r, role, self.get_weeks(r, start, stop)[0][0]),
         )
         found, reason = [], NOBODY
+        if among is not None:
+            allowed = set(among.ids)
+            if any(resource.id not in allowed for resource in candidates):
+                reason = BUSY
+            candidates = [r for r in candidates if r.id in allowed]
         for resource in candidates:
             if len(found) == count:
                 break
             amount = self.get_hours(resource, start, stop) * percentage / 100
-            refusal = self._refuse(resource, start, stop, percentage, amount, exact)
+            refusal = next(
+                self._refuse(resource, start, stop, percentage, amount, exact), None
+            )
             if refusal is None:
                 self.book(resource, start, stop, percentage, amount)
                 found.append(resource)
@@ -173,32 +193,54 @@ class Availability:
         off = _overlap(self.breaks[resource.id], a, b)
         return length - off if off < length else length
 
-    def _refuse(self, resource, start, stop, percentage, amount, exact):
+    def get_refusals(
+        self, resource, start, stop, percentage=100, exact=False, without=()
+    ):
+        """Every reason why this resource cannot have a shift, none when it can. Nothing is booked.
+
+        :param without: ids of shifts that do not count, such as those of the order that asks
+        """
+        amount = 0
+        if resource.resource_type == "user":
+            # Only for the hours of the contract, and slow for a hotel full of rooms.
+            amount = self.get_hours(resource, start, stop) * percentage / 100
+        return set(
+            self._refuse(resource, start, stop, percentage, amount, exact, without)
+        )
+
+    def _refuse(self, resource, start, stop, percentage, amount, exact, without=()):
         is_material = resource.resource_type != "user"
         if resource.id in self.flexible:
             # Nothing says when somebody with flexible hours works. A thing without hours is always there.
             if not is_material:
-                return FLEXIBLE
-        elif not self._works(resource, start, stop):
-            return OUTSIDE
+                yield FLEXIBLE
+        elif not (exact and is_material) and not self._works(resource, start, stop):
+            yield OUTSIDE
         away = self.leaves[resource.id]
         if exact and is_material:
             away = [leave for leave in away if leave not in self.closed[resource.id]]
         if any(first < stop and last > start for first, last, __ in away):
-            return OFF
-        if self._is_busy(resource, start, stop, percentage):
-            return BUSY
+            yield OFF
+        if self._is_busy(resource, start, stop, percentage, without):
+            yield BUSY
+        if not is_material and self._is_over(resource, start, stop, amount, without):
+            yield OVER
+
+    def _is_over(self, resource, start, stop, amount, without):
+        """More hours in a week than the contract has."""
         contract = resource.calendar_id.hours_per_week
-        if (
-            not is_material
-            and contract
-            and any(
-                self.weeks[resource.id, week] + amount * part > contract + TOLERANCE
-                for week, part in self.get_weeks(resource, start, stop)
-            )
-        ):
-            return OVER
-        return None
+        if not contract:
+            return False
+        ignored = defaultdict(float)
+        for first, last, __, there, id_ in self.booked[resource.id]:
+            if id_ in without:
+                for week, part in self.get_weeks(resource, first, last):
+                    ignored[week] += there * part
+        return any(
+            self.weeks[resource.id, week] - ignored[week] + amount * part
+            > contract + TOLERANCE
+            for week, part in self.get_weeks(resource, start, stop)
+        )
 
     def _works(self, resource, start, stop):
         """In the working hours, and all of it in the contract."""
@@ -212,10 +254,12 @@ class Availability:
         inside = _overlap(self.contracts.get(id_, ()), aware(start), aware(stop))
         return inside >= hours(stop - start) - TOLERANCE
 
-    def _is_busy(self, resource, start, stop, percentage):
+    def _is_busy(self, resource, start, stop, percentage, without=()):
         """More than 100% at one moment, as a double booking is."""
         rows = [
-            row for row in self.booked[resource.id] if row[0] < stop and row[1] > start
+            row
+            for row in self.booked[resource.id]
+            if row[0] < stop and row[1] > start and row[4] not in without
         ]
         return any(
             percentage + sum(row[2] for row in rows if row[0] <= moment < row[1])

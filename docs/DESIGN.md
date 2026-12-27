@@ -136,7 +136,8 @@ What `pan_planning_holidays`, `_project` and `_sale` need is here, so they overr
 | `pan.planning.shift._write_shifts(values)` | Writing without the question about repeats |
 | `pan.planning.shift._auto_plan_period(start, stop, domain)` | What Auto Plan does on the timeline, for a module that has more to plan there |
 | `sale.order._pan_auto_plan()`, `sale.order.line._pan_auto_plan()` | Draft shifts for the hours still to be planned of confirmed orders, with the role of the product |
-| `..._pan_auto_plan(start, stop, units=None)` | The same for exactly that period (UTC), such as a rental: one resource per unit, or `units` of them, less what the line has shifts for already. What is sold by the hour or day is one unit. A closing day does not count for a material. Both give `{"shifts": ..., "left": {line: (amount, reason)}}`: `left` is empty when everything fitted, and nothing is made for what did not. The caller needs the rights of a planner, or `sudo()` |
+| `..._pan_auto_plan(start, stop, units=None, among=None)` | The same for exactly that period (UTC), such as a rental: one resource per unit, or `units` of them, only from `among` (`{line: resources}`), less what the line has shifts for already. What is sold by the hour or day is one unit. Working hours and closing days do not count for a material. Both give `{"shifts": ..., "left": {line: (amount, reason)}}`: `left` is empty when everything fitted, and nothing is made for what did not. The caller needs the rights of a planner, or `sudo()` |
+| `Availability(resources, start, stop).get_refusals(...)` in `pan_planning/availability.py` | Every reason why a resource cannot have a shift then, `without` the shifts that ask |
 | `pan.planning.sending._mail(resource, email, items, open_shifts)` | The mail of one person |
 
 ## Where the tables of an Enterprise database go

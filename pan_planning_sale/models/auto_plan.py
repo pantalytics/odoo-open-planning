@@ -57,7 +57,7 @@ class SaleOrderLine(models.Model):
             )
         ]
 
-    def _pan_auto_plan(self, start=None, stop=None, units=None):
+    def _pan_auto_plan(self, start=None, stop=None, units=None, among=None):
         """Make draft shifts for these lines, each for somebody who has the role of the product and is free.
 
         Without a period: for the hours that are still to be planned, from the delivery date or the next working day
@@ -68,6 +68,7 @@ class SaleOrderLine(models.Model):
         Calling it again makes no doubles.
 
         :param units: with a period, how many resources each line has to have, instead of its quantity
+        :param among: with a period, ``{line: resources}``: the only ones that may be chosen for that line
         :return: ``{"shifts": the new shifts, "left": {line: (amount, reason)}}``. ``left`` is empty when everything
             fitted. Its amount is in hours, with a period in units; its reason is text for the user. Nothing is made
             for what did not fit
@@ -75,7 +76,7 @@ class SaleOrderLine(models.Model):
         self.env["pan.planning.shift"].check_access("create")
         lines = self._pan_claim()
         if start and stop:
-            return lines._pan_plan_period(start, stop, units)
+            return lines._pan_plan_period(start, stop, units, among or {})
         return lines._pan_plan_hours(
             {line: line._get_pan_first_day()[0] for line in lines}
         )
@@ -115,7 +116,7 @@ class SaleOrderLine(models.Model):
         self.order_id.invalidate_recordset(["pan_planned_hours", "pan_to_plan_hours"])
         return shifts
 
-    def _pan_plan_period(self, start, stop, units):
+    def _pan_plan_period(self, start, stop, units, among):
         reasons = get_reasons(self.env)
         availability = self._pan_get_availability(start, stop)
         there = {
@@ -139,6 +140,7 @@ class SaleOrderLine(models.Model):
                 stop,
                 count=count,
                 exact=True,
+                among=among.get(line),
             )
             rows += [(line, resource, start, stop) for resource in found]
             if reason is not None:
@@ -215,9 +217,9 @@ class SaleOrder(models.Model):
         self.check_access("read")
         return self.order_line.action_pan_auto_plan()
 
-    def _pan_auto_plan(self, start=None, stop=None, units=None):
+    def _pan_auto_plan(self, start=None, stop=None, units=None, among=None):
         """The same for the lines of these orders, see ``sale.order.line._pan_auto_plan``."""
-        return self.order_line._pan_auto_plan(start, stop, units)
+        return self.order_line._pan_auto_plan(start, stop, units, among)
 
 
 class PlanningShift(models.Model):
