@@ -28,8 +28,13 @@
         "views/schedule_page.xml",
         "views/res_config_settings_views.xml",
         "report/hours_report_views.xml",
+        "report/week_report_views.xml",
         "views/menus.xml",
     ],
+    "assets": {
+        "web.assets_backend": ["pan_planning/static/src/**/*"],
+        "web.assets_unit_tests": ["pan_planning/static/tests/**/*"],
+    },
     "demo": ["data/demo.xml"],
     "application": True,
     "installable": True,

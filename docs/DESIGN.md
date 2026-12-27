@@ -170,6 +170,8 @@ What `pan_planning_holidays`, `_project` and `_sale` need is here, so they overr
 | `resource.resource._pan_get_leave_reason(leave)` | What a planner reads of one |
 | `pan.planning.shift._get_copied_fields()` | Fields a copy, a repeat and a duplicate take along, such as a task or an order line |
 | `pan.planning.timeline._pan_gantt_row_info(...)` | A note, an image or other capacity on a row; `_pan_gantt_rows` for rows of its own. The shift and the schedule both inherit it |
+| `pan.planning.template._get_details()`, `_get_shift_fields()` | What the name of a template says besides its times, and which of its fields a shift gets |
+| `pan.planning.timeline._get_row_domain(field, domain)` | The filter of the timeline as one on the rows of that field |
 | `pan.planning.shift._get_told_fields()` | A field employees see, and the `sent_` field that keeps it as it was sent. The schedule and the cancelled shift need a field with the same name |
 | `pan.planning.shift._get_mail_details(values)` | What a mail and the page of a link say of a shift, besides when and the note |
 | `pan.planning.shift._write_shifts(values)` | Writing without the question about repeats |
@@ -197,6 +199,7 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | `planning_role` | `id`, `name`, `color`, `sequence`, `active` | `pan.planning.role`, the field with that name |
 | | `slot_properties_definition` | `shift_properties_definition` |
 | `planning_slot_template` | `id`, `sequence`, `active`, `role_id`, `start_time`, `end_time`, `duration_days` | `pan.planning.template`, the field with that name |
+| | `project_id` | `project_id` of `pan_planning_project` |
 | `planning_recurrency` | `id`, `company_id`, `repeat_interval`, `repeat_unit`, `repeat_until`, `repeat_number` | `pan.planning.repeat`, the field with that name |
 | | `repeat_type` | `repeat_type`, `x_times` becomes `number` |
 | | `last_generated_end_datetime` | None: `next_start` and `last_index` follow from the shifts there are |

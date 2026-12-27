@@ -1,5 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import math
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
@@ -187,11 +188,60 @@ class ResourceResource(models.Model):
             off = Intervals(
                 [(aware(a), aware(b), resource) for a, b, __ in leaves[resource.id]]
             )
-            available = work[resource.id] - off
-            total = sum(hours(b - a) for a, b, __ in available)
             if resource._is_flexible():
-                total = total / 24 / 7 * resource.calendar_id.hours_per_week
+                total = resource._pan_get_flexible_capacity(start, stop, off)
+            else:
+                available = work[resource.id] - off
+                total = sum(hours(b - a) for a, b, __ in available)
             result[resource.id] = round(total, 2)
+        return result
+
+    def _pan_get_flexible_capacity(self, start, stop, off):
+        """The hours of the contract in a period, for who has no fixed ones: of a week as many days from Monday on as
+        they need, so the same as a colleague with as many fixed hours. A day off takes the hours of a day."""
+        self.ensure_one()
+        tz = pytz.timezone(self.env.user.tz or "UTC")
+        per_day, per_week = (
+            self.calendar_id.hours_per_day,
+            self.calendar_id.hours_per_week,
+        )
+        away = self._pan_get_hours_per_day(off, tz)
+        if stop - start <= timedelta(days=1, hours=1):
+            return max(per_day - sum(away.values()), 0)
+        workdays = max(5, math.ceil(per_week / per_day)) if per_day else 0
+        weeks = defaultdict(float)
+        for day in self._pan_get_hours_per_day([(aware(start), aware(stop), self)], tz):
+            week = day - timedelta(days=day.weekday())
+            left = per_week - per_day * day.weekday()
+            weeks[week] += max(min(per_day, left), 0)
+            if day.weekday() < workdays:
+                weeks[week] -= min(per_day, away.get(day, 0))
+        return sum(max(total, 0) for total in weeks.values())
+
+    def _pan_get_flexible_hours(self, start, stop):
+        """The hours of a piece of work of more than a day, for who has no fixed ones: of every day at most a day of
+        work, and of a week at most the contract."""
+        self.ensure_one()
+        tz = pytz.timezone(self.tz or "UTC")
+        calendar = self.calendar_id
+        weeks = defaultdict(float)
+        days = self._pan_get_hours_per_day([(aware(start), aware(stop), self)], tz)
+        for day, amount in days.items():
+            week = day - timedelta(days=day.weekday())
+            weeks[week] += min(amount, calendar.hours_per_day or 8)
+        return sum(min(w, calendar.hours_per_week or w) for w in weeks.values())
+
+    @api.model
+    def _pan_get_hours_per_day(self, intervals, tz):
+        """``{day: hours}`` of intervals, by the clock of ``tz``."""
+        result = defaultdict(float)
+        for first, last, __ in intervals:
+            day = first.astimezone(tz).date()
+            while first < last:
+                day += timedelta(days=1)
+                end = min(tz.localize(datetime.combine(day, time.min)), last)
+                result[day - timedelta(days=1)] += hours(end - first)
+                first = end
         return result
 
     def _pan_get_closed(self, start, stop, tz, work, leaves):
@@ -229,6 +279,8 @@ class ResourceResource(models.Model):
         self.ensure_one()
         if stop - start <= timedelta(days=1, hours=1):
             return leaves
+        if self.sudo()._is_flexible():
+            work = {self.id: self._pan_get_middays(start, stop, tz)}
         result = []
         for first, last, *rest in leaves:
             away = Intervals([(aware(first), aware(last), self)])
@@ -237,6 +289,20 @@ class ResourceResource(models.Model):
             )
             result += [(a, b, *rest) for a, b, __ in free]
         return result
+
+    def _pan_get_middays(self, start, stop, tz):
+        """What a day off has to cover for who may work at any hour: Odoo keeps theirs as some hours around noon."""
+        day, last = (aware(moment).astimezone(tz).date() for moment in (start, stop))
+        middays = []
+        while day <= last:
+            middays.append(
+                tuple(
+                    tz.localize(datetime.combine(day, time(hour))) for hour in (10, 15)
+                )
+                + (self,)
+            )
+            day += timedelta(days=1)
+        return Intervals(middays)
 
     @api.model
     def _pan_get_free_halves(self, start, stop, tz, work):

@@ -40,7 +40,13 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P22 | Planner | Moves a shift while the network is gone | Back where it was | must | E23, js |
 | P23 | Planner | Types in the field for a template | Finds it by time or role | must | unit |
 | P24 | Planner | Adds a person from Planning | Made in Employees; machines have a list of their own | | unit |
-| P20 | Planner | Prints the week | One page to hang on the wall | | todo |
+| P20 | Planner | Prints the week | One page to hang on the wall for 15 people, more pages each with the days on top; what is on the screen, drafts marked | | unit; hand: 22 rows on one page, 100 people on 13 |
+| P27 | Planner | Presses a template on the form | Times, role and project are filled in; only those of the role are there | | unit, hand |
+| P28 | Administrator | Ticks Save as Template | One template of these times and role, or the one that is there already | | unit |
+| P29 | Planner | Chooses days in the calendar and a template | A draft on every day, by the clock of the person, also over the clock change | | js, unit, hand |
+| P30 | Planner | Plans somebody with flexible hours or without a calendar | Hours are the length of the shift, nothing is outside working hours; hours of the contract on the row | | unit |
+| P31 | Planner | Splits a published shift, or one of a repeat | Two parts with their own hours; the employee sees the whole until Publish, the repeat goes on | | unit, http; hand with the key S |
+| P32 | Planner | Copies last week | The copies stand out, the rest is lighter | | unit, hand |
 | P26 | Planner | Drags a shift that somebody else changed meanwhile | Refused, and the timeline shows it as it is now | must | E28, js, unit, both |
 
 ## Conflicts
@@ -137,6 +143,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | S05 | Employee | Takes, swaps or keeps in another's name | Refused | must | http |
 | S08 | Employee | Reads or searches the shift itself, or what was sent | Refused | must | http |
 | S06 | Planner | Works in another company | Refused | must | unit |
+| S09 | Employee | Reads templates, prints the week, also by its address | Refused | must | http |
 | S07 | Planner | Changes roles or templates | Refused; that is the manager's | | unit |
 
 ## Around it
@@ -153,6 +160,9 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | A06 | Admin | Moves an Enterprise database here | Nothing lost | must | todo: Migrate's part |
 | A09 | Planner | Presses Plan in To Plan | On the delivery date, else the next working day, for the hours to plan | | E25, unit |
 | A10 | Planner | Has shifts for an order that is cancelled | Is told; they stay until somebody removes them | must | unit |
+| A12 | Planner | Opens By Project or By Sales Order | A row for every open project, for every order with something to plan | | unit, hand |
+| A13 | Who approves timesheets | Looks at a shift that started | Worked against planned hours in the bar; other planners see nothing of it | | unit, hand |
+| A14 | Administrator | Sets the services of a role | The same as on the product, without a right on products | | unit |
 | A11 | Planner | Moves a task to another project | Its shifts go along | | unit |
 
 ## Tasks on a timeline

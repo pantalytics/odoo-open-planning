@@ -1,7 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo.addons.pan_planning.tests.common import PlanningCase
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import Form, tagged
 
 
@@ -164,6 +164,57 @@ class TestSale(PlanningCase):
         self.assertEqual(shifts.mapped("state"), ["published"] * 3)
         found = self.Shift.search([("sale_order_id.state", "=", "cancel")])
         self.assertEqual(found, shifts)
+
+    def test_services_from_the_side_of_the_role(self):
+        manager = self.make_user("manager", "pan_planning.group_manager")
+        delivery = self.env["product.template"].create(
+            {"name": "Delivery", "type": "service"}
+        )
+        kitchen, bar = (role.with_user(manager) for role in (self.kitchen, self.bar))
+        catering = self.service.product_tmpl_id
+        self.assertEqual(kitchen.service_ids, catering)
+        with self.assertRaises(AccessError):
+            delivery.with_user(manager).pan_is_planned = True
+        with Form(bar) as form:
+            form.service_ids.add(delivery)
+            form.service_ids.add(catering)
+        self.assertEqual((delivery | catering).mapped("pan_planning_role_id"), self.bar)
+        self.assertTrue(delivery.pan_is_planned)
+        self.env.invalidate_all()
+        self.assertFalse(kitchen.service_ids, "a service has one role")
+        bar.service_ids = delivery
+        self.assertFalse(catering.pan_planning_role_id)
+        with self.assertRaises(AccessError):
+            bar.with_user(self.planner).service_ids = catering
+
+    def test_a_row_for_an_order_with_something_to_plan(self):
+        line, other = self.order(8), self.order(8)
+        self.order(8, confirm=False)
+        self.shift(self.bob, "2030-01-07 08:00", "17:00", sale_line_id=other.id)
+
+        def rows(domain=()):
+            found = self.Shift._pan_gantt_rows(
+                "sale_order_id", list(domain), None, None
+            )
+            return [row["id"] for row in found]
+
+        self.assertEqual(rows(), line.order_id.ids)
+        self.assertEqual(rows([("sale_order_id", "=", other.order_id.id)]), [])
+        self.assertEqual(rows([("resource_id", "=", self.ann.id)]), line.order_id.ids)
+
+    def test_a_new_shift_on_the_row_of_an_order(self):
+        line = self.order(8)
+        with Form(
+            self.Shift.with_context(
+                default_sale_order_id=line.order_id.id,
+                default_start="2030-01-07 08:00:00",
+                default_stop="2030-01-07 12:00:00",
+            )
+        ) as form:
+            pass
+        shift = form.record
+        self.assertEqual((shift.sale_line_id, shift.role_id), (line, self.kitchen))
+        self.assertEqual(shift.sale_order_id, line.order_id)
 
     def test_an_order_of_another_company(self):
         line = self.order(8)

@@ -122,10 +122,10 @@ class TestCopyWeek(PlanningCase):
             {"context": {**self.Shift.env.context, **context}},
         )
         self.assertEqual(result["params"]["message"], "1 shifts copied.")
+        copy = self.Shift.search([("copied_from_id", "!=", False)])
+        self.assertEqual(copy.resource_id, self.ann, "with its filter")
         self.assertEqual(
-            self.Shift.search([("copied_from_id", "!=", False)]).resource_id,
-            self.ann,
-            "with its filter",
+            result["params"]["next"]["infos"]["pan_gantt_highlight"], copy.ids
         )
         result = self.Shift.with_context(**context).action_copy_previous_week()
         self.assertEqual(result["params"]["message"], "Nothing to copy.")
@@ -133,3 +133,62 @@ class TestCopyWeek(PlanningCase):
             self.Shift.with_context(
                 **{**context, "pan_gantt_scale": "month"}
             ).action_copy_previous_week()
+
+    def test_a_published_shift_is_split(self):
+        """Hours by the calendar of each part, and the employee sees the whole until it is published again."""
+        shift = self.published(
+            self.ann,
+            "2030-01-07 08:00",
+            "2030-01-08 17:00",
+            role_id=self.kitchen.id,
+            note="Bring keys",
+            allocated_percentage=50,
+        )
+        rest = shift._pan_gantt_split(
+            {"stop": str(self.at("2030-01-07 17:00"))},
+            {
+                "start": str(self.at("2030-01-08 08:00")),
+                "stop": str(self.at("2030-01-08 17:00")),
+            },
+        )
+        self.assertEqual(
+            [(part.state, part.to_resend) for part in (shift, rest)],
+            [("published", True), ("draft", False)],
+        )
+        for part in (shift, rest):
+            self.assertEqual((part.allocated_hours, part.allocated_percentage), (4, 50))
+            self.assertEqual(
+                (part.resource_id, part.role_id, part.note),
+                (self.ann, self.kitchen, "Bring keys"),
+            )
+        seen = self.seen(self.ann).search([])
+        self.assertEqual(seen.mapped("stop"), [self.at("2030-01-08 17:00")])
+        (shift | rest)._publish()
+        self.assertEqual(
+            sorted(self.seen(self.ann).search([]).mapped("stop")),
+            [self.at("2030-01-07 17:00"), self.at("2030-01-08 17:00")],
+        )
+
+    def test_a_shift_of_a_repeat_is_split(self):
+        """Only this one, and the repeat goes on as it was."""
+        shift = self.shift(
+            self.ann,
+            "2030-01-07 08:00",
+            "17:00",
+            is_repeated=True,
+            repeat_type="number",
+            repeat_number=3,
+        )
+        repeat = shift.repeat_id
+        rest = shift._pan_gantt_split(
+            {"stop": str(self.at("2030-01-07 12:00"))},
+            {
+                "start": str(self.at("2030-01-07 12:00")),
+                "stop": str(self.at("2030-01-07 17:00")),
+            },
+        )
+        self.assertFalse(rest.repeat_id)
+        self.assertEqual((shift.repeat_id, shift.repeat_changed), (repeat, True))
+        others = self.Shift.search([("repeat_id", "=", repeat.id)]) - shift
+        self.assertEqual(others.mapped("allocated_hours"), [8, 8])
+        self.assertFalse(any(others.mapped("repeat_changed")))

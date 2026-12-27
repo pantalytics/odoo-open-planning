@@ -56,6 +56,70 @@ class TestRowInfo(TransactionCase):
         leave.resource_id = False
         self.assertEqual(self.info()["unavailable"], [WEEKEND, (*day, "Surgery")])
 
+    def make_flexible(self, **values):
+        self.calendar.write(
+            {
+                "schedule_type": "flexible",
+                "hours_per_week": 40,
+                "hours_per_day": 8,
+                **values,
+            }
+        )
+
+    def test_flexible_hours_have_those_of_the_contract(self):
+        """As much as a colleague with fixed hours; nothing is grey but a day off."""
+        month = (datetime(2029, 12, 31, 23), datetime(2030, 1, 31, 23))
+        fixed = self.info(*month)["capacity"]
+        self.make_flexible()
+        self.assertEqual(self.info(), {"capacity": 40, "unavailable": []})
+        self.assertEqual(self.info(*month)["capacity"], fixed)
+        tuesday = (datetime(2030, 1, 7, 23), datetime(2030, 1, 8, 23))
+        saturday = (datetime(2030, 1, 11, 23), datetime(2030, 1, 12, 23))
+        self.assertEqual(self.info(*tuesday), {"capacity": 8, "unavailable": []})
+        self.assertEqual(self.info(*saturday)["capacity"], 8, "any day will do")
+        self.leave(self.resource, date_to="2030-01-08 15:00:00")
+        self.assertEqual(
+            self.info(), {"capacity": 32, "unavailable": [(*tuesday, "Time Off")]}
+        )
+        self.assertEqual(self.info(*tuesday)["capacity"], 0)
+        self.leave(
+            self.resource,
+            date_from="2030-01-07 07:00:00",
+            date_to="2030-01-13 15:00:00",
+        )
+        self.assertEqual(self.info()["capacity"], 0, "never less than nothing")
+
+    def test_flexible_hours_of_a_part_timer(self):
+        self.make_flexible(hours_per_week=20)
+        self.assertEqual(self.info()["capacity"], 20)
+        self.leave(
+            self.resource,
+            date_from="2030-01-11 07:00:00",
+            date_to="2030-01-11 11:00:00",
+        )
+        info = self.info()
+        self.assertEqual(info["capacity"], 16)
+        morning = (datetime(2030, 1, 10, 23), datetime(2030, 1, 11, 11), "Time Off")
+        self.assertEqual(info["unavailable"], [morning])
+
+    def test_without_a_calendar(self):
+        """No contract to count against, and never closed but on a day off."""
+        self.resource.calendar_id = False
+        self.assertEqual(self.info(), {"unavailable": []})
+        self.leave(self.resource, calendar_id=False)
+        day = (datetime(2030, 1, 7, 23), datetime(2030, 1, 8, 23), "Time Off")
+        self.assertEqual(self.info(), {"unavailable": [day]})
+
+    def test_the_hours_of_some_days_without_fixed_ones(self):
+        """From Wednesday 9:00 to Friday 17:00 three days, and of two weeks what the contract says."""
+        start, stop = datetime(2030, 1, 9, 8), datetime(2030, 1, 11, 16)
+        self.make_flexible()
+        self.assertEqual(self.resource._pan_get_flexible_hours(start, stop), 24)
+        weeks = self.resource._pan_get_flexible_hours(START, STOP + timedelta(days=7))
+        self.assertEqual(weeks, 80)
+        self.resource.calendar_id = False
+        self.assertEqual(self.resource._pan_get_flexible_hours(start, stop), 24)
+
     def test_only_what_is_for_everybody(self):
         self.leave(self.resource)
         self.leave(name="Closed for stock count")

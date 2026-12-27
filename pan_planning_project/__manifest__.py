@@ -3,7 +3,7 @@
 {
     "name": "Open Planning: Projects",
     "summary": "Shifts on a project and a task, and planned hours next to the hours that were worked",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Human Resources/Planning",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",
@@ -14,6 +14,7 @@
         "security/worked_report_rules.xml",
         "report/worked_report_views.xml",
         "views/shift_views.xml",
+        "views/template_views.xml",
         "views/schedule_views.xml",
         "views/project_views.xml",
     ],

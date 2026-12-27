@@ -12,20 +12,20 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 |---|---|---|
 | Shifts for employees and materials, open shifts | there | |
 | Roles with their resources, a default role | there | |
-| Services on a role | partly | The role is chosen on the product; building it on the role too |
+| Services on a role | there | On the role and on the product |
 | Property fields per role | there | |
 | Working hours, allocated time and percentage | there | |
-| Flexible hours | building | Somebody without fixed hours has capacity, and can be planned at any time |
+| Flexible hours | there | Somebody without fixed hours has capacity, and can be planned at any time |
 | Shift templates | there | From and To instead of start and span: what a planner reads on the wall |
-| Templates on the shift form by one click, only those of the role, Save as Template | building | |
-| Project on a template | building | |
+| Templates on the shift form by one click, only those of the role, Save as Template | there | Save as Template is for the Administrator |
+| Project on a template | there | |
 | Schedule by resource, by role | there | |
-| Schedule by project, by sales order | building | |
+| Schedule by project, by sales order | there | |
 | Timeline: drag, resize, duplicate | there | |
-| Split a shift | building | |
+| Split a shift | there | |
 | Draft striped, published full, time off grey | there | A draft is dashed |
-| Progress of a running shift from timesheets | building | |
-| What was just copied stands out | building | |
+| Progress of a running shift from timesheets | there | For who approves timesheets |
+| What was just copied stands out | there | |
 | Repeats, six months ahead, period in the settings | there | |
 | Publish and Save on one shift | there | Publish on the form |
 | Mail to who has a login and who has not | there | |
@@ -36,7 +36,7 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | Ask to switch, unassignment | there | Off until the company allows it |
 | Shifts in one's own calendar app | there | An address to subscribe to, which follows changes |
 | Planned against worked hours | there | By timesheets and by attendances |
-| Printing the week | building | |
+| Printing the week | there | |
 | Work entries for payroll from shifts | not doing | Community has no payroll |
 | Changes of a colleague live on the screen | not doing | The documentation promises it nowhere; who drags what was changed is refused and sees the new state |
 
