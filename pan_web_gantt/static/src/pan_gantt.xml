@@ -9,9 +9,7 @@
                 </t>
                 <t t-set-slot="layout-buttons">
                     <t t-if="!ui.isSmall">
-                        <button t-foreach="buttons" t-as="button" t-key="button.id" type="button" class="btn" t-att-class="button.className || 'btn-secondary'" t-att-name="button.clickParams.name" t-att-title="button.title" t-att-data-hotkey="button.attrs['data-hotkey']" t-on-click="() => this.onButton(button)">
-                            <i t-if="button.icon" t-attf-class="fa {{button.icon}} me-1"/><t t-esc="button.string"/>
-                        </button>
+                        <t t-foreach="buttons.filter((button) => button.isPrimary)" t-as="button" t-key="button.id"><t t-call="pan_web_gantt.HeaderButton"/></t>
                     </t>
                 </t>
                 <t t-set-slot="control-panel-additional-actions">
@@ -36,6 +34,9 @@
                             <t t-esc="title"/>
                             <span t-if="week and !ui.isSmall" class="badge bg-100 text-reset ms-2">Week <t t-esc="week"/></span>
                         </button>
+                        <div t-if="!ui.isSmall" class="d-flex gap-1 ms-auto">
+                            <t t-foreach="buttons.filter((button) => !button.isPrimary)" t-as="button" t-key="button.id"><t t-call="pan_web_gantt.HeaderButton"/></t>
+                        </div>
                         <Dropdown t-if="ui.isSmall and buttons.length">
                             <button class="btn btn-secondary ms-auto o_pan_gantt_more" title="More" aria-label="More"><i class="oi oi-ellipsis-v"/></button>
                             <t t-set-slot="content">
@@ -55,6 +56,12 @@
                 </div>
             </Layout>
         </div>
+    </t>
+
+    <t t-name="pan_web_gantt.HeaderButton">
+        <button type="button" class="btn text-nowrap" t-att-class="button.className || 'btn-secondary'" t-att-name="button.clickParams.name" t-att-title="button.title" t-att-data-hotkey="button.attrs['data-hotkey']" t-on-click="() => this.onButton(button)">
+            <i t-if="button.icon" t-attf-class="fa {{button.icon}} me-1"/><t t-esc="button.string"/>
+        </button>
     </t>
 
     <t t-name="pan_web_gantt.Renderer">

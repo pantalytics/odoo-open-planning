@@ -32,7 +32,9 @@ export class PanGanttArchParser {
             } else if (node.tagName === "button") {
                 // Shown with the bars that are selected, and called on those.
                 const ofSelection = node.getAttribute("display") === "selection";
-                buttons.push({ id: buttons.length, ...processButton(node), ofSelection });
+                const button = processButton(node);
+                const isPrimary = /\b(btn-primary|oe_highlight)\b/.test(button.className);
+                buttons.push({ id: buttons.length, ...button, ofSelection, isPrimary });
             }
         });
         let scales = list(attr("scales")).filter((scale) => scale in SCALES);

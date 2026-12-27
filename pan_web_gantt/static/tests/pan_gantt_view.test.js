@@ -1,7 +1,7 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { expect, test } from "@odoo/hoot";
-import { hover, keyDown, keyUp, pointerDown, pointerUp, press, queryAllTexts, queryFirst, queryRect } from "@odoo/hoot-dom";
+import { hover, keyDown, keyUp, pointerDown, pointerUp, press, queryAll, queryAllTexts, queryFirst, queryRect } from "@odoo/hoot-dom";
 import { advanceTime, animationFrame, mockDate, mockTouch } from "@odoo/hoot-mock";
 import {
     contains,
@@ -636,4 +636,13 @@ test("a button that closes with ids puts those in the light, until a click", asy
     await contains(bar(1)).click();
     expect(".o_pan_gantt_highlighting, .o_pan_gantt_bar_highlight").toHaveCount(0);
     expect(".o_pan_gantt_popover").toHaveCount(1);
+});
+
+test.tags("desktop");
+test("the main button is next to New, the others have the room of the period's row", async () => {
+    const button = (name, rest = "") => `<button name="${name}" type="object" string="${name}" ${rest}/>`;
+    await mount("", `<header>${button("publish", `class="btn-primary"`)}${button("copy_week")}</header>`);
+    expect(".o_control_panel button[name=publish]").toHaveCount(1);
+    expect(".o_pan_gantt_bar_top button[name=copy_week]").toHaveCount(1);
+    expect("button[name=publish], button[name=copy_week]").toHaveCount(2);
 });

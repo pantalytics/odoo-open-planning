@@ -67,7 +67,8 @@ A button in `<header>` gets in its context `pan_gantt_scale`,
 included; for a quarter those of its weeks), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
 and `pan_gantt_domain` (the filter of the search bar).
 
-A button with `display="selection"` is not in the header: it shows beside the count while bars are selected, and is
+A button with `class="btn-primary"` stands next to New, the others on the row of the period; on a phone all are under
+⋮. One with `display="selection"` is not in the header: it shows beside the count while bars are selected, and is
 called on those records.
 
 ### What a button changed, in the light
