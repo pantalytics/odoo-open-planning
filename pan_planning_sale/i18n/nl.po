@@ -42,6 +42,12 @@ msgid "By Sales Order"
 msgstr "Op verkooporder"
 
 #. module: pan_planning_sale
+#. odoo-python
+#: code:addons/pan_planning_sale/models/shift.py:0
+msgid "Choose the order line for %s. With several orders at once, plan this one on its own."
+msgstr "Kies de orderregel voor %s. Heb je meerdere orders tegelijk gekozen, plan deze dan apart."
+
+#. module: pan_planning_sale
 #: model:ir.model.fields,field_description:pan_planning_sale.field_pan_planning_role__display_name
 #: model:ir.model.fields,field_description:pan_planning_sale.field_pan_planning_shift__display_name
 #: model:ir.model.fields,field_description:pan_planning_sale.field_product_template__display_name
