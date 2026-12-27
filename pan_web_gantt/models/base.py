@@ -83,19 +83,29 @@ class Base(models.AbstractModel):
         if count > limit:
             records = records[:limit]
             count = self.search_count(domain & in_period)
+        values = records._pan_gantt_read(field_names)
         rows, info = None, {}
         if group_by:
             if len(group_by) == 1:
                 rows = self._pan_gantt_rows(group_by[0], domain, start, stop)
             field = self._fields[group_by[-1]]
             if field.relational:
-                shown = records.mapped(group_by[-1])
-                ids = {row["id"] for row in rows or () if row["id"]} | set(shown._ids)
+                shown = self.env[field.comodel_name]
+                ids = {row["id"] for row in rows or () if row["id"]}
+                for record in values:
+                    value = record[group_by[-1]]
+                    ids.update(
+                        value
+                        if field.type != "many2one"
+                        else value[:1]
+                        if value
+                        else ()
+                    )
                 info = self._pan_gantt_row_info(
                     group_by[-1], shown.browse(ids), start, stop
                 )
         return {
-            "records": records.read(field_names),
+            "records": values,
             "count": count,
             "rows": rows,
             "info": info,
@@ -106,6 +116,21 @@ class Base(models.AbstractModel):
                 if self._fields[name].type in ("many2many", "one2many")
             },
         }
+
+    def _pan_gantt_read(self, field_names):
+        """As ``read``. What is in the database is fetched with the rights of the reader, and then read from memory in
+        sudo: Odoo asks for every single value whether they may read the field, which fetch() did already."""
+        self.fetch(field_names)
+        stored = [
+            name
+            for name in field_names
+            if self._fields[name].store
+            and self._fields[name].type != "properties"
+            and not self.env.registry.field_depends_context[self._fields[name]]
+        ]
+        values = self.sudo()._read_format(stored)
+        others = self._read_format([name for name in field_names if name not in stored])
+        return [{**a, **b} for a, b in zip(values, others, strict=True)]
 
     def pan_gantt_write(self, vals, seen):
         """Save a drag or a resize, unless somebody changed the record since the screen read it.

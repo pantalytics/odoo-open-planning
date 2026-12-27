@@ -7,6 +7,7 @@ import { localization } from "@web/core/l10n/localization";
 import {
     getColumns,
     getExtent,
+    getGrid,
     getPeriod,
     HOUR,
     share,
@@ -119,4 +120,36 @@ test("hours are spread over the time of the record", () => {
     expect(share(8, 0, 10, 5, 20)).toBe(4);
     expect(share(8, 0, 10, 20, 30)).toBe(0);
     expect(share(8, 5, 5, 0, 10)).toBe(8);
+});
+
+test("a quarter shows the whole weeks it is in, a week per column", () => {
+    patchWithCleanup(localization, { weekStart: 1 });
+    mockTimeZone("Europe/Amsterdam");
+    const { start, stop } = getPeriod("quarter", DateTime.fromISO("2026-11-10"));
+    expect([start.toISODate(), stop.toISODate()]).toEqual(["2026-09-28", "2027-01-04"]);
+    const columns = getColumns("quarter", { start, stop });
+    expect(columns).toHaveLength(14);
+    expect(columns.every(({ days }) => days === 7)).toBe(true);
+    // The week the clock changes in has an hour more; its days are still a seventh.
+    const extent = (a, b) => getExtent("quarter", columns, ms(a), ms(b)).map((position) => Math.round(position * 7));
+    expect(extent("2026-10-24T09:00", "2026-10-25T17:00")).toEqual([26, 28]);
+    expect(extent("2026-10-26T22:00", "2026-10-27T06:00")).toEqual([28, 29]);
+    expect(extent("2026-01-01T22:00", "2027-10-27T06:00")).toEqual([0, 98]);
+    expect(snap("quarter", columns, 2 / 7)).toEqual({ days: 2 });
+});
+
+test("a period of one's own is drawn as the scale that fits its length", () => {
+    const period = (from, to) => getPeriod("period", null, 1, [from, to].map((day) => DateTime.fromISO(day)));
+    const gridOf = (from, to) => getGrid("period", period(from, to));
+    expect(gridOf("2026-12-03", "2026-12-03")).toBe("day");
+    expect(gridOf("2026-12-03", "2026-12-16")).toBe("week");
+    expect(gridOf("2026-12-03", "2026-12-17")).toBe("month");
+    expect(gridOf("2026-12-03", "2027-03-10")).toBe("quarter");
+    expect(gridOf("2026-12-03", "2027-12-03")).toBe("year");
+    const quarter = getColumns("quarter", period("2026-12-03", "2027-03-10"));
+    expect(quarter.at(-1).days).toBe(7);
+    expect(getColumns("quarter", period("2026-12-03", "2027-03-12")).at(-1).days).toBe(2);
+    const year = getColumns("year", period("2026-12-03", "2027-12-03"));
+    expect(year).toHaveLength(13);
+    expect(year.map(({ stop }) => stop).slice(0, -1)).toEqual(year.map(({ start }) => start).slice(1));
 });

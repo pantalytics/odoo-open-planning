@@ -24,7 +24,6 @@
 
 .o_pan_gantt_head {
     top: 0;
-    flex-wrap: wrap;
     border-bottom: 1px solid $border-color;
 }
 
@@ -146,6 +145,10 @@
     .o_pan_gantt_amount {
         margin-inline-start: 8px !important;
         margin-inline-end: auto;
+    }
+
+    .o_rtl & .fa-caret-right {
+        transform: scaleX(-1);
     }
 }
 
@@ -323,6 +326,27 @@
     opacity: .4;
 }
 
+.o_pan_gantt_bar_selected {
+    outline: 2px solid $o-action;
+    outline-offset: -1px;
+}
+
+.o_pan_gantt_cell_selected {
+    position: absolute;
+    inset-block: 0;
+    background: rgba($o-action, .22);
+    pointer-events: none;
+}
+
+// The place comes from here: Community's own works out a left, which does not fit a page from right to left.
+.o_pan_gantt_selection {
+    inset-inline: 0 !important;
+    bottom: 40px;
+    z-index: 5;
+    width: max-content;
+    margin-inline: auto;
+}
+
 // What was just made or moved in full, the rest lighter.
 .o_pan_gantt_highlighting .o_pan_gantt_bar:not(.o_pan_gantt_bar_highlight) {
     opacity: .35;
@@ -420,6 +444,13 @@
 .o_pan_gantt_popover {
     min-width: 240px;
     max-width: 360px;
+}
+
+.o_pan_gantt_range {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 8px 12px;
 }
 
 .o_pan_gantt_details {

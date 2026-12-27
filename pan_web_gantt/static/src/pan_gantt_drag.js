@@ -21,7 +21,8 @@ const EDGE = 36; // pixels from the border where the view scrolls along
  * @param {Object} params.bodyRef the element the rows are in
  * @param {() => Object} params.getModel
  * @param {(key: string) => Object} params.getBar
- * @param {(drop: Object) => void} params.onDrop {mode, bar, row, start, stop, isCopy}, or {mode: "link", bar, other}
+ * @param {(drop: Object) => void} params.onDrop {mode, bar, row, start, stop, isCopy}, {mode: "link", bar, other} or
+ * {mode: "select", rows, span}: the first and the last row, and the positions between which was dragged
  */
 export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop }) {
     let drag = null;
@@ -57,12 +58,15 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
     /** The times and the row a drop here gives. */
     const target = (x, y) => {
         const model = getModel();
-        const { columns, scale } = model;
+        const { columns, grid } = model;
         const { position, row } = locate(x, y);
         const { mode, bar } = drag;
+        const [a, b] = [drag.position, position].sort((one, other) => one - other);
+        if (mode === "select") {
+            return { rows: [drag.row, row], span: [Math.max(0, a), Math.min(columns.length, b)] };
+        }
         if (mode === "create") {
-            const [a, b] = [drag.position, position].sort((one, other) => one - other);
-            if (scale === "day") {
+            if (grid === "day") {
                 const [first, last] = [Math.floor(a * 4) / 4, Math.ceil(b * 4) / 4];
                 return { row: drag.row, start: toMoment(columns, first), stop: toMoment(columns, last) };
             }
@@ -70,7 +74,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             return { row: drag.row, start, stop };
         }
         const { record } = bar;
-        const step = snap(scale, columns, position - drag.position, mode !== "move");
+        const step = snap(grid, columns, position - drag.position, mode !== "move");
         if (mode === "move") {
             const canDrop = !row.isGroup && model.canDropOn(bar.row, row);
             const { start } = record;
@@ -119,11 +123,21 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             return drawThread();
         }
         drag.ghost.classList.toggle("d-none", !drag.isInside);
-        const { row, start, stop } = (drag.target = target(drag.x, drag.y));
         const count = model.columns.length;
+        const { row, start, stop, rows, span } = (drag.target = target(drag.x, drag.y));
+        if (rows) {
+            const [first, last] = rows.toSorted((one, other) => one.top - other.top);
+            Object.assign(drag.ghost.style, {
+                insetInlineStart: `${(span[0] / count) * 100}%`,
+                width: `${((span[1] - span[0]) / count) * 100}%`,
+                top: `${first.top}px`,
+                height: `${last.top + last.height - first.top}px`,
+            });
+            return;
+        }
         let [left, right] = [toPosition(model.columns, start), toPosition(model.columns, stop)];
-        if (model.scale !== "day") {
-            [left, right] = getExtent(model.scale, model.columns, start, stop);
+        if (model.grid !== "day") {
+            [left, right] = getExtent(model.grid, model.columns, start, stop);
         }
         Object.assign(drag.ghost.style, {
             insetInlineStart: `${(left / count) * 100}%`,
@@ -158,7 +172,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
         const ghost = document.createElement("div");
         const isLink = drag.mode === "link";
         ghost.className = isLink ? "o_pan_gantt_thread" : "o_pan_gantt_ghost";
-        if (!isLink) {
+        if (!isLink && drag.mode !== "select") {
             ghost.appendChild(document.createElement("span"));
         }
         drag.ghost = ghost;
@@ -260,7 +274,11 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             }
             const handle = ev.target.closest(".o_pan_gantt_handle");
             mode = handle ? handle.dataset.side : "move";
-        } else if (!ev.target.closest(".o_pan_gantt_cells") || !model.canFill) {
+        } else if (!ev.target.closest(".o_pan_gantt_cells")) {
+            return;
+        } else if (model.canSelect && ev.pointerType !== "touch" && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) {
+            mode = "select";
+        } else if (!model.canFill) {
             return;
         }
         const { position, row } = locate(ev.clientX, ev.clientY);

@@ -92,6 +92,12 @@ class TestView(TransactionCase):
                 [], ["name"], "lastcall", "nextcall", [], {}
             )
 
+    def test_the_scales_there_are(self):
+        self.view(
+            f'{DATES} default_group_by="user_id" default_scale="quarter"'
+            ' scales="day,week,month,quarter,year,period"'
+        )
+
     def test_a_line_to_write_needs_one_to_show(self):
         view = {"name": "gantt", "model": "res.partner", "type": "pan_gantt"}
         arch = (
@@ -121,8 +127,12 @@ class TestView(TransactionCase):
             "cannot be used here", f'{DATES} default_group_by="user_id" color="name"'
         )
         self.assertRefused(
-            "day, week, month and year",
+            "day, week, month, quarter, year and period",
             f'{DATES} default_group_by="user_id" scales="day,decade"',
+        )
+        self.assertRefused(
+            "opens with one of the first five",
+            f'{DATES} default_group_by="user_id" default_scale="period"',
         )
         self.assertRefused(
             "from 1, Monday, to 7, Sunday",

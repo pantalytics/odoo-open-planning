@@ -38,6 +38,7 @@ export class Shift extends models.Model {
     ];
     _views = {
         form: `<form><field name="name"/><field name="worker_id"/><field name="start"/><field name="stop"/></form>`,
+        "form,cells": `<form><field name="name"/></form>`,
         search: `<search><filter name="by_state" string="By state" context="{'group_by': 'state'}"/><filter name="sent" string="Sent ones" domain="[['state', '=', 'sent']]"/></search>`,
     };
 
@@ -74,7 +75,7 @@ function serve() {
         return {
             records,
             count: server.extra.count || records.length,
-            rows: groupBy.join() === "worker_id" ? rows : null,
+            rows: groupBy.join() === "worker_id" ? server.extra.rows || rows : null,
             info: groupBy.at(-1) === "worker_id" ? server.extra.info : {},
             marks: server.extra.marks || [],
             names: { team_ids: { 1: "Ann", 2: "Bob", 3: "Cas" } },

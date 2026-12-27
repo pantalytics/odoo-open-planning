@@ -32,6 +32,21 @@
         </Dialog>
     </t>
 
+    <t t-name="pan_web_gantt.RangeDialog">
+        <Dialog title.translate="Custom Range" size="'sm'">
+            <div class="o_pan_gantt_range">
+                <label for="pan_gantt_from">From</label>
+                <DateTimeInput id="'pan_gantt_from'" type="'date'" value="state.from" onChange="(day) => this.state.from = day"/>
+                <label for="pan_gantt_to">To</label>
+                <DateTimeInput id="'pan_gantt_to'" type="'date'" value="state.to" minDate="state.from or undefined" maxDate="last" onChange="(day) => this.state.to = day"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary o_pan_gantt_apply" t-att-disabled="!isValid" t-on-click="choose">Apply</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+
     <t t-name="pan_web_gantt.SplitDialog">
         <Dialog title.translate="Split" size="'sm'">
             <DateTimeInput type="props.type" value="state.at" rounding="15" onChange="(at) => this.state.at = at" onApply="(at) => this.state.at = at"/>
@@ -40,6 +55,22 @@
                 <button class="btn btn-secondary" t-on-click="props.close">Discard</button>
             </t>
         </Dialog>
+    </t>
+
+    <t t-name="pan_web_gantt.Selection">
+        <div t-if="props.reactive.visible and state.isReady" class="o_multi_selection_buttons o_pan_gantt_selection position-absolute d-flex gap-1 d-print-none" t-ref="root">
+            <div class="o_selection_box list-group flex-row w-auto" role="status">
+                <span class="list-group-item active d-flex align-items-center pe-0 py-0 rounded-1 gap-1">
+                    <b t-esc="props.count"/> selected
+                    <button class="o_unselect_all btn btn-link border-0" title="Unselect All" aria-label="Unselect All" t-on-click="() => props.reactive.onCancel()">
+                        <i class="oi oi-close"/>
+                    </button>
+                </span>
+            </div>
+            <button t-if="props.canCreate" class="btn btn-primary o_pan_gantt_add" t-on-click="() => this.onAdd()" t-ref="addButton">New</button>
+            <button t-foreach="props.buttons" t-as="button" t-key="button.id" type="button" class="btn btn-secondary" t-att-name="button.clickParams.name" t-att-title="button.title" t-on-click="() => props.onButton(button)" t-esc="button.string"/>
+            <button t-if="props.canDelete" class="btn btn-secondary o_pan_gantt_delete_selected" t-on-click="() => props.reactive.onDelete()">Delete</button>
+        </div>
     </t>
 
 </templates>

@@ -30,12 +30,16 @@ export class PanGanttArchParser {
                     popoverFields.push({ name, string: node.getAttribute("string") || fields[name].string });
                 }
             } else if (node.tagName === "button") {
-                buttons.push({ id: buttons.length, ...processButton(node) });
+                // Shown with the bars that are selected, and called on those.
+                const ofSelection = node.getAttribute("display") === "selection";
+                buttons.push({ id: buttons.length, ...processButton(node), ofSelection });
             }
         });
         let scales = list(attr("scales")).filter((scale) => scale in SCALES);
         scales = scales.length ? scales : Object.keys(SCALES);
-        const scale = scales.includes(attr("default_scale")) ? attr("default_scale") : scales[0];
+        // A period of one's own has no days yet: it is chosen, not opened with.
+        const first = scales.find((name) => name !== "period") || "week";
+        const scale = scales.includes(attr("default_scale")) ? attr("default_scale") : first;
         // An end that the server works out from the start: a bar can move, when the view says its length is fixed.
         const isStopReadonly = fields[attr("date_stop")].readonly;
         const readonlyDates = fields[attr("date_start")].readonly || (isStopReadonly && !attr("fixed_length"));
@@ -67,6 +71,7 @@ export class PanGanttArchParser {
             formViewId: parseInt(attr("form_view_id"), 10) || false,
             limit: parseInt(attr("limit"), 10) || undefined,
             weekStart: parseInt(attr("week_start"), 10) || undefined,
+            multiCreateView: attr("multi_create_view"),
             canCreate: exprToBoolean(attr("create"), true),
             canDelete: exprToBoolean(attr("delete"), true),
             canEdit: exprToBoolean(attr("edit"), true) && !readonlyDates,
