@@ -83,19 +83,32 @@ class Base(models.AbstractModel):
         if count > limit:
             records = records[:limit]
             count = self.search_count(domain & in_period)
+        # The rows are made of the values of the last group, also when nobody asked to read it.
+        values = records._pan_gantt_read(
+            [*dict.fromkeys([*field_names, *group_by[-1:]])]
+        )
         rows, info = None, {}
         if group_by:
             if len(group_by) == 1:
                 rows = self._pan_gantt_rows(group_by[0], domain, start, stop)
             field = self._fields[group_by[-1]]
             if field.relational:
-                shown = records.mapped(group_by[-1])
-                ids = {row["id"] for row in rows or () if row["id"]} | set(shown._ids)
+                shown = self.env[field.comodel_name]
+                ids = {row["id"] for row in rows or () if row["id"]}
+                for record in values:
+                    value = record[group_by[-1]]
+                    ids.update(
+                        value
+                        if field.type != "many2one"
+                        else value[:1]
+                        if value
+                        else ()
+                    )
                 info = self._pan_gantt_row_info(
                     group_by[-1], shown.browse(ids), start, stop
                 )
         return {
-            "records": records.read(field_names),
+            "records": values,
             "count": count,
             "rows": rows,
             "info": info,
@@ -107,6 +120,24 @@ class Base(models.AbstractModel):
             },
         }
 
+    def _pan_gantt_read(self, field_names):
+        """As ``read``. What is in the database is fetched with the rights of the reader, and then read from memory in
+        sudo: Odoo asks for every single value whether they may read the field, which fetch() did already."""
+        if not self:
+            # fetch() on nothing checks no rights on fields, read() does.
+            return self.read(field_names)
+        self.fetch(field_names)
+        stored = [
+            name
+            for name in field_names
+            if self._fields[name].store
+            and self._fields[name].type != "properties"
+            and not self.env.registry.field_depends_context[self._fields[name]]
+        ]
+        values = self.sudo()._read_format(stored)
+        others = self._read_format([name for name in field_names if name not in stored])
+        return [{**a, **b} for a, b in zip(values, others, strict=True)]
+
     def pan_gantt_write(self, vals, seen):
         """Save a drag or a resize, unless somebody changed the record since the screen read it.
 
@@ -116,16 +147,76 @@ class Base(models.AbstractModel):
         :param vals: what the drag changes
         :param seen: what the screen showed of the record, ``{field name: value}`` as ``read`` gives it, with the id
             for a many2one: the dates, the fields of the rows and the many2one fields on the bar
+        :return: what :meth:`_pan_gantt_after` offers, or True
         """
         self.check_access("write")
         self._pan_gantt_check_seen(seen)
-        return self.write(vals)
+        self.write(vals)
+        return self._pan_gantt_after(vals) or True
+
+    def _pan_gantt_after(self, vals):
+        """What may have to follow a change by hand: a drag, a resize, a new dependency, or a time for a record that
+        had none. Called after it is written, on the records that changed; it writes nothing itself.
+
+        :param vals: what was written
+        :return: False, or a dict for one question to the user, with
+
+            * ``message``: what is the matter, such as "2 tasks start before this one ends."
+            * ``method``: a public method of this model, called on the records when the user says yes. When it returns
+              a list of ids, those are highlighted
+            * ``args``: what the method gets, a list; optional
+            * ``button``: the text of the button; optional, "Move Along" by default
+            * ``ids``: the records the method is called on; optional, these by default
+        """
+        return False
+
+    def pan_gantt_split(self, first, second, seen):
+        """Cut a record in two, unless somebody changed it since the screen read it.
+
+        :param first: where the first part ends, ``{name of the stop field: value}``
+        :param second: where the second part starts, ``{name of the start field: value}``
+        :param seen: what the screen showed of the record, as for :meth:`pan_gantt_write`
+        :return: the ids of the new records
+        """
+        self.ensure_one()
+        self.check_access("write")
+        self._pan_gantt_check_seen(seen)
+        [date_stop], [date_start] = first, second
+        for name in (date_stop, date_start):
+            if name not in self._fields or self._fields[name].type not in (
+                "date",
+                "datetime",
+            ):
+                raise ValidationError(
+                    self.env._("%s is not a date of this model.", name)
+                )
+        stop = self._fields[date_stop].convert_to_cache(first[date_stop], self)
+        start = self._fields[date_start].convert_to_cache(second[date_start], self)
+        # Each part is shorter than the whole.
+        if not (stop and start and stop < self[date_stop] and self[date_start] < start):
+            raise UserError(self.env._("Choose a moment between start and end."))
+        second = second | {date_stop: self[date_stop]}
+        return self._pan_gantt_split(first, second).ids
+
+    def _pan_gantt_split(self, first, second):
+        """Cut this record in two, and return the new one.
+
+        Override it for a model where more has to be divided than the time, such as an amount of hours, or where the
+        parts have to know each other.
+
+        :param first: the values that shorten this record, its end
+        :param second: the values of the copy that takes over from there, its start and its end
+        """
+        # First shorter, so that the two never overlap.
+        self.write(first)
+        return self.copy(second)
 
     def pan_gantt_plan(self, vals, date_start, date_stop):
         """Give a record without dates the time and the row somebody chose for it, unless it got a time meanwhile.
 
         :param vals: the time, and what the row adds
         :param date_start, date_stop: the names of the date fields of the view
+        :return: what :meth:`_pan_gantt_after` offers, or True
         """
         self.check_access("write")
         for record in self:
@@ -135,7 +226,8 @@ class Base(models.AbstractModel):
                         "Somebody changed this. The schedule is up to date again."
                     )
                 )
-        return self._pan_gantt_plan(vals)
+        self._pan_gantt_plan(vals)
+        return self._pan_gantt_after(vals) or True
 
     def _pan_gantt_plan(self, vals):
         """What choosing a record for an empty spot writes. Override it for a model where one of the dates may be

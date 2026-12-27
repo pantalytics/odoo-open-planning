@@ -16,6 +16,7 @@ FIELD_ATTRIBUTES = {
     "capacity": ("float", "integer", "monetary"),
     "ask": ("selection",),
     "depends_on": ("many2many", "one2many", "many2one"),
+    "edit_depends": ("many2many", "many2one"),
 }
 # Attributes that hold a Python expression over the fields of a record.
 EXPRESSION_ATTRIBUTES = (
@@ -46,13 +47,15 @@ ATTRIBUTES = {
     "form_view_id",
     "js_class",
     "limit",
+    "multi_create_view",
     "plan",
     "scales",
     "show_time",
+    "split",
     "string",
     "week_start",
 }
-SCALES = {"day", "week", "month", "year"}
+SCALES = {"day", "week", "month", "quarter", "year"}
 
 
 class IrUiView(models.Model):
@@ -120,14 +123,20 @@ class IrUiView(models.Model):
                     node,
                 )
         model = name_manager.model
-        depends_on = model._fields.get(node.get("depends_on") or "")
-        if depends_on and depends_on.comodel_name != model._name:
+        for attribute in ("depends_on", "edit_depends"):
+            field = model._fields.get(node.get(attribute) or "")
+            if field and field.comodel_name != model._name:
+                self._raise_view_error(
+                    _(
+                        "%(attribute)s: the field %(field)s does not lead to records of the same model",
+                        attribute=attribute,
+                        field=field.name,
+                    ),
+                    node,
+                )
+        if node.get("edit_depends") and not node.get("depends_on"):
             self._raise_view_error(
-                _(
-                    "depends_on: the field %s does not lead to records of the same model",
-                    depends_on.name,
-                ),
-                node,
+                _("A Gantt view needs the attribute %s", "depends_on"), node
             )
         for name in (node.get("swap") or "").split(","):
             field = model._fields.get(name.strip())
@@ -155,10 +164,17 @@ class IrUiView(models.Model):
             self._raise_view_error(
                 _("week_start is a day from 1, Monday, to 7, Sunday"), node
             )
+        # Period is from one day to another, as the user chooses: a view cannot open with it.
         scales = {scale.strip() for scale in (node.get("scales") or "week").split(",")}
-        if not scales <= SCALES or node.get("default_scale", "week") not in SCALES:
+        if (
+            not scales <= SCALES | {"period"}
+            or node.get("default_scale", "week") not in SCALES
+        ):
             self._raise_view_error(
-                _("The scales of a Gantt view are day, week, month and year"), node
+                _(
+                    "The scales of a Gantt view are day, week, month, quarter, year and period; it opens with one of the first five"
+                ),
+                node,
             )
         for child in node.iterchildren(tag=etree.Element):
             if child.tag not in ("field", "header"):

@@ -144,6 +144,45 @@ class TestLoad(TransactionCase):
                 [], ["ref"], "create_date", "write_date", [], PERIOD
             )
 
+    def test_the_quick_read_gives_what_read_gives(self):
+        crons = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00") + self.cron(
+            "2030-01-09 08:00:00", "2030-01-09 09:00:00"
+        )
+        names = [
+            "display_name",
+            "user_id",
+            "lastcall",
+            "nextcall",
+            "active",
+            "model_id",
+        ]
+        self.assertEqual(crons._pan_gantt_read(names), crons.read(names))
+        partners = self.env["res.partner"].search([], limit=20)
+        names = ["name", "category_id", "child_ids", "country_id", "tz_offset", "id"]
+        self.assertEqual(partners._pan_gantt_read(names), partners.read(names))
+        # What the reader may not see in a many2many is not in it.
+        users = self.env["res.users"].search([]).with_user(self.user)
+        self.env.invalidate_all()
+        names = ["name", "company_ids", "partner_id"]
+        self.assertEqual(users._pan_gantt_read(names), users.read(names))
+
+    def test_a_group_that_is_not_among_the_fields(self):
+        self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
+        data = self.Cron.pan_gantt_load(
+            [], ["name"], "lastcall", "nextcall", ["user_id"], PERIOD
+        )
+        self.assertEqual(data["records"][0]["user_id"][0], self.user.id)
+
+    def test_the_quick_read_checks_the_rights_on_fields(self):
+        partner = self.user.partner_id.with_user(self.user)
+        self.assertTrue(partner._pan_gantt_read(["name", "ref"]))
+        self.patch(self.registry["res.partner"].ref, "groups", "base.group_system")
+        self.env.invalidate_all()
+        with self.assertRaises(AccessError):
+            partner._pan_gantt_read(["name", "ref"])
+        with self.assertRaises(AccessError):
+            partner.browse()._pan_gantt_read(["name", "ref"])
+
     def test_dates_have_to_be_dates(self):
         with self.assertRaises(ValidationError):
             self.Cron.pan_gantt_load([], ["name"], "name", "nextcall", [], PERIOD)
@@ -196,6 +235,90 @@ class TestLoad(TransactionCase):
         self.assertEqual(action.name, "z")
         with self.assertRaisesRegex(UserError, "Somebody changed this"):
             action.pan_gantt_write({"name": "w"}, {"group_ids": groups.ids[:1]})
+
+    def test_after_a_change_the_model_may_ask_a_question(self):
+        times = {"lastcall": "2030-01-08 08:00:00", "nextcall": "2030-01-08 10:00:00"}
+        cron = self.cron(times["lastcall"], times["nextcall"])
+        self.assertIs(cron.pan_gantt_write({"priority": 1}, times), True)
+        question = {"message": "2 start too early", "method": "toggle_active"}
+
+        def after(record, vals):
+            # It is written already.
+            return vals.get("priority") == record.priority and question
+
+        self.patch(self.registry["ir.cron"], "_pan_gantt_after", after)
+        self.assertEqual(cron.pan_gantt_write({"priority": 2}, times), question)
+        self.assertIs(cron.pan_gantt_write({"name": "x"}, times), True)
+        cron.lastcall = False
+        self.assertEqual(
+            cron.pan_gantt_plan({**times, "priority": 3}, "lastcall", "nextcall"),
+            question,
+        )
+
+    def test_split_shortens_one_and_makes_the_rest(self):
+        times = {"lastcall": "2030-01-08 08:00:00", "nextcall": "2030-01-08 16:00:00"}
+        noon = "2030-01-08 12:00:00"
+        cron = self.cron(times["lastcall"], times["nextcall"], priority=3)
+        cut = [{"nextcall": noon}, {"lastcall": noon}, times]
+        # ir.cron does not copy its dates by itself: both are given.
+        [new_id] = cron.pan_gantt_split(*cut)
+        new = self.Cron.browse(new_id)
+        self.assertEqual(
+            [(str(job.lastcall), str(job.nextcall)) for job in cron | new],
+            [(times["lastcall"], noon), (noon, times["nextcall"])],
+        )
+        self.assertEqual((new.priority, new.user_id), (3, self.user))
+        with self.assertRaisesRegex(UserError, "Somebody changed this"):
+            cron.pan_gantt_split(*cut)
+
+    def test_split_only_between_start_and_end(self):
+        cron = self.cron("2030-01-08 08:00:00", "2030-01-08 16:00:00")
+        for moment in (
+            "2030-01-08 08:00:00",
+            "2030-01-08 16:00:00",
+            "2030-01-09",
+            False,
+        ):
+            with (
+                self.subTest(moment),
+                self.assertRaisesRegex(UserError, "between start and end"),
+            ):
+                cron.pan_gantt_split({"nextcall": moment}, {"lastcall": moment}, {})
+        with self.assertRaises(ValidationError):
+            cron.pan_gantt_split({"name": "x"}, {"lastcall": "2030-01-08 09:00:00"}, {})
+
+    @mute_logger("odoo.addons.base.models.ir_model")
+    def test_split_needs_the_right_to_write_and_to_create(self):
+        moment = "2030-01-08 12:00:00"
+        cut = [{"nextcall": moment}, {"lastcall": moment}, {}]
+        cron = self.cron("2030-01-08 08:00:00", "2030-01-08 16:00:00")
+        with self.assertRaises(AccessError):
+            cron.with_user(self.user).pan_gantt_split(*cut)
+        self.env["ir.model.access"].create(
+            {
+                "name": "Changes jobs, makes none",
+                "model_id": self.env.ref("base.model_ir_cron").id,
+                "group_id": self.env.ref("base.group_user").id,
+                "perm_read": True,
+                "perm_write": True,
+            }
+        )
+        with self.assertRaises(AccessError):
+            cron.with_user(self.user).pan_gantt_split(*cut)
+
+    def test_split_goes_through_the_hook(self):
+        asked = []
+
+        def split(record, first, second):
+            asked.append((record, first, {k: str(v) for k, v in second.items()}))
+            return record
+
+        self.patch(self.registry["ir.cron"], "_pan_gantt_split", split)
+        cron = self.cron("2030-01-08 08:00:00", "2030-01-08 16:00:00")
+        moment = "2030-01-08 12:00:00"
+        cron.pan_gantt_split({"nextcall": moment}, {"lastcall": moment}, {})
+        second = {"lastcall": moment, "nextcall": "2030-01-08 16:00:00"}
+        self.assertEqual(asked, [(cron, {"nextcall": moment}, second)])
 
     def test_a_record_that_got_a_time_meanwhile_is_not_planned_again(self):
         times = {"lastcall": "2030-01-08 08:00:00", "nextcall": "2030-01-08 10:00:00"}

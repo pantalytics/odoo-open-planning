@@ -36,8 +36,8 @@ not stored or a missing date is an error, not an empty screen.
 |---|---|---|
 | `date_start`, `date_stop` | The date or datetime fields. A stop that is a date counts as the whole day. Required | |
 | `default_group_by` | Fields for the rows, outermost first, when the search bar has no group. Required | |
-| `scales` | Which of `day,week,month,year` | all |
-| `default_scale` | The scale it opens with | the first of `scales` |
+| `scales` | Which of `day,week,month,quarter,year,period`. A quarter shows the whole weeks it is in. `period` is from one day to another, as the user chooses, two years at most | all |
+| `default_scale` | The scale it opens with, any but `period`. After that a browser opens a view with the scale somebody used last, and with the days of their own period | the first of `scales` |
 | `label_fields` | Fields for the text on a bar, in this order; the field of the row itself is left out. Its old name `label` still works, but Odoo gives that one to translators, and a translated name breaks the view | the name |
 | `show_time` | The hours before the text | no |
 | `color` | An integer field (Odoo's 0 to 11) or a many2one | |
@@ -46,12 +46,15 @@ not stored or a missing date is an error, not an empty screen.
 | `capacity_split` | `1`: on the rows of a many2many the amount is divided over the values, so that two people do not both get all the hours | no |
 | `dashed`, `warning`, `danger`, `readonly`, `fixed_length` | Python expressions over the record: dashed border, warning sign, red, cannot be dragged or deleted, can be moved but not made longer or shorter. A `date_stop` that is readonly, as the server works it out from the start, needs `fixed_length="1"`: without it no bar can be dragged | |
 | `depends_on` | A field with the records of the same model that come first: a line from the end of the one to the start of the other, red when the other starts before the first ends. A line shows, it moves nothing | |
+| `edit_depends` | The field a line is written to when somebody makes or removes one by hand: a many2many or many2one to the same model, often the one of `depends_on`, or the stored field behind it when that one is computed. The change goes through the model's own `write` on the record that waits; the model refuses a circle, in its own words | |
 | `swap` | Many2many fields, by comma. A drag from the row of one value to that of another swaps that one value and keeps the rest. Without it such a bar stays on its row | |
 | `plan` | A domain. An empty spot then opens the records it finds without one of the two dates, within the search and for that row (or for nobody yet), and the one chosen gets the time and the row. New is there for who may create | |
+| `split` | `1`: a bar can be cut in two. Needs the right to create, and a bar that can be made shorter: not `readonly`, not `fixed_length` | no |
 | `fixed_rows` | `1`: a bar moves in time only, never to another row, with the mouse, a finger or the keyboard | no |
 | `day_start`, `day_stop` | Hours a new record gets when it is made on whole days, `8.5` is 8:30 | `9`, `17` |
 | `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
 | `create`, `edit`, `delete` | `0` takes it away; without it the user's rights decide | |
+| `multi_create_view` | The XML id of a small form, as on a calendar: the selected days get one record each with its values, and with the times above it. Leave the dates and the field of the rows out of the form. Without it only bars can be selected | |
 | `form_view_id` | The form of the dialog | the default form |
 | `week_start` | The day a week starts on, from `1`, Monday, to `7`, Sunday | that of the user's language |
 | `limit` | How many records at most, never above 10,000. Above it the view says so | 10,000 |
@@ -61,14 +64,40 @@ read. Fields an attribute uses are added by themselves.
 
 A button in `<header>` gets in its context `pan_gantt_scale`,
 `pan_gantt_first_day` and `pan_gantt_last_day` (dates of the user, both
-included), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
+included; for a quarter those of its weeks), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
 and `pan_gantt_domain` (the filter of the search bar).
+
+A button with `class="btn-primary"` stands next to New, the others on the row of the period; on a phone all are under
+⋮. One with `display="selection"` is not in the header: it shows beside the count while bars are selected, and is
+called on those records.
+
+### What a button changed, in the light
+
+A button that closes with `pan_gantt_highlight` shows those records in full and the rest lighter, until the next load
+or a click on the timeline. It works from a method, from a wizard the button opened, and after a notification:
+
+```python
+done = {
+    "type": "ir.actions.act_window_close",
+    "infos": {"pan_gantt_highlight": copies.ids},
+}
+return done
+# or
+return {
+    "type": "ir.actions.client",
+    "tag": "display_notification",
+    "params": {"message": ..., "next": done},
+}
+```
+
+Ids that are not on the screen are left out; when none is, nothing gets lighter.
 
 ## On the server
 
 Everything on the screen comes from one call, `pan_gantt_load`, with the rights
 of the reader, a drag or resize is saved with `pan_gantt_write`, and a record chosen for
-an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile.
+an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile. A bar cut in two
+goes through `pan_gantt_split`.
 Methods to override on the model:
 
 - `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
@@ -90,7 +119,44 @@ Methods to override on the model:
   the row of that id. A date is the end of that day, a moment is in UTC.
   `danger` draws it red, `done` as passed.
 - `_pan_gantt_plan(vals)`: what choosing a record for an empty spot writes. The context has
-  `pan_gantt_scale`: in every scale but `day` the spot stands for its whole day.
+  `pan_gantt_scale`: in every scale but `day` the spot stands for its whole day. For a period of the user's own that is
+  the scale it is drawn as, here and in the defaults of a new record; a button gets `period`.
+- `_pan_gantt_after(vals)`: what may have to follow a change by hand. Called on the changed record after a drag, a
+  resize, a new or removed dependency and a time for a record that had none, when `vals` are written. It writes
+  nothing. Return False, or one question to the user, shown once in a notification with a button; nothing moves
+  before somebody clicks it:
+
+  ```python
+  def _pan_gantt_after(self, vals):
+      late = self.dependent_ids.filtered(lambda other: other.start < self.stop)
+      if not late:
+          return super()._pan_gantt_after(vals)
+      return {
+          "message": self.env._("%s start before this one ends.", len(late)),
+          "button": self.env._("Move Along"),  # optional, this is the default
+          "method": "action_move_after",  # public, called on this record
+          "args": [late.ids],  # optional
+          "ids": self.ids,  # optional: other records to call it on
+      }
+  ```
+
+  The method checks rights and state again, as anything a browser calls: time passed since the question. When it
+  returns a list of ids, those bars are highlighted. A `UserError` reaches the user as it is.
+- `_pan_gantt_split(first, second)`: cuts the record in two and returns the new one. `first` is what shortens this
+  record, `{stop field: value}`; `second` is what the copy gets, `{start field: value, stop field: value}`, both as
+  strings or dates that `write` takes. By default it writes `first` and then returns `self.copy(second)`. The rights
+  to write, the moment and what the screen showed are checked before it is called. Override it where more than the
+  time has to be divided, or where the parts have to know each other:
+
+  ```python
+  def _pan_gantt_split(self, first, second):
+      hours = self.hours
+      new = super()._pan_gantt_split(first, second)
+      new.hours = hours - self.hours
+      return new
+  ```
+
+  `ask` is not asked for a split: what it means for a series is up to this method.
 
 The first two, and what a search or a computed field does meanwhile, see
 `pan_gantt_start` and `pan_gantt_stop` in the context.
@@ -104,19 +170,41 @@ The first two, and what a search or a computed field does meanwhile, see
 | Resize | drag an end | | Shift + left or right |
 | Make | drag over empty time, or click | tap | Enter on a row |
 | Open | click | tap | Enter |
+| Select | Ctrl or Shift + click a bar or a day, or drag over a part | | Ctrl + space |
+| Make wait | drag the dot after a bar to the bar that comes after | in the form | in the form |
+| Wait no more | the cross on a line | in the form | in the form |
+| Split | the scissors under a bar | in the details | S |
 | Delete | in the details | in the details | Delete |
 | Give up | Escape, or drop outside | drop outside | |
 
+The scissors cut a day at a quarter of an hour, and every other scale between two
+days; there they are not on a bar within one day. The details and the key S ask
+for the moment, and take any quarter.
+
 A step is a quarter of an hour in a day; in a week a move is by days and a
 resize by hours; in a month and a year it is days. A move by days keeps the
-time on the clock, also when the clock changes. In a week a bar fills the half
+time on the clock, also when the clock changes. In a quarter and a year it is days too,
+and a period of one's own is drawn, and steps, as the scale that fits: a day, up to
+14 days a week, up to 62 a month, up to 190 a quarter, and else a year. In a week a bar fills the half
 days it is in; in a month a night belongs to the day it starts on.
+
+## Elsewhere
+
+- **My Dashboard**: Add to Dashboard in the cog menu puts the timeline there, with its filter and group. It opens in
+  the scale used last.
+- **Paper**: print from the browser. The page is landscape with the colours, all rows, the days again on every page,
+  and no row cut in two, unless a row is higher than a page. A month fits the width; the text of short bars is cut
+  off as on the screen. Pictures and the lines between bars are left out. A browser that does not know `@page` names
+  prints upright until somebody chooses landscape.
+- **Right to left**: the days, the bars and the arrow keys turn around.
+- **Screen reader**: a grid with rows, days and bars by name; a move with the keyboard is said.
 
 ## What it does not do
 
-- Make or change what depends on what: `depends_on` only draws it, between bars that
-  are both in the period and on a row that is open.
+- Draw a line to what is not there: only between bars that are both in the period and on
+  a row that is open.
 - A record without both dates is not shown.
+- Select on a touch screen, or days with the keyboard.
 - Rows without records only with one level of rows.
 
 ## Tests
