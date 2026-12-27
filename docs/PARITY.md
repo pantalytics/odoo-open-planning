@@ -1,0 +1,70 @@
+# Parity with Odoo Enterprise
+
+What the public Odoo 19 documentation says Enterprise does, against what is here. Sources: the pages Planning, Project
+(milestones, dependencies), Time Off, Attendances, Work centers, Event tracks and Studio's Gantt view of the
+[documentation](https://www.odoo.com/documentation/19.0/applications/services/planning.html). Nothing was read of Enterprise itself.
+
+`there`, `partly`, `building`: on this branch, not proven yet; `not doing`: with the reason. How each was proven is in [SCENARIOS.md](SCENARIOS.md).
+
+## Planning
+
+| Feature | Here | Remark |
+|---|---|---|
+| Shifts for employees and materials, open shifts | there | |
+| Roles with their resources, a default role | there | |
+| Services on a role | partly | The role is chosen on the product; building it on the role too |
+| Property fields per role | there | |
+| Working hours, allocated time and percentage | there | |
+| Flexible hours | building | Somebody without fixed hours has capacity, and can be planned at any time |
+| Shift templates | there | From and To instead of start and span: what a planner reads on the wall |
+| Templates on the shift form by one click, only those of the role, Save as Template | building | |
+| Project on a template | building | |
+| Schedule by resource, by role | there | |
+| Schedule by project, by sales order | building | |
+| Timeline: drag, resize, duplicate | there | |
+| Split a shift | building | |
+| Draft striped, published full, time off grey | there | A draft is dashed |
+| Progress of a running shift from timesheets | building | |
+| What was just copied stands out | building | |
+| Repeats, six months ahead, period in the settings | there | |
+| Publish and Save on one shift | there | Publish on the form |
+| Mail to who has a login and who has not | there | |
+| Who has no login takes, swaps and gives back shifts | building | The link shows only, so far |
+| Auto Plan open shifts by role, time off, hours and contract | building | |
+| Auto Plan makes shifts for sold services | building | To Plan does it one at a time so far |
+| Copy Previous Week | there | |
+| Ask to switch, unassignment | there | Off until the company allows it |
+| Shifts in one's own calendar app | building | |
+| Planned against worked hours | partly | By timesheets; building it by attendances |
+| Printing the week | building | |
+| Work entries for payroll from shifts | not doing | Community has no payroll |
+| Changes of a colleague live on the screen | not doing | The documentation promises it nowhere; who drags what was changed is refused and sees the new state |
+
+## The Gantt view
+
+| Feature | Here | Remark |
+|---|---|---|
+| For any model, by an arch | there | Without Studio: a developer writes it |
+| Day, week, month, year | there | |
+| Quarter and a period of your own | building | |
+| Totals, unavailability, progress, milestones | there | |
+| The deadline of the project as a mark | building | |
+| Make a dependency by dragging from bar to bar, remove it on the line | building | |
+| Move what comes after along | building | Asked for, never by itself |
+| Several cells at once | building | |
+| On My Dashboard | building | |
+
+## On other apps
+
+| App | Here | Remark |
+|---|---|---|
+| Project: tasks | there | |
+| Project: projects | building | |
+| Manufacturing: work orders and orders | there | |
+| Time Off | there | |
+| Attendances | building | |
+| Events: tracks | building | |
+| Maintenance | building | |
+| PLM | not doing | Belongs with Open Quality and PLM; the view is ready for it |
+| Payroll: work entries | not doing | Community has no payroll |
+| Field Service, Rental | there | In their own repositories, on this view |
