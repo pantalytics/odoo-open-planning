@@ -161,7 +161,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | M21 | Two people | Take one shift at once, one with a link and one with a login | One gets it | must | both |
 | M22 | Planner | Opens somebody's link while logged in, to try it | Reads it, can do nothing in their name | must | http |
 | M23 | No login | Gets the mail of Publish | With their link; the same one in the next mail | must | unit |
-| M24 | Employee in a hurry | Taps Take, Give Back or Ask to Swap, and taps again as the next shift slides under the finger | Reads which shift it was; the second tap does nothing | must | js, http; hand, 390: Take, Ask to Swap and Take with a link, a second tap after 0.9 s |
+| M24 | Employee in a hurry | Taps Take, Give Back or Ask to Swap, and taps again as the next shift slides under the finger | Reads which shift it was; the second tap does nothing | must | js, http; hand, 390: every button with a second tap 60 to 180 ms after the first, Take with a link after 80 and 150 ms, also without JavaScript; after 0.9 s |
 | M13 | Portal user | Opens Planning | Nothing there | must | http |
 | M14 | Employee | Opens My Schedule on a desk, with shifts from next week on | Their coming shifts | must | E29 |
 

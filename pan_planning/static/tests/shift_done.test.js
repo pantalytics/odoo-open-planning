@@ -2,9 +2,9 @@
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { expect, test } from "@odoo/hoot";
 import { click } from "@odoo/hoot-dom";
-import { advanceTime, animationFrame } from "@odoo/hoot-mock";
+import { advanceTime, animationFrame, Deferred } from "@odoo/hoot-mock";
 import { defineMailModels } from "@mail/../tests/mail_test_helpers";
-import { defineModels, fields, getService, models, mountWithCleanup, onRpc } from "@web/../tests/web_test_helpers";
+import { defineModels, fields, getService, makeServerError, models, mountWithCleanup, onRpc } from "@web/../tests/web_test_helpers";
 import { WebClient } from "@web/webclient/webclient";
 import "@pan_planning/shift_done";
 
@@ -62,4 +62,28 @@ test("a second tap does not take the shift that slides under the finger", async 
     await animationFrame();
     expect.verifySteps(["Tuesday"]);
     await advanceTime(1600);
+});
+
+test("from the tap on, a second one does not open the card behind the button", async () => {
+    expect.errors(1);
+    const answer = new Deferred();
+    onRpc("pan.planning.schedule", "action_take", () => answer);
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction({
+        type: "ir.actions.act_window",
+        res_model: "pan.planning.schedule",
+        views: [[false, "kanban"]],
+    });
+    const record = ".o_kanban_record:not(.o_kanban_ghost):first";
+    await click(`${record} button[name=action_take]`);
+    await animationFrame();
+    expect(record).toHaveStyle({ "pointer-events": "none" });
+    // However long the server needs.
+    await advanceTime(5000);
+    expect(record).toHaveStyle({ "pointer-events": "none" });
+    answer.reject(makeServerError({ message: "You are off then." }));
+    await animationFrame();
+    await advanceTime(10);
+    expect(record).not.toHaveStyle({ "pointer-events": "none" });
+    expect.verifyErrors(["You are off then."]);
 });
