@@ -162,7 +162,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | T01 | Project manager | Looks for the timeline of a project | With the other views, tasks per person, hours against the week | must | E30, unit |
 | T02 | Project manager | Clicks an empty spot of somebody | The tasks without a time, and the chosen one is planned there | must | E31, unit, js |
 | T03 | Project manager | Plans a task before its deadline, or after it | The deadline stays, or moves along | must | unit |
-| T04 | Project manager | Drags a task that others wait for | Only that one moves; the other says what is wrong, with a red line | must | E32, unit, js |
+| T04 | Project manager | Drags a task that others wait for | Only that one moves; the other says what is wrong, with a red line, and there is one question: Move Along | must | E32, unit, js |
 | T05 | Project manager | Drags a task of two people from one to a third | The other one keeps it | must | E33, js |
 | T06 | Two people | Drag or plan the same task | The second is refused and sees it as it is now | must | E34, unit |
 | T07 | Project user | Fills in Planned Start on the form | On the timeline, the list and the calendar; not after the deadline | must | E35, unit, js |
@@ -179,6 +179,13 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | T20 | Project manager | Chooses a task of 16 hours for an empty spot | As many working days as that person needs, without their days off; one day without hours | must | E41, unit |
 | T21 | Project manager | Does the same over the change of the clock | 9:00 and 17:00 stay so | must | unit |
 | T18 | Project manager | Wants a task off the plan | Cannot delete the task by mistake: the timeline has no Delete | must | unit |
+| T22 | Project manager | Says Move Along | What waits moves, and what waits for that: no further than needed, over days off, as many working hours long, with its deadline; two people start together | must | hand 1440, unit |
+| T23 | Two people | Say Move Along, or drag one of those tasks, at once | One wins, the other is refused; nothing is written over | must | unit, in two transactions |
+| T24 | Project user | Moves along what they may not change, or what has work orders | It stays, and the question says so; the name of a hidden task is not told | must | unit; the work orders by a stand-in |
+| T25 | Project manager | Draws a line from one task to another, or in a circle | The second waits for the first; the circle is refused in Odoo's words; not where Task Dependencies are off | must | hand 1440, unit, js |
+| T26 | Project manager | Looks at a project with an end date | Project Deadline as a flag, apart from the milestones, red when it is late | | hand 1440 and 390, unit |
+| T27 | Project manager | Opens Projects on the timeline | Per manager, from start to end date, with progress, late in red and milestones on the row; Templates shows templates | must | hand 1440 and 390, unit, js |
+| T28 | Project user | Drags a project | Cannot: only who may change projects, and not over somebody else's change | must | unit |
 | T15 | Planner | Has a task with work orders of Field Service | Starts with the first of them, and is moved there | must | hand, with fieldservice_project 19.0.1.0.0.9 |
 
 ## Work orders and orders on a timeline
@@ -266,5 +273,5 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | Q06 | Admin | Uses Planning without them | It works | must | unit, on a database without Project, Manufacturing and Time Off |
 | Q02 | Admin | Uninstalls them | Every action of Odoo opens as before, no field is left | must | tools/uninstall.py, in tools/ci_test.sh: every module out and in again, with data |
 | Q03 | Admin | Updates Planning from the version before | Gets the shared module by itself; every shift is as it was, hours included | must | hand, 19.0.1.2.0 to 19.0.1.3.0: 49 shifts, 336.1 hours, each row the same before and after |
-| Q04 | Planner | Opens a month with thousands of tasks | Within three seconds | | hand: 5,000 tasks of 200 people in one month, 1,000 waiting for another one, 1440 and 390 wide: 2.7 to 2.9 s from the click to the bars, of which the server 2.2 to 2.5 s (1.6 to 1.8 s per project). 4 shared CPUs at load 3 |
+| Q04 | Planner | Opens a month with thousands of tasks | Within three seconds | | hand: 5,000 tasks of 200 people in one month, 1,000 waiting for another one, 4 shared CPUs. 1440 and 390 wide: 2.7 to 2.9 s from the click to the bars, at load 3, before the server read them faster. The server alone, at load 4 to 5: 4.3 to 4.9 s before, 1.5 to 2.0 s after (per project 3.4 to 4.2 and 1.1 to 1.6) |
 | Q05 | Planner | Opens a month of 2,000 work orders | Within three seconds | | hand, as Q04: 0.7 to 0.8 s |

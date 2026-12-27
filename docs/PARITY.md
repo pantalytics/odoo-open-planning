@@ -48,9 +48,9 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | Day, week, month, year | there | |
 | Quarter and a period of your own | building | |
 | Totals, unavailability, progress, milestones | there | |
-| The deadline of the project as a mark | building | |
-| Make a dependency by dragging from bar to bar, remove it on the line | building | |
-| Move what comes after along | building | Asked for, never by itself |
+| The deadline of the project as a mark | there | |
+| Make a dependency by dragging from bar to bar, remove it on the line | there | On tasks, where the project has Task Dependencies |
+| Move what comes after along | there | On tasks. Asked for, never by itself; over days off, as many working hours long |
 | Several cells at once | building | |
 | On My Dashboard | building | |
 
@@ -59,7 +59,8 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | App | Here | Remark |
 |---|---|---|
 | Project: tasks | there | |
-| Project: projects | building | |
+| Project: projects | there | Per manager, customer, stage or tag, with progress and milestones |
+| Project: the timeline for a customer in the portal | not doing | The documentation does not promise it: a customer has Odoo's list of tasks, and My Tasks in a shared project. A timeline tells who works when and for whom, which is not for customers |
 | Manufacturing: work orders and orders | there | |
 | Time Off | there | |
 | Attendances | there | |

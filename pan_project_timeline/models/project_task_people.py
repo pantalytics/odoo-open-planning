@@ -7,7 +7,7 @@ import pytz
 
 from odoo import api, fields, models
 from odoo.addons.pan_web_gantt_resource.tools import aware
-from odoo.tools import format_date
+from odoo.tools import format_date, format_list
 
 
 class ProjectTask(models.Model):
@@ -16,6 +16,22 @@ class ProjectTask(models.Model):
     _inherit = "project.task"
 
     pan_on_leave = fields.Char("On Leave", compute="_compute_pan_on_leave")
+    pan_assignees = fields.Char(
+        compute="_compute_pan_assignees",
+        compute_sudo=True,
+        export_string_translation=False,
+    )
+
+    @api.depends("user_ids.name")
+    @api.depends_context("lang")
+    def _compute_pan_assignees(self):
+        """As Odoo's portal_user_names, which reads the people of every thousand tasks again."""
+        names = {}
+        for task in self:
+            users = task.user_ids
+            if users._ids not in names:
+                names[users._ids] = format_list(self.env, users.mapped("name"))
+            task.pan_assignees = names[users._ids]
 
     @api.depends("pan_planned_start", "date_deadline", "user_ids", "state")
     @api.depends_context("uid", "lang", "allowed_company_ids")
