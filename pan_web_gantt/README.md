@@ -46,8 +46,10 @@ not stored or a missing date is an error, not an empty screen.
 | `capacity_split` | `1`: on the rows of a many2many the amount is divided over the values, so that two people do not both get all the hours | no |
 | `dashed`, `warning`, `danger`, `readonly`, `fixed_length` | Python expressions over the record: dashed border, warning sign, red, cannot be dragged or deleted, can be moved but not made longer or shorter. A `date_stop` that is readonly, as the server works it out from the start, needs `fixed_length="1"`: without it no bar can be dragged | |
 | `depends_on` | A field with the records of the same model that come first: a line from the end of the one to the start of the other, red when the other starts before the first ends. A line shows, it moves nothing | |
+| `edit_depends` | The field a line is written to when somebody makes or removes one by hand: a many2many or many2one to the same model, often the one of `depends_on`, or the stored field behind it when that one is computed. The change goes through the model's own `write` on the record that waits; the model refuses a circle, in its own words | |
 | `swap` | Many2many fields, by comma. A drag from the row of one value to that of another swaps that one value and keeps the rest. Without it such a bar stays on its row | |
 | `plan` | A domain. An empty spot then opens the records it finds without one of the two dates, within the search and for that row (or for nobody yet), and the one chosen gets the time and the row. New is there for who may create | |
+| `split` | `1`: a bar can be cut in two. Needs the right to create, and a bar that can be made shorter: not `readonly`, not `fixed_length` | no |
 | `fixed_rows` | `1`: a bar moves in time only, never to another row, with the mouse, a finger or the keyboard | no |
 | `day_start`, `day_stop` | Hours a new record gets when it is made on whole days, `8.5` is 8:30 | `9`, `17` |
 | `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
@@ -64,11 +66,33 @@ A button in `<header>` gets in its context `pan_gantt_scale`,
 included), `pan_gantt_start` and `pan_gantt_stop` (UTC, the stop not included)
 and `pan_gantt_domain` (the filter of the search bar).
 
+### What a button changed, in the light
+
+A button that closes with `pan_gantt_highlight` shows those records in full and the rest lighter, until the next load
+or a click on the timeline. It works from a method, from a wizard the button opened, and after a notification:
+
+```python
+done = {
+    "type": "ir.actions.act_window_close",
+    "infos": {"pan_gantt_highlight": copies.ids},
+}
+return done
+# or
+return {
+    "type": "ir.actions.client",
+    "tag": "display_notification",
+    "params": {"message": ..., "next": done},
+}
+```
+
+Ids that are not on the screen are left out; when none is, nothing gets lighter.
+
 ## On the server
 
 Everything on the screen comes from one call, `pan_gantt_load`, with the rights
 of the reader, a drag or resize is saved with `pan_gantt_write`, and a record chosen for
-an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile.
+an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile. A bar cut in two
+goes through `pan_gantt_split`.
 Methods to override on the model:
 
 - `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
@@ -91,6 +115,42 @@ Methods to override on the model:
   `danger` draws it red, `done` as passed.
 - `_pan_gantt_plan(vals)`: what choosing a record for an empty spot writes. The context has
   `pan_gantt_scale`: in every scale but `day` the spot stands for its whole day.
+- `_pan_gantt_after(vals)`: what may have to follow a change by hand. Called on the changed record after a drag, a
+  resize, a new or removed dependency and a time for a record that had none, when `vals` are written. It writes
+  nothing. Return False, or one question to the user, shown once in a notification with a button; nothing moves
+  before somebody clicks it:
+
+  ```python
+  def _pan_gantt_after(self, vals):
+      late = self.dependent_ids.filtered(lambda other: other.start < self.stop)
+      if not late:
+          return super()._pan_gantt_after(vals)
+      return {
+          "message": self.env._("%s start before this one ends.", len(late)),
+          "button": self.env._("Move Along"),  # optional, this is the default
+          "method": "action_move_after",  # public, called on this record
+          "args": [late.ids],  # optional
+          "ids": self.ids,  # optional: other records to call it on
+      }
+  ```
+
+  The method checks rights and state again, as anything a browser calls: time passed since the question. When it
+  returns a list of ids, those bars are highlighted. A `UserError` reaches the user as it is.
+- `_pan_gantt_split(first, second)`: cuts the record in two and returns the new one. `first` is what shortens this
+  record, `{stop field: value}`; `second` is what the copy gets, `{start field: value, stop field: value}`, both as
+  strings or dates that `write` takes. By default it writes `first` and then returns `self.copy(second)`. The rights
+  to write, the moment and what the screen showed are checked before it is called. Override it where more than the
+  time has to be divided, or where the parts have to know each other:
+
+  ```python
+  def _pan_gantt_split(self, first, second):
+      hours = self.hours
+      new = super()._pan_gantt_split(first, second)
+      new.hours = hours - self.hours
+      return new
+  ```
+
+  `ask` is not asked for a split: what it means for a series is up to this method.
 
 The first two, and what a search or a computed field does meanwhile, see
 `pan_gantt_start` and `pan_gantt_stop` in the context.
@@ -104,8 +164,15 @@ The first two, and what a search or a computed field does meanwhile, see
 | Resize | drag an end | | Shift + left or right |
 | Make | drag over empty time, or click | tap | Enter on a row |
 | Open | click | tap | Enter |
+| Make wait | drag the dot after a bar to the bar that comes after | in the form | in the form |
+| Wait no more | the cross on a line | in the form | in the form |
+| Split | the scissors under a bar | in the details | S |
 | Delete | in the details | in the details | Delete |
 | Give up | Escape, or drop outside | drop outside | |
+
+The scissors cut a day at a quarter of an hour, and every other scale between two
+days; there they are not on a bar within one day. The details and the key S ask
+for the moment, and take any quarter.
 
 A step is a quarter of an hour in a day; in a week a move is by days and a
 resize by hours; in a month and a year it is days. A move by days keeps the
@@ -114,8 +181,8 @@ days it is in; in a month a night belongs to the day it starts on.
 
 ## What it does not do
 
-- Make or change what depends on what: `depends_on` only draws it, between bars that
-  are both in the period and on a row that is open.
+- Draw a line to what is not there: only between bars that are both in the period and on
+  a row that is open.
 - A record without both dates is not shown.
 - Rows without records only with one level of rows.
 

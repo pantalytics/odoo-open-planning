@@ -16,6 +16,7 @@ FIELD_ATTRIBUTES = {
     "capacity": ("float", "integer", "monetary"),
     "ask": ("selection",),
     "depends_on": ("many2many", "one2many", "many2one"),
+    "edit_depends": ("many2many", "many2one"),
 }
 # Attributes that hold a Python expression over the fields of a record.
 EXPRESSION_ATTRIBUTES = (
@@ -49,6 +50,7 @@ ATTRIBUTES = {
     "plan",
     "scales",
     "show_time",
+    "split",
     "string",
     "week_start",
 }
@@ -120,14 +122,20 @@ class IrUiView(models.Model):
                     node,
                 )
         model = name_manager.model
-        depends_on = model._fields.get(node.get("depends_on") or "")
-        if depends_on and depends_on.comodel_name != model._name:
+        for attribute in ("depends_on", "edit_depends"):
+            field = model._fields.get(node.get(attribute) or "")
+            if field and field.comodel_name != model._name:
+                self._raise_view_error(
+                    _(
+                        "%(attribute)s: the field %(field)s does not lead to records of the same model",
+                        attribute=attribute,
+                        field=field.name,
+                    ),
+                    node,
+                )
+        if node.get("edit_depends") and not node.get("depends_on"):
             self._raise_view_error(
-                _(
-                    "depends_on: the field %s does not lead to records of the same model",
-                    depends_on.name,
-                ),
-                node,
+                _("A Gantt view needs the attribute %s", "depends_on"), node
             )
         for name in (node.get("swap") or "").split(","):
             field = model._fields.get(name.strip())

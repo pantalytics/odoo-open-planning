@@ -1,15 +1,12 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { beforeEach, expect, test } from "@odoo/hoot";
+import { expect, test } from "@odoo/hoot";
 import { hover, keyDown, keyUp, pointerDown, pointerUp, press, queryAllTexts, queryFirst, queryRect } from "@odoo/hoot-dom";
-import { advanceTime, animationFrame, mockDate, mockTimeZone, mockTouch } from "@odoo/hoot-mock";
+import { advanceTime, animationFrame, mockDate, mockTouch } from "@odoo/hoot-mock";
 import {
     contains,
-    defineModels,
     defineParams,
-    fields,
     getMockEnv,
-    models,
     mountView,
     mockService,
     onRpc,
@@ -17,109 +14,13 @@ import {
     toggleMenuItem,
     toggleSearchBarMenu,
 } from "@web/../tests/web_test_helpers";
+import { arch, at, bar, cells, dragTo, drop, labels, mount, server, Shift, setupShifts } from "./pan_gantt_helpers";
 
-class Worker extends models.Model {
-    _name = "worker";
-    name = fields.Char();
-    _records = [
-        { id: 1, name: "Ann" },
-        { id: 2, name: "Bob" },
-        { id: 3, name: "Cas" },
-    ];
-}
-
-class Shift extends models.Model {
-    _name = "shift";
-    name = fields.Char();
-    worker_id = fields.Many2one({ relation: "worker" });
-    team_ids = fields.Many2many({ relation: "worker" });
-    before_ids = fields.Many2many({ relation: "shift" });
-    start = fields.Datetime();
-    stop = fields.Datetime();
-    hours = fields.Float();
-    color = fields.Integer();
-    done = fields.Integer();
-    is_locked = fields.Boolean();
-    repeated = fields.Boolean();
-    state = fields.Selection({ selection: [["draft", "Draft"], ["sent", "Sent"]] });
-    scope = fields.Selection({ selection: [["this", "Only this"], ["later", "This and later"]] });
-    _records = [
-        { id: 1, name: "Bar", worker_id: 1, start: "2026-12-21 08:00:00", stop: "2026-12-21 16:00:00", hours: 8, state: "draft", done: 50, color: 3 },
-        { id: 2, name: "Door", worker_id: 1, start: "2026-12-23 08:00:00", stop: "2026-12-23 16:00:00", hours: 8, state: "sent" },
-        { id: 3, name: "Till", worker_id: 2, start: "2026-12-22 08:00:00", stop: "2026-12-22 16:00:00", hours: 8, state: "sent", team_ids: [1, 2] },
-        { id: 4, name: "Open", worker_id: false, start: "2026-12-24 08:00:00", stop: "2026-12-24 16:00:00", hours: 8, state: "draft" },
-    ];
-    _views = {
-        form: `<form><field name="name"/><field name="worker_id"/><field name="start"/><field name="stop"/></form>`,
-        search: `<search><filter name="by_state" string="By state" context="{'group_by': 'state'}"/><filter name="sent" string="Sent ones" domain="[['state', '=', 'sent']]"/></search>`,
-    };
-
-    pan_gantt_write(ids, vals) {
-        return this.write(ids, vals);
-    }
-
-    pan_gantt_plan(ids, vals) {
-        return this.write(ids, vals);
-    }
-}
-
-defineModels([Worker, Shift]);
-defineParams({ lang_parameters: { week_start: 1, time_format: "%H:%M:%S" } });
-
-// The server's side: the records of the period, all workers as rows, and what is known about Ann.
-let extra;
-let loads;
-beforeEach(() => {
-    loads = [];
-    extra = { info: { 1: { capacity: 12, unavailable: [["2026-12-25 00:00:00", "2026-12-27 00:00:00", "Holiday"]] } } };
-    mockDate("2026-12-22 10:00:00");
-    mockTimeZone(0);
-    onRpc("pan_gantt_load", function ({ args, kwargs }) {
-        const [domain, names, start, stop, groupBy, period] = args;
-        loads.push([period.first_day, period.last_day, groupBy.join()].join(" "));
-        const records = this.env.shift.search_read(
-            [...domain, [start, "<", period.stop], [stop, ">", period.start]], names, 0, kwargs.limit || null
-        );
-        const rows = [{ id: false, name: "Open shifts" }, { id: 1, name: "Ann" }, { id: 2, name: "Bob" }, { id: 3, name: "Cas" }];
-        return {
-            records,
-            count: extra.count || records.length,
-            rows: groupBy.join() === "worker_id" ? rows : null,
-            info: groupBy.at(-1) === "worker_id" ? extra.info : {},
-            marks: extra.marks || [],
-            names: { team_ids: { 1: "Ann", 2: "Bob", 3: "Cas" } },
-        };
-    });
-});
-
-// The server adds the fields that attributes use; the mock server does not.
-const hidden = ["state", "color", "done", "repeated", "scope", "team_ids", "before_ids", "worker_id", "start", "stop"]
-    .map((name) => `<field name="${name}" invisible="1"/>`)
-    .join("");
-const arch = (attributes = "", inside = `<field name="name"/><field name="hours"/>`) => `
-    <pan_gantt date_start="start" date_stop="stop" default_group_by="worker_id" default_scale="week" label_fields="worker_id,name" show_time="1" ${attributes}>${inside}${hidden}</pan_gantt>`;
-const mount = (attributes, inside, options = {}) =>
-    mountView({ type: "pan_gantt", resModel: "shift", arch: arch(attributes, inside), searchViewId: false, ...options });
-
-const labels = () => queryAllTexts(".o_pan_gantt_name");
-const bar = (id) => `.o_pan_gantt_bar[data-id="${id}"]`;
-const cells = (row) => `.o_pan_gantt_row:eq(${row}) .o_pan_gantt_cells`;
-/** Where a column of a row is, for the pointer. */
-const at = (row, column) => {
-    const { width, height } = queryRect(cells(row));
-    return { relative: true, position: { x: (width * column) / 7, y: height / 2 } };
-};
-const drop = (row, column) => pointerUp(cells(row), at(row, column));
-async function dragTo(from, options, toRow, toColumn) {
-    await pointerDown(from, options);
-    await hover(cells(toRow), at(toRow, toColumn));
-    await hover(cells(toRow), at(toRow, toColumn));
-    await animationFrame();
-}
+setupShifts();
 
 test("a row for everybody, also who has nothing, and bars with the time", async () => {
     await mount();
-    expect(loads).toEqual(["2026-12-21 2026-12-27 worker_id"]);
+    expect(server.loads).toEqual(["2026-12-21 2026-12-27 worker_id"]);
     expect(labels()).toEqual(["Open shifts", "Ann", "Bob", "Cas"]);
     expect(".o_pan_gantt_bar").toHaveCount(4);
     expect(bar(1)).toHaveText("8:00 - 16:00Bar");
@@ -159,7 +60,7 @@ test("previous, next, today and scale read only that period", async () => {
     await contains(".o_pan_gantt_today").click();
     await contains(".scale_button_selection").click();
     await contains(".o_scale_button_month").click();
-    expect(loads).toEqual([
+    expect(server.loads).toEqual([
         "2026-12-21 2026-12-27 worker_id",
         "2026-12-28 2027-01-03 worker_id",
         "2026-12-21 2026-12-27 worker_id",
@@ -225,7 +126,7 @@ test("escape gives up a drag", async () => {
     expect(".o_pan_gantt_ghost").toHaveCount(0);
     expect(".modal").toHaveCount(0);
     expect.verifySteps([]);
-    expect(loads).toHaveLength(1);
+    expect(server.loads).toHaveLength(1);
 });
 
 test.tags("desktop");
@@ -247,7 +148,7 @@ test("a drop outside the timeline does nothing", async () => {
     await animationFrame();
     expect(".modal").toHaveCount(0);
     expect.verifySteps([]);
-    expect(loads).toHaveLength(1);
+    expect(server.loads).toHaveLength(1);
 });
 
 test.tags("desktop");
@@ -333,7 +234,7 @@ test("what is readonly does not move, nor does anything without rights to write"
     await contains(cells(3)).click(at(3, 2.5));
     expect(".modal").toHaveCount(0);
     expect.verifySteps([]);
-    expect(loads).toHaveLength(1);
+    expect(server.loads).toHaveLength(1);
 });
 
 test.tags("desktop");
@@ -450,11 +351,11 @@ test("a header button that opens nothing shows what it changed", async () => {
         },
     });
     await mount("", `<header><button name="clear" type="object" string="Clear"/></header>`);
-    const before = loads.length;
+    const before = server.loads.length;
     await contains("button[name=clear]").click();
     await animationFrame();
     expect.verifySteps(["clear"]);
-    expect(loads.length).toBe(before + 1);
+    expect(server.loads.length).toBe(before + 1);
 });
 
 test.tags("desktop");
@@ -536,24 +437,24 @@ test("without a connection the bar goes back", async () => {
 test("a week starts on the day the view says, whatever the language", async () => {
     defineParams({ lang_parameters: { week_start: 7 } });
     await mount(`week_start="1"`);
-    expect(loads).toEqual(["2026-12-21 2026-12-27 worker_id"]);
+    expect(server.loads).toEqual(["2026-12-21 2026-12-27 worker_id"]);
     expect(".o_pan_gantt_title").toHaveText(getMockEnv().isSmall ? "Dec 2026" : /December 2026.*52/s);
 });
 
 test("without that the week is the one of the language", async () => {
     defineParams({ lang_parameters: { week_start: 7 } });
     await mount();
-    expect(loads).toEqual(["2026-12-20 2026-12-26 worker_id"]);
+    expect(server.loads).toEqual(["2026-12-20 2026-12-26 worker_id"]);
 });
 
 test("time that is closed perhaps is drawn lighter", async () => {
-    extra.info[1].unavailable = [["2026-12-25 00:00:00", "2026-12-26 00:00:00", "Asked", true]];
+    server.extra.info[1].unavailable = [["2026-12-25 00:00:00", "2026-12-26 00:00:00", "Asked", true]];
     await mount();
     expect(".o_pan_gantt_closed_light").toHaveAttribute("title", "Asked");
 });
 
 test("says when there are more records than it shows", async () => {
-    extra.count = 12000;
+    server.extra.count = 12000;
     await mount();
     expect("[role=status]").toHaveText(/4 of 12000 shown/);
 });
@@ -686,7 +587,7 @@ test("plan needs the right to write, not the one to create", async () => {
 });
 
 test("marks: over all rows, or on the row they belong to", async () => {
-    extra.marks = [
+    server.extra.marks = [
         { at: "2026-12-23", name: "Delivery" },
         { at: "2026-12-23", name: "Invoice", danger: true },
         { at: "2026-12-27", name: "Last day" },
@@ -702,4 +603,26 @@ test("marks: over all rows, or on the row they belong to", async () => {
     // At the end of its day.
     const { right } = queryRect(".o_pan_gantt_head .o_pan_gantt_column:eq(2)");
     expect(Math.abs(queryRect(".o_pan_gantt_marks .o_pan_gantt_flag:eq(0)").right - right)).toBeLessThan(2);
+});
+
+test("a button that closes with ids puts those in the light, until a click", async () => {
+    mockService("action", {
+        doActionButton: ({ onClose }) => onClose({ pan_gantt_highlight: [2, 99] }),
+    });
+    await mount("", `<header><button name="copy_all" type="object" string="Copy"/></header>`);
+    const before = server.loads.length;
+    if (getMockEnv().isSmall) {
+        await contains(".o_pan_gantt_more").click();
+        await contains(".o-dropdown-item:contains(Copy)").click();
+    } else {
+        await contains("button[name=copy_all]").click();
+    }
+    await animationFrame();
+    expect(server.loads.length).toBe(before + 1);
+    expect(".o_pan_gantt_highlighting").toHaveCount(1);
+    expect(bar(2)).toHaveClass("o_pan_gantt_bar_highlight");
+    expect(".o_pan_gantt_bar_highlight").toHaveCount(1);
+    await contains(bar(1)).click();
+    expect(".o_pan_gantt_highlighting, .o_pan_gantt_bar_highlight").toHaveCount(0);
+    expect(".o_pan_gantt_popover").toHaveCount(1);
 });

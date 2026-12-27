@@ -1,7 +1,8 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { Component, status, useRef, useState } from "@odoo/owl";
+import { Component, onWillUnmount, status, useRef, useState } from "@odoo/owl";
 import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
 import { Dialog } from "@web/core/dialog/dialog";
 import { Dropdown } from "@web/core/dropdown/dropdown";
@@ -25,6 +26,7 @@ import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog
 
 const { DateTime } = luxon;
 
+const OFFER_DELAY = 15000; // milliseconds a question stays: longer than something to read only
 const SCALE_LABELS = { day: _t("Day"), week: _t("Week"), month: _t("Month"), year: _t("Year") };
 
 /** Puts the options of a selection field to the user, such as: only this one, or the later ones too. */
@@ -39,6 +41,28 @@ export class PanGanttAskDialog extends Component {
 
     choose() {
         this.props.onChoose(this.state.value);
+        this.props.close();
+    }
+}
+
+/** Where to cut a record in two, for who has no mouse. */
+export class PanGanttSplitDialog extends Component {
+    static template = "pan_web_gantt.SplitDialog";
+    static components = { DateTimeInput, Dialog };
+    static props = {
+        close: Function,
+        type: { validate: (type) => ["date", "datetime"].includes(type) },
+        at: Object,
+        canCut: Function,
+        onSplit: Function,
+    };
+
+    setup() {
+        this.state = useState({ at: this.props.at });
+    }
+
+    split() {
+        this.props.onSplit(this.state.at);
         this.props.close();
     }
 }
@@ -72,6 +96,7 @@ export class PanGanttController extends Component {
         this.searchBarToggler = useSearchBarToggler();
         this.titleRef = useRef("title");
         this.picker = usePopover(DateTimePickerPopover, { position: "bottom-start" });
+        onWillUnmount(() => this.closeOffer?.());
         useHotkey("alt+shift+arrowleft", () => this.move(-1), { allowRepeat: true });
         useHotkey("alt+shift+arrowright", () => this.move(1), { allowRepeat: true });
     }
@@ -84,6 +109,9 @@ export class PanGanttController extends Component {
             onChange: this.change.bind(this),
             onCopy: this.copy.bind(this),
             onDelete: this.remove.bind(this),
+            onSplit: this.split.bind(this),
+            onLink: (first, second) => this.link(first, second, true),
+            onUnlink: (first, second) => this.link(first, second, false),
         };
     }
 
@@ -178,7 +206,7 @@ export class PanGanttController extends Component {
             context: model.newContext(row),
             multiSelect: false,
             noCreate: !model.meta.canCreate,
-            onSelected: ([id]) => model.plan(id, row, start, stop),
+            onSelected: async ([id]) => this.offer(id, await model.plan(id, row, start, stop)),
             onCreateEdit: () => this.create(row, start, stop),
         });
     }
@@ -211,10 +239,37 @@ export class PanGanttController extends Component {
         const values = model.changes(record, drop);
         const extra = Object.keys(values).length && (await this.ask(record, _t("Change")));
         if (extra) {
-            return model.save(record, values, extra);
+            this.closeOffer?.();
+            return this.offer(record.id, await model.save(record, values, extra));
         }
         model.putBack(record);
         return model.load();
+    }
+
+    async link(first, second, on) {
+        this.closeOffer?.();
+        return this.offer(second.id, await this.model.link(first, second, on));
+    }
+
+    /** What the server thinks may have to follow a change, once, in a notification. Nothing moves without a click. */
+    offer(id, answer) {
+        if (!answer?.method || status(this) === "destroyed") {
+            return;
+        }
+        this.closeOffer?.();
+        this.closeOffer = this.notification.add(answer.message, {
+            type: "warning",
+            autocloseDelay: OFFER_DELAY,
+            buttons: [
+                {
+                    name: answer.button || _t("Move Along"),
+                    onClick: () => {
+                        this.closeOffer();
+                        return this.model.follow({ ids: [id], ...answer });
+                    },
+                },
+            ],
+        });
     }
 
     async copy(record, drop) {
@@ -224,6 +279,23 @@ export class PanGanttController extends Component {
         values[dateStart] = this.model.fromMillis(dateStart, drop.start);
         values[dateStop] = this.model.fromMillis(dateStop, drop.stop);
         return this.model.copy(record, values);
+    }
+
+    /** Cuts a record in two: at this moment, or without one asks where. */
+    split(record, at) {
+        const { model } = this;
+        if (at !== undefined) {
+            return model.split(record, at);
+        }
+        const middle = (record.start + record.stop) / 2;
+        const byDay = model.scale !== "day" && model.cutAt(record, middle, true) !== null;
+        const { dateStart, dateStop, fields } = model.meta;
+        this.addDialog(PanGanttSplitDialog, {
+            type: [dateStart, dateStop].some((name) => fields[name].type === "date") ? "date" : "datetime",
+            at: DateTime.fromMillis(model.cutAt(record, middle, byDay)),
+            canCut: (date) => Boolean(date && date.toMillis() > record.start && date.toMillis() < record.stop),
+            onSplit: (date) => model.split(record, date.toMillis()),
+        });
     }
 
     async remove(record) {
@@ -282,6 +354,7 @@ export class PanGanttController extends Component {
             return;
         }
         this.isBusy = true;
+        let isClosed = false;
         try {
             await this.action.doActionButton({
                 ...clickParams,
@@ -289,10 +362,14 @@ export class PanGanttController extends Component {
                 resIds: [],
                 context: this.model.buttonContext,
                 buttonContext: {},
-                onClose: () => this.model.load(),
+                // What an action or a wizard closes with: {infos: {pan_gantt_highlight: ids}}.
+                onClose: (infos) => {
+                    isClosed = true;
+                    return this.model.load({ highlight: infos?.pan_gantt_highlight });
+                },
             });
-            // One that opened no dialog is never closed, and may have changed the records.
-            if (status(this) !== "destroyed") {
+            // One that opened no dialog and closed nothing may have changed the records too.
+            if (!isClosed && status(this) !== "destroyed") {
                 await this.model.load();
             }
         } finally {
