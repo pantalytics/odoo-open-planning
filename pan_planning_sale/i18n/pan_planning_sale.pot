@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Project-Id-Version: Odoo Server 19.0-20261223\n"
 "Report-Msgid-Bugs-To: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -29,6 +29,19 @@ msgid "<span class=\"o_stat_text\">Planned</span>"
 msgstr ""
 
 #. module: pan_planning_sale
+#: model_terms:ir.ui.view,arch_db:pan_planning_sale.sale_line_to_plan_list
+#: model_terms:ir.ui.view,arch_db:pan_planning_sale.sale_order_form
+msgid "Auto Plan"
+msgstr ""
+
+#. module: pan_planning_sale
+#: model:ir.actions.act_window,name:pan_planning_sale.action_shift_planner_order
+#: model:ir.ui.menu,name:pan_planning_sale.menu_schedule_order
+msgid "By Sales Order"
+msgstr ""
+
+#. module: pan_planning_sale
+#: model:ir.model.fields,field_description:pan_planning_sale.field_pan_planning_role__display_name
 #: model:ir.model.fields,field_description:pan_planning_sale.field_pan_planning_shift__display_name
 #: model:ir.model.fields,field_description:pan_planning_sale.field_product_template__display_name
 #: model:ir.model.fields,field_description:pan_planning_sale.field_sale_order__display_name
@@ -37,6 +50,7 @@ msgid "Display Name"
 msgstr ""
 
 #. module: pan_planning_sale
+#: model:ir.model.fields,field_description:pan_planning_sale.field_pan_planning_role__id
 #: model:ir.model.fields,field_description:pan_planning_sale.field_pan_planning_shift__id
 #: model:ir.model.fields,field_description:pan_planning_sale.field_product_template__id
 #: model:ir.model.fields,field_description:pan_planning_sale.field_sale_order__id
@@ -72,6 +86,12 @@ msgstr ""
 
 #. module: pan_planning_sale
 #. odoo-python
+#: code:addons/pan_planning_sale/models/auto_plan.py:0
+msgid "Order lines left: %(count)s (%(reasons)s)."
+msgstr ""
+
+#. module: pan_planning_sale
+#. odoo-python
 #: code:addons/pan_planning_sale/models/sale_order.py:0
 #: model_terms:ir.ui.view,arch_db:pan_planning_sale.sale_line_to_plan_list
 msgid "Plan"
@@ -90,6 +110,7 @@ msgid "Planned Hours"
 msgstr ""
 
 #. module: pan_planning_sale
+#: model:ir.model,name:pan_planning_sale.model_pan_planning_role
 #: model:ir.model.fields,field_description:pan_planning_sale.field_product_product__pan_planning_role_id
 #: model:ir.model.fields,field_description:pan_planning_sale.field_product_template__pan_planning_role_id
 msgid "Planning Role"
@@ -112,6 +133,11 @@ msgid "Sales Order Line"
 msgstr ""
 
 #. module: pan_planning_sale
+#: model:ir.model.fields,field_description:pan_planning_sale.field_pan_planning_role__service_ids
+msgid "Services"
+msgstr ""
+
+#. module: pan_planning_sale
 #: model:ir.model,name:pan_planning_sale.model_pan_planning_shift
 msgid "Shift"
 msgstr ""
@@ -124,11 +150,17 @@ msgstr ""
 
 #. module: pan_planning_sale
 #: model:ir.actions.act_window,name:pan_planning_sale.action_to_plan
+#: model:ir.model.fields,field_description:pan_planning_sale.field_sale_order__pan_to_plan_hours
 #: model:ir.model.fields,field_description:pan_planning_sale.field_sale_order_line__pan_to_plan_hours
 #: model:ir.ui.menu,name:pan_planning_sale.menu_to_plan
 #: model_terms:ir.ui.view,arch_db:pan_planning_sale.sale_line_to_plan_list
 #: model_terms:ir.ui.view,arch_db:pan_planning_sale.sale_line_to_plan_search
 msgid "To Plan"
+msgstr ""
+
+#. module: pan_planning_sale
+#: model:ir.model.fields,help:pan_planning_sale.field_pan_planning_role__service_ids
+msgid "What is sold of these services is planned in shifts of this role."
 msgstr ""
 
 #. module: pan_planning_sale

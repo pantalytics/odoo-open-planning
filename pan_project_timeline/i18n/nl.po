@@ -14,6 +14,12 @@ msgstr ""
 
 #. module: pan_project_timeline
 #. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "%s more"
+msgstr "nog %s"
+
+#. module: pan_project_timeline
+#. odoo-python
 #: code:addons/pan_project_timeline/models/project_task.py:0
 msgid "%s starts with its first work order. Plan the work order."
 msgstr "%s begint met de eerste werkorder. Plan de werkorder."
@@ -29,21 +35,45 @@ msgid "Conflict"
 msgstr "Conflict"
 
 #. module: pan_project_timeline
+#: model:ir.model,website_form_label:pan_project_timeline.model_project_task
+msgid "Create a Task"
+msgstr "Taak aanmaken"
+
+#. module: pan_project_timeline
+#: model_terms:ir.ui.view,arch_db:pan_project_timeline.project_project_search
+msgid "Customer"
+msgstr "Klant"
+
+#. module: pan_project_timeline
+#: model:ir.model.fields,field_description:pan_project_timeline.field_project_project__display_name
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__display_name
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task_recurrence__display_name
 msgid "Display Name"
 msgstr "Schermnaam"
 
 #. module: pan_project_timeline
+#: model:ir.model.fields,field_description:pan_project_timeline.field_project_project__id
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__id
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task_recurrence__id
 msgid "ID"
 msgstr "ID"
 
 #. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Move Along"
+msgstr "Mee verplaatsen"
+
+#. module: pan_project_timeline
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__pan_on_leave
 msgid "On Leave"
 msgstr "Met verlof"
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Only employees plan tasks."
+msgstr "Alleen werknemers plannen taken."
 
 #. module: pan_project_timeline
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__pan_planned_start
@@ -58,6 +88,40 @@ msgid "Private"
 msgstr "Privé"
 
 #. module: pan_project_timeline
+#: model:ir.model,name:pan_project_timeline.model_project_project
+msgid "Project"
+msgstr "Project"
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_project.py:0
+msgid "Project Deadline"
+msgstr "Projectdeadline"
+
+#. module: pan_project_timeline
+#: model_terms:ir.ui.view,arch_db:pan_project_timeline.project_project_gantt
+msgid "Projects"
+msgstr "Projecten"
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Somebody changed this. The schedule is up to date again."
+msgstr "Iemand heeft dit gewijzigd. De planning is weer bijgewerkt."
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Start too early and stay: %s."
+msgstr "Beginnen te vroeg en blijven staan: %s."
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Start too early now: %s. Their deadlines move along."
+msgstr "Beginnen nu te vroeg: %s. Hun deadlines schuiven mee."
+
+#. module: pan_project_timeline
 #. odoo-python
 #: code:addons/pan_project_timeline/models/project_task.py:0
 msgid "Starts before %s is done"
@@ -70,9 +134,20 @@ msgid "Starts before a task it waits for is done"
 msgstr "Begint voordat een taak waarop wordt gewacht klaar is"
 
 #. module: pan_project_timeline
+#: model_terms:ir.ui.view,arch_db:pan_project_timeline.project_project_gantt
+msgid "Status"
+msgstr "Status"
+
+#. module: pan_project_timeline
 #: model:ir.model,name:pan_project_timeline.model_project_task
 msgid "Task"
 msgstr "Taak"
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task.py:0
+msgid "Task Dependencies are off in the settings of this project."
+msgstr "Taakafhankelijkheden staan uit in de instellingen van dit project."
 
 #. module: pan_project_timeline
 #: model:ir.model,name:pan_project_timeline.model_project_task_recurrence
@@ -97,6 +172,7 @@ msgstr "Te plannen"
 
 #. module: pan_project_timeline
 #. odoo-python
+#: code:addons/pan_project_timeline/models/project_project.py:0
 #: code:addons/pan_project_timeline/models/project_task.py:0
 msgid "Unassigned"
 msgstr "Niet toegewezen"

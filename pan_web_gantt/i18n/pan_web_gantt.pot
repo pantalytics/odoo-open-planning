@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Project-Id-Version: Odoo Server 19.0-20261223\n"
 "Report-Msgid-Bugs-To: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -21,8 +21,22 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_web_gantt/models/ir_ui_view.py:0
 msgid ""
+"%(attribute)s: the field %(field)s does not lead to records of the same "
+"model"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
+msgid ""
 "%(attribute)s: the field %(field)s is not stored in the database, so there "
 "is no timeline of it"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "%(count)s of the %(total)s records cannot be moved."
 msgstr ""
 
 #. module: pan_web_gantt
@@ -56,7 +70,7 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
-#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_data.js:0
 msgid "All"
 msgstr ""
 
@@ -64,6 +78,34 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_web_gantt/models/ir_ui_view.py:0
 msgid "An expression of the Gantt view is not valid Python: %s"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "Apply"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid ""
+"Are you sure you want to delete %(count)s of the %(total)s records? The "
+"others cannot be deleted."
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Are you sure you want to delete these %(count)s records?"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid ""
+"Arrow keys: go to a row or a bar. Enter: open. Ctrl + arrow keys: move. "
+"Shift + left or right: change the end. Delete: delete."
 msgstr ""
 
 #. module: pan_web_gantt
@@ -84,6 +126,25 @@ msgid "Change"
 msgstr ""
 
 #. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/base.py:0
+msgid "Choose a moment between start and end."
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Custom"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "Custom Range"
+msgstr ""
+
+#. module: pan_web_gantt
 #. odoo-javascript
 #: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
 msgid "Day"
@@ -91,14 +152,14 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
-#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
 #: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
 msgid "Delete"
 msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
-#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
 msgid "Discard"
 msgstr ""
 
@@ -110,9 +171,21 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Drag to what comes after"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
 #: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
 #: code:addons/pan_web_gantt/static/src/pan_gantt_renderer.js:0
 msgid "Edit"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "From"
 msgstr ""
 
 #. module: pan_web_gantt
@@ -135,6 +208,12 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_selection.js:0
+msgid "Invalid time range"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
 #: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
 msgid "Month"
 msgstr ""
@@ -147,9 +226,21 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Move Along"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
 #: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
 #: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
 msgid "New"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "New ("
 msgstr ""
 
 #. module: pan_web_gantt
@@ -160,7 +251,7 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
-#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_data.js:0
 msgid "No"
 msgstr ""
 
@@ -172,7 +263,7 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
-#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_data.js:0
 msgid "None"
 msgstr ""
 
@@ -183,8 +274,14 @@ msgid "Nothing in this period"
 msgstr ""
 
 #. module: pan_web_gantt
+#. odoo-python
+#: code:addons/pan_web_gantt/models/base.py:0
+msgid "Nothing is moved."
+msgstr ""
+
+#. module: pan_web_gantt
 #. odoo-javascript
-#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
 msgid "Ok"
 msgstr ""
 
@@ -201,15 +298,59 @@ msgid "Previous"
 msgstr ""
 
 #. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Quarter"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Records of several rows can only move in time."
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt.xml:0
+msgid "Remove dependency"
+msgstr ""
+
+#. module: pan_web_gantt
 #. odoo-python
 #: code:addons/pan_web_gantt/models/base.py:0
 msgid "Somebody changed this. The schedule is up to date again."
 msgstr ""
 
 #. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "Split"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_renderer.js:0
+msgid "Split: %s"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "The last day is before the first."
+msgstr ""
+
+#. module: pan_web_gantt
 #. odoo-python
 #: code:addons/pan_web_gantt/models/ir_ui_view.py:0
-msgid "The scales of a Gantt view are day, week, month and year"
+msgid ""
+"The scales of a Gantt view are day, week, month, quarter, year and period; "
+"it opens with one of the first five"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "To"
 msgstr ""
 
 #. module: pan_web_gantt
@@ -225,9 +366,21 @@ msgid "Total"
 msgstr ""
 
 #. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_controller.js:0
+msgid "Two years at most."
+msgstr ""
+
+#. module: pan_web_gantt
 #. odoo-python
 #: code:addons/pan_web_gantt/models/ir_ui_view.py:0
 msgid "Unknown attributes of a Gantt view: %s"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "Unselect All"
 msgstr ""
 
 #. module: pan_web_gantt
@@ -241,6 +394,12 @@ msgstr ""
 #: model:ir.model.fields,field_description:pan_web_gantt.field_ir_actions_act_window_view__view_mode
 #: model:ir.model.fields,field_description:pan_web_gantt.field_ir_ui_view__type
 msgid "View Type"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_data.js:0
+msgid "W%s"
 msgstr ""
 
 #. module: pan_web_gantt
@@ -264,15 +423,9 @@ msgstr ""
 
 #. module: pan_web_gantt
 #. odoo-javascript
-#: code:addons/pan_web_gantt/static/src/pan_gantt_model.js:0
+#: code:addons/pan_web_gantt/static/src/pan_gantt_data.js:0
 #: code:addons/pan_web_gantt/static/src/pan_gantt_renderer.js:0
 msgid "Yes"
-msgstr ""
-
-#. module: pan_web_gantt
-#. odoo-python
-#: code:addons/pan_web_gantt/models/ir_ui_view.py:0
-msgid "depends_on: the field %s does not lead to records of the same model"
 msgstr ""
 
 #. module: pan_web_gantt
@@ -285,6 +438,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_web_gantt/models/ir_ui_view.py:0
 msgid "plan is not a domain: %s"
+msgstr ""
+
+#. module: pan_web_gantt
+#. odoo-javascript
+#: code:addons/pan_web_gantt/static/src/pan_gantt_dialogs.xml:0
+msgid "selected"
 msgstr ""
 
 #. module: pan_web_gantt

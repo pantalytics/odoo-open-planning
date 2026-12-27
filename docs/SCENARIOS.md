@@ -71,7 +71,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | L11 | Planner | Presses it on an order, or in To Plan for some lines | Draft shifts per working day from the delivery date or the next working day * | must | E43, unit |
 | L12 | Planner | Does so from two tabs | The shifts of an order once | must | both |
 | L13 | Planner | Does that for 100 order lines of 20 hours, with 100 people | A few seconds | | hand: 1.7 s on the server |
-| L14 | Open Rental | Asks for two rooms from Friday evening to Monday morning | Two different free ones for exactly that time, or what did not fit and why | must | unit; Open Rental itself todo |
+| L14 | Open Rental | Asks for two rooms from Friday evening to Monday morning | Two different free ones for exactly that time, or what did not fit and why | must | unit, and the tests of Open Rental |
 | L15 | Two sellers | Rent out the last one at the same moment | One gets it, the other hears that it did not fit | must | both |
 | L16 | Employee, portal, seller | Calls it over RPC | Refused | must | http, unit |
 | L17 | Planner | Uses it on a phone | Under the three dots, with the same message | | hand, 390 wide |

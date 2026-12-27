@@ -4,12 +4,18 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Project-Id-Version: Odoo Server 19.0-20261223\n"
 "Report-Msgid-Bugs-To: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: \n"
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "%s more"
+msgstr ""
 
 #. module: pan_project_timeline
 #. odoo-python
@@ -28,20 +34,44 @@ msgid "Conflict"
 msgstr ""
 
 #. module: pan_project_timeline
+#: model:ir.model,website_form_label:pan_project_timeline.model_project_task
+msgid "Create a Task"
+msgstr ""
+
+#. module: pan_project_timeline
+#: model_terms:ir.ui.view,arch_db:pan_project_timeline.project_project_search
+msgid "Customer"
+msgstr ""
+
+#. module: pan_project_timeline
+#: model:ir.model.fields,field_description:pan_project_timeline.field_project_project__display_name
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__display_name
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task_recurrence__display_name
 msgid "Display Name"
 msgstr ""
 
 #. module: pan_project_timeline
+#: model:ir.model.fields,field_description:pan_project_timeline.field_project_project__id
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__id
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task_recurrence__id
 msgid "ID"
 msgstr ""
 
 #. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Move Along"
+msgstr ""
+
+#. module: pan_project_timeline
 #: model:ir.model.fields,field_description:pan_project_timeline.field_project_task__pan_on_leave
 msgid "On Leave"
+msgstr ""
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Only employees plan tasks."
 msgstr ""
 
 #. module: pan_project_timeline
@@ -57,6 +87,40 @@ msgid "Private"
 msgstr ""
 
 #. module: pan_project_timeline
+#: model:ir.model,name:pan_project_timeline.model_project_project
+msgid "Project"
+msgstr ""
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_project.py:0
+msgid "Project Deadline"
+msgstr ""
+
+#. module: pan_project_timeline
+#: model_terms:ir.ui.view,arch_db:pan_project_timeline.project_project_gantt
+msgid "Projects"
+msgstr ""
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Somebody changed this. The schedule is up to date again."
+msgstr ""
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Start too early and stay: %s."
+msgstr ""
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task_after.py:0
+msgid "Start too early now: %s. Their deadlines move along."
+msgstr ""
+
+#. module: pan_project_timeline
 #. odoo-python
 #: code:addons/pan_project_timeline/models/project_task.py:0
 msgid "Starts before %s is done"
@@ -69,8 +133,19 @@ msgid "Starts before a task it waits for is done"
 msgstr ""
 
 #. module: pan_project_timeline
+#: model_terms:ir.ui.view,arch_db:pan_project_timeline.project_project_gantt
+msgid "Status"
+msgstr ""
+
+#. module: pan_project_timeline
 #: model:ir.model,name:pan_project_timeline.model_project_task
 msgid "Task"
+msgstr ""
+
+#. module: pan_project_timeline
+#. odoo-python
+#: code:addons/pan_project_timeline/models/project_task.py:0
+msgid "Task Dependencies are off in the settings of this project."
 msgstr ""
 
 #. module: pan_project_timeline
@@ -96,6 +171,7 @@ msgstr ""
 
 #. module: pan_project_timeline
 #. odoo-python
+#: code:addons/pan_project_timeline/models/project_project.py:0
 #: code:addons/pan_project_timeline/models/project_task.py:0
 msgid "Unassigned"
 msgstr ""
