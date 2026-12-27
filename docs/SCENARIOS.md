@@ -290,12 +290,12 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
-| G01 | Equipment manager | Opens the maintenance requests, and the timeline there | A row per technician of the teams, days off grey, late ones red | must | hand, 1440 and 390 wide; unit |
-| G02 | Equipment manager | Drags one to another day and technician | Both change, the length stays | must | hand, unit |
-| G03 | Equipment manager | Drags one that is done or cancelled, also on an old screen | Stays, or refused | must | hand, unit |
-| G04 | Equipment manager | Groups by team or equipment | Rows of those | | unit |
-| G05 | Equipment manager | Chooses a request without a time for an empty spot | Scheduled there | | unit, on the server; the screen is that of the view |
-| G06 | Employee, other company | Asks the timeline for more | Only their own requests, no rows; no technicians of another company | must | http, unit |
+| E01 | Equipment manager | Opens the maintenance requests, and the timeline there | A row per technician of the teams, days off grey, late ones red | must | hand, 1440 and 390 wide; unit |
+| E02 | Equipment manager | Drags one to another day and technician | Both change, the length stays | must | hand, unit |
+| E03 | Equipment manager | Drags one that is done or cancelled, also on an old screen | Stays, or refused | must | hand, unit |
+| E04 | Equipment manager | Groups by team or equipment | Rows of those | | unit |
+| E05 | Equipment manager | Chooses a request without a time for an empty spot | Scheduled there | | unit, on the server; the screen is that of the view |
+| E06 | Employee, other company | Asks the timeline for more | Only their own requests, no rows; no technicians of another company | must | http, unit |
 
 ## The timelines and the rest
 
