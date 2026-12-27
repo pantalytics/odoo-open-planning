@@ -109,7 +109,13 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         };
         const toWeek = async () => {
             await page.waitForSelector(".o_pan_gantt");
-            for (let n = 0; n < WEEKS; n++) {
+            // On a Sunday it is a week less where a week starts on Sunday.
+            const numbers = page.locator(".o_pan_gantt_head .o_pan_gantt_column .o_pan_gantt_number");
+            for (let n = 0; n <= WEEKS; n++) {
+                const isThere = (await numbers.allInnerTexts()).some((number) => Number(number) === Number(day(0).slice(8)));
+                if (n >= WEEKS - 1 && isThere) {
+                    break;
+                }
                 await page.click(".o_pan_gantt_next");
                 await u.settle(200);
             }
