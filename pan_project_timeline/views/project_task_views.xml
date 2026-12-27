@@ -15,7 +15,7 @@
                 <field name="pan_conflict"/>
                 <field name="pan_on_leave"/>
                 <field name="project_id"/>
-                <field name="portal_user_names" string="Assignees"/>
+                <field name="pan_assignees" string="Assignees"/>
                 <field name="stage_id"/>
                 <field name="allocated_hours"/>
             </pan_gantt>

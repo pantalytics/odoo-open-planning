@@ -116,6 +116,27 @@ class ResourceResource(models.Model):
                 )
         return work, breaks
 
+    def _pan_get_times(self, start, stop):
+        """When these resources work, days off left out: ``{resource id: [(start, stop)]}``, moments in UTC. Of who has
+        flexible hours those of the company, as theirs are not on any day."""
+        flexible = self.filtered(lambda resource: resource._is_flexible())
+        work = (self - flexible)._pan_get_work(start, stop)[0]
+        for resource in flexible:
+            calendar = resource.company_id.resource_calendar_id
+            if calendar and not calendar.flexible_hours:
+                work[resource.id] = calendar._attendance_intervals_batch(
+                    aware(start), aware(stop), tz=pytz.timezone(resource.tz or "UTC")
+                )[False]
+            else:
+                work[resource.id] = Intervals()
+        leaves = self._pan_get_leaves(start, stop)
+        result = {}
+        for resource in self:
+            off = [(aware(a), aware(b), resource) for a, b, __ in leaves[resource.id]]
+            times = work[resource.id] - Intervals(off)
+            result[resource.id] = [(naive(a), naive(b)) for a, b, __ in times]
+        return result
+
     def _pan_get_end(self, start, amount, whole_day=False):
         """The end of the working day on which this many hours are worked, days off left out, or False: for what fits in
         a day, for who has no working hours, and for what is not done in three years.
@@ -179,10 +200,9 @@ class ResourceResource(models.Model):
         Of one day every hour outside the working hours. Of more days the half days nobody works, as nights and
         breaks would only be noise.
         """
-        result = {}
+        result, known = {}, {}
         is_day = stop - start <= timedelta(days=1, hours=1)
         for resource in self:
-            free = []
             if is_day:
                 whole = Intervals([(aware(start), aware(stop), resource)])
                 free = [
@@ -190,7 +210,13 @@ class ResourceResource(models.Model):
                     for a, b, __ in whole - work[resource.id]
                 ]
             else:
-                free = self._pan_get_free_halves(start, stop, tz, work[resource.id])
+                # Most people work the same hours.
+                times = tuple((a, b) for a, b, __ in work[resource.id])
+                if times not in known:
+                    known[times] = self._pan_get_free_halves(
+                        start, stop, tz, work[resource.id]
+                    )
+                free = known[times]
             result[resource.id] = [
                 *free,
                 *resource._pan_get_away(start, stop, tz, work, leaves[resource.id]),
