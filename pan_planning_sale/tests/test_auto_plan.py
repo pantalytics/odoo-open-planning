@@ -188,7 +188,7 @@ class TestSaleAutoPlan(SaleCase):
         order = line.order_id.with_user(self.planner)
         self.assertEqual(order.pan_to_plan_hours, 8)
         params = order.action_pan_auto_plan()["params"]
-        self.assertEqual(params["message"], "1 shifts planned.")
+        self.assertEqual(params["message"], "Shifts planned: 1.")
         self.assertEqual(order.pan_to_plan_hours, 0)
         self.assertEqual(order.pan_planned_hours, 8)
         self.Shift.action_undo_auto_plan(params["undo"])
@@ -238,7 +238,7 @@ class TestSaleAutoPlan(SaleCase):
         self.assertEqual(planned, [8, 0, 24])
         self.assertEqual(
             message,
-            "5 shifts planned. Order lines left: 1 (More Than the Contract: 1).",
+            "Shifts planned: 5. Order lines left: 1 (Nobody Free: 1).",
         )
         shifts = self.Shift.search([("sale_order_id", "=", now.order_id.id)])
         self.assertShifts(shifts, ("Bob", "2030-01-07", "08:00", "17:00", 8))
@@ -252,5 +252,5 @@ class TestSaleAutoPlan(SaleCase):
         ):
             self.assertEqual(self.timeline(domain=domain), "Nothing planned.")
         domain = [("role_id", "=", self.kitchen.id), ("resource_id", "=", False)]
-        self.assertEqual(self.timeline(domain=domain), "1 shifts planned.")
+        self.assertEqual(self.timeline(domain=domain), "Shifts planned: 1.")
         self.assertEqual(line.pan_planned_hours, 8)

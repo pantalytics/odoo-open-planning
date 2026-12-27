@@ -3,10 +3,13 @@
 import { expect, test } from "@odoo/hoot";
 import { click } from "@odoo/hoot-dom";
 import { animationFrame } from "@odoo/hoot-mock";
+import { defineMailModels } from "@mail/../tests/mail_test_helpers";
 import { getService, mockService, mountWithCleanup, onRpc } from "@web/../tests/web_test_helpers";
 import { MainComponentsContainer } from "@web/core/main_components_container";
-import "@pan_planning/auto_plan";
 import { registry } from "@web/core/registry";
+import "@pan_planning/auto_plan";
+
+defineMailModels();
 
 const show = { type: "ir.actions.act_window", res_model: "pan.planning.shift", views: [[false, "list"]] };
 const undo = [{ id: 7, seen: "2030-01-02T09:00:00", made: false, single: false }];
@@ -26,8 +29,8 @@ async function run(params) {
 }
 
 test("the shifts of Auto Plan can be looked at", async () => {
-    await run({ message: "2 shifts planned.", type: "success", show, undo });
-    expect(".o_notification_content").toHaveText("2 shifts planned.");
+    await run({ message: "Shifts planned: 2.", type: "success", show, undo });
+    expect(".o_notification_content").toHaveText("Shifts planned: 2.");
     await click(".o_notification_buttons button:contains(View)");
     await animationFrame();
     expect.verifySteps(["pan.planning.shift"]);
@@ -37,16 +40,16 @@ test("the shifts of Auto Plan can be looked at", async () => {
 test("Undo tells the server what was seen, once, and reads the screen again", async () => {
     onRpc("pan.planning.shift", "action_undo_auto_plan", ({ args }) => {
         expect.step(args);
-        return { message: "2 shifts undone.", type: "success" };
+        return { message: "Shifts undone: 2.", type: "success" };
     });
-    await run({ message: "2 shifts planned.", type: "success", show, undo });
+    await run({ message: "Shifts planned: 2.", type: "success", show, undo });
     const button = document.querySelector(".o_notification_buttons button:last-child");
     button.click();
     button.click();
     await animationFrame();
     await animationFrame();
     expect.verifySteps([[undo], "soft_reload"]);
-    expect(".o_notification_content").toHaveText("2 shifts undone.");
+    expect(".o_notification_content").toHaveText("Shifts undone: 2.");
 });
 
 test("nothing planned: nothing to undo, and the list is read again", async () => {

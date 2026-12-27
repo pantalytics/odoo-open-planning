@@ -6,7 +6,7 @@ one expectation somebody can check. `must`: a user leaves over it. The last colu
 - `todo`: not run yet
 - `unit`: an Odoo test; `js`: a JavaScript unit test; `http`: an Odoo test over HTTP or RPC
 - `both`: an Odoo test with two transactions at the same moment
-- `E01`: the check with that number in a browser, up to E29 in tools/e2e/run.cjs, from E30 in tools/e2e/timelines.cjs
+- `E01`: the check with that number in a browser, up to E29 and E42, E43 in tools/e2e/run.cjs, from E30 to E41 in tools/e2e/timelines.cjs
 - `hand`: run once on a lab database, not kept as a script
 - `✗`: does not do what is expected, with the reason
 
@@ -42,6 +42,28 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P24 | Planner | Adds a person from Planning | Made in Employees; machines have a list of their own | | unit |
 | P20 | Planner | Prints the week | One page to hang on the wall | | todo |
 | P26 | Planner | Drags a shift that somebody else changed meanwhile | Refused, and the timeline shows it as it is now | must | E28, js, unit, both |
+
+## Auto Plan
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| L01 | Planner | Presses Auto Plan on the timeline | The open shifts of that period and filter go to who has the role and is free | must | E42, unit |
+| L02 | Planner | Does so with somebody who is off, booked, at the end of the contract, over their hours or of another company | Never chosen; no shift that is given has a conflict | must | unit |
+| L03 | Planner | Has more people for the same shifts | A default role first, then who has the least of their hours * | must | unit |
+| L04 | Planner | Has open shifts nobody can do | Still open, and told how many and why | must | unit |
+| L05 | Planner | Has a shift without a role, or somebody with flexible hours | Left out, and told * | | unit |
+| L06 | Planner | Thinks better of it | Undo, except what was changed, published or deleted since | must | E42, js, unit |
+| L07 | Planner | Does it for published open shifts | Nobody sees it before the next Publish | must | unit |
+| L08 | Planner | Does it for one shift of a repeat | Only that one; the repeat goes on | must | unit |
+| L09 | Planner | Presses it in two tabs, or while an employee takes a shift | Every shift once, nobody twice at the same time | must | both |
+| L10 | Planner | Plans 300 open shifts over 100 people in a month with 1,000 other shifts | A few seconds | must | hand: 1.7 to 2.3 s on the server, drafts and published; 4 shared CPUs |
+| L11 | Planner | Presses it on an order, or in To Plan for some lines | Draft shifts per working day from the delivery date or the next working day * | must | E43, unit |
+| L12 | Planner | Does so from two tabs | The shifts of an order once | must | both |
+| L13 | Planner | Does that for 100 order lines of 20 hours, with 100 people | A few seconds | | hand: 1.7 s on the server |
+| L14 | Open Rental | Asks for two rooms from Friday evening to Monday morning | Two different free ones for exactly that time, or what did not fit and why | must | unit; Open Rental itself todo |
+| L15 | Two sellers | Rent out the last one at the same moment | One gets it, the other hears that it did not fit | must | both |
+| L16 | Employee, portal, seller | Calls it over RPC | Refused | must | http, unit |
+| L17 | Planner | Uses it on a phone | Under the three dots, with the same message | | hand, 390 wide |
 
 ## Conflicts
 

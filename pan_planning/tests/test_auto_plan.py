@@ -45,7 +45,7 @@ class TestAutoPlan(PlanningCase):
         params = self.plan(bar | kitchen)
         self.assertEqual((bar.resource_id, kitchen.resource_id), (self.ann, self.bob))
         self.assertEqual((bar | kitchen).mapped("state"), ["draft", "draft"])
-        self.assertEqual(params["message"], "2 shifts planned.")
+        self.assertEqual(params["message"], "Shifts planned: 2.")
         self.assertEqual(
             self.Shift.search(params["show"]["domain"]), bar | kitchen, "to look at"
         )
@@ -198,7 +198,7 @@ class TestAutoPlan(PlanningCase):
         here, later = self.open(), self.open("2030-01-14 08:00")
         kitchen = self.open(role=self.kitchen)
         params = self.timeline(domain=[("role_id", "=", self.bar.id)])
-        self.assertEqual(params["message"], "1 shifts planned.")
+        self.assertEqual(params["message"], "Shifts planned: 1.")
         self.assertEqual(here.resource_id, self.ann)
         self.assertFalse((later | kitchen).resource_id)
         self.assertFalse(self.Shift.action_auto_plan()["params"].get("undo"))
@@ -216,9 +216,9 @@ class TestAutoPlan(PlanningCase):
         self.a_moment_later()
         with self.mails() as mails:
             shift._publish()
-        self.assertEqual(mails.mapped("email_to"), ["ann@example.com"])
+        self.assertEqual([mail.email_to for mail in mails], ["ann@example.com"])
         self.assertEqual(self.seen(self.ann, shift).resource_id, self.ann)
-        self.undo(params, "0 shifts undone. Changed since, and kept: 1.")
+        self.undo(params, "Shifts undone: 0. Changed since, and kept: 1.")
         self.assertEqual(shift.resource_id, self.ann)
 
     def a_moment_later(self):
@@ -239,7 +239,7 @@ class TestAutoPlan(PlanningCase):
         params = self.plan(published | draft | moved)
         self.a_moment_later()
         moved.note = "Bring the keys"
-        self.undo(params, "2 shifts undone. Changed since, and kept: 1.")
+        self.undo(params, "Shifts undone: 2. Changed since, and kept: 1.")
         self.assertFalse((published | draft).resource_id)
         self.assertEqual((published | draft).role_id, self.bar)
         self.assertEqual(moved.resource_id, self.ann)
@@ -254,7 +254,7 @@ class TestAutoPlan(PlanningCase):
         self.assertEqual(len(repeat.shift_ids.filtered("resource_id")), 1)
         self.assertEqual(second.sudo().repeat_id, repeat)
         self.assertTrue(second.repeat_changed, "a later change leaves it alone")
-        self.undo(params, "1 shifts undone.")
+        self.undo(params, "Shifts undone: 1.")
         self.assertFalse(second.resource_id)
         self.assertFalse(second.repeat_changed)
 

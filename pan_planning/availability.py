@@ -2,15 +2,18 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 """Who can have another shift, for Auto Plan. What the conflicts of a shift tell afterwards is asked beforehand here."""
 
+from bisect import bisect
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 from functools import cached_property
+
+import pytz
 
 from odoo.tools.intervals import Intervals
 
 from .models.shift import _overlap
 from .models.shift_conflict import TOLERANCE
-from .tools import aware, hours, naive, to_local, to_utc, whole_weeks
+from .tools import aware, hours, naive, whole_weeks
 
 # Why nobody gets a shift, from the first thing to look at to the last. The one that came furthest is told.
 PAST, NO_ROLE, NOBODY, FLEXIBLE, OUTSIDE, OFF, BUSY, OVER = range(8)
@@ -59,7 +62,7 @@ class Availability:
         self.leaves = self.resources._pan_get_leaves(self.start, self.stop)
         self.booked = defaultdict(list)
         self.weeks, self.total = defaultdict(float), defaultdict(float)
-        self._usual, self._found = {}, {}
+        self._usual, self._found, self._chunks = {}, {}, {}
         for shift in self.shifts.search_fetch(
             [
                 ("resource_id", "in", self.resources.ids),
@@ -124,6 +127,7 @@ class Availability:
         )
 
     def book(self, resource, start, stop, percentage, amount):
+        self._chunks.pop(resource.id, None)
         self.booked[resource.id].append((start, stop, percentage))
         self.total[resource.id] += amount
         for week, part in self.get_weeks(resource, start, stop):
@@ -156,6 +160,7 @@ class Availability:
             if refusal is None:
                 self.book(resource, start, stop, percentage, amount)
                 found.append(resource)
+                reason = max(reason, BUSY)
             else:
                 reason = max(reason, refusal)
         return found, None if len(found) == count else reason
@@ -258,34 +263,20 @@ class Availability:
 
     def _get_free_days(self, resource, first_day, last_day, amount):
         """``[(start, stop, hours)]`` for as many of the hours as fit, and what is in the way of the rest."""
-        id_, tz = resource.id, resource.tz
+        id_ = resource.id
         is_material = resource.resource_type != "user"
         if id_ in self.flexible and not is_material:
             return [], FLEXIBLE
-        first, last = (
-            aware(to_utc(datetime.combine(day, time.min), tz))
-            for day in (first_day, last_day + timedelta(days=1))
+        chunks, *found = self._get_chunks(resource)
+        free_days, work_days, there_days = (
+            [day for day in days if first_day <= day <= last_day]
+            for days in (chunks, *found)
         )
-        work, breaks = self._get_day_hours(resource, first, last)
-        away, booked = (
-            Intervals([(aware(row[0]), aware(row[1]), resource) for row in rows])
-            for rows in (
-                self.leaves[id_],
-                (row for row in self.booked[id_] if row[2]),
-            )
-        )
-        there = (work | breaks) - away
-        chunks = defaultdict(list)
-        for a, b in _split_days(there - booked):
-            pieces = [(max(a, c), min(b, d)) for c, d, __ in work if c < b and d > a]
-            if pieces:
-                day = to_local(naive(pieces[0][0]), tz).date()
-                chunks[day].append((sum(hours(d - c) for c, d in pieces), pieces))
         contract = None if is_material else resource.calendar_id.hours_per_week
         weeks = defaultdict(float)
         days, is_over = [], False
-        for day in sorted(chunks):
-            free, pieces = max(chunks[day], key=lambda chunk: chunk[0])
+        for day in sorted(free_days):
+            free, pieces = chunks[day]
             week = day - timedelta(days=day.weekday())
             part = min(free, amount)
             if contract:
@@ -295,36 +286,82 @@ class Availability:
             # Not a quarter of an hour here and there.
             if part < min(amount, 1) - TOLERANCE:
                 continue
-            days.append((naive(pieces[0][0]), _get_end(pieces, part), part))
+            days.append((pieces[0][0], _get_end(pieces, part), part))
             weeks[week] += part
             amount -= part
             if amount <= TOLERANCE:
                 break
         if is_over:
             return days, OVER
-        if not work:
+        if not work_days:
             return days, OUTSIDE
-        return days, BUSY if there else OFF
+        return days, BUSY if there_days else OFF
 
-    def _get_day_hours(self, resource, first, last):
-        """Working hours and breaks in a period. What has no hours of its own follows the company, or it would work
-        day and night. It has no lunch."""
-        whole = Intervals([(first, last, resource)])
-        calendar = resource.company_id.resource_calendar_id
+    def _get_chunks(self, resource):
+        """Per day of the whole period the longest time somebody is free, as ``{day: (hours, pieces of work)}``, the
+        days with working hours, and those of them that are not off. Kept until something is booked."""
+        id_, tz = resource.id, pytz.timezone(resource.tz or "UTC")
+        if id_ not in self._chunks:
+            work, breaks = self._get_day_hours(resource)
+            away, booked = (
+                Intervals([(aware(row[0]), aware(row[1]), resource) for row in rows])
+                for rows in (
+                    self.leaves[id_],
+                    (row for row in self.booked[id_] if row[2]),
+                )
+            )
+            there = (work | breaks) - away
+            # Without a zone, as comparing is much faster then.
+            work, there, free = (
+                [(naive(a), naive(b)) for a, b, __ in intervals]
+                for intervals in (work, there, there - booked)
+            )
+
+            def get_day(moment):
+                return aware(moment).astimezone(tz).date()
+
+            chunks = {}
+            for a, b in _split_days(free):
+                pieces = []
+                for c, d in work[max(bisect(work, (a, a)) - 1, 0) :]:
+                    if c >= b:
+                        break
+                    if d > a:
+                        pieces.append((max(a, c), min(b, d)))
+                if pieces:
+                    day, amount = (
+                        get_day(pieces[0][0]),
+                        sum(hours(d - c) for c, d in pieces),
+                    )
+                    if day not in chunks or amount > chunks[day][0]:
+                        chunks[day] = (amount, pieces)
+            self._chunks[id_] = (
+                chunks,
+                {get_day(a) for a, __ in work},
+                {get_day(a) for a, __ in there},
+            )
+        return self._chunks[id_]
+
+    def _get_day_hours(self, resource):
+        """Working hours and breaks. What has no hours of its own follows the company, or it would work day and
+        night. It has no lunch."""
         if resource.id not in self.flexible:
-            work, breaks = self.work[resource.id], self.breaks[resource.id]
-        elif calendar and not calendar.flexible_hours:
-            breaks = Intervals()
-            work = calendar._attendance_intervals_batch(first, last)[False]
-            work |= calendar._attendance_intervals_batch(first, last, lunch=True)[False]
-        else:
-            work = breaks = Intervals()
-        return work & whole, breaks & whole
+            return self.work[resource.id], self.breaks[resource.id]
+        calendar = resource.company_id.resource_calendar_id
+        if not calendar or calendar.flexible_hours:
+            return Intervals(), Intervals()
+        work, lunch = (
+            calendar._attendance_intervals_batch(
+                aware(self.start), aware(self.stop), lunch=lunch
+            )[False]
+            for lunch in (False, True)
+        )
+        return work | lunch, Intervals()
 
 
 def _split_days(intervals):
     """What goes on day and night is not one shift."""
-    for start, stop, __ in intervals:
+    for start, stop in intervals:
         while stop - start > timedelta(days=1):
             yield start, start + timedelta(days=1)
             start += timedelta(days=1)
@@ -337,8 +374,8 @@ def _get_end(pieces, amount):
     for start, stop in pieces:
         end = start + left
         if end <= stop + timedelta(minutes=1):
-            end = naive(min(end, stop))
+            end = min(end, stop)
             rest = timedelta(seconds=end.second, microseconds=end.microsecond)
             return end + timedelta(minutes=1) - rest if rest else end
         left -= stop - start
-    return naive(pieces[-1][1])
+    return pieces[-1][1]

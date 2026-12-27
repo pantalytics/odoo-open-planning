@@ -123,7 +123,7 @@ class PlanningShift(models.Model):
         """Say how many, with the way to see them and to undo it."""
         planned = result["given"] | result["made"]
         if planned:
-            message = self.env._("%s shifts planned.", len(planned))
+            message = self.env._("Shifts planned: %s.", len(planned))
         else:
             message = self.env._("Nothing planned.")
         params = {
@@ -190,7 +190,7 @@ class PlanningShift(models.Model):
             again = (group & single).with_context(pan_planning_generating=True)
             again._write_shifts({**values, "repeat_changed": False})
         made.unlink()
-        message = self.env._("%s shifts undone.", len(same))
+        message = self.env._("Shifts undone: %s.", len(same))
         kept = len(rows) - len(same)
         if kept:
             message += " " + self.env._("Changed since, and kept: %s.", kept)

@@ -483,18 +483,18 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await page.locator(".o_searchview_autocomplete .o-dropdown-item", {hasText: "Role"}).first().click();
         await next(5);
         await page.locator("button[name=action_auto_plan], .o_pan_gantt button:has-text('Auto Plan'), .o_control_panel button:has-text('Auto Plan')").first().click();
-        const notification = page.locator(".o_notification", {hasText: "planned"});
+        const notification = page.locator(".o_notification", {hasText: "planned:"});
         await notification.waitFor();
         const text = await notification.locator(".o_notification_content").innerText();
         await shot("auto-plan-1440");
         const given = await planner.get(SHIFT, free, "resource_id");
         await notification.locator("button", {hasText: "Undo"}).click();
-        await page.locator(".o_notification", {hasText: "undone"}).waitFor();
+        await page.locator(".o_notification", {hasText: "undone:"}).waitFor();
         await u.settle();
         const back = await planner.get(SHIFT, free, "resource_id");
         const title = await page.locator(".o_pan_gantt_grid").count();
         await admin.call("resource.resource", "write", [[people.Bram], {pan_role_ids: [[6, 0, [role]]]}]);
-        return same([text, given && given[0], back, title], ["1 shifts planned.", people.Anna, false, 1]) === true ? clean() : [text, given, back, title];
+        return same([text, given && given[0], back, title], ["Shifts planned: 1.", people.Anna, false, 1]) === true ? clean() : [text, given, back, title];
     });
     await check("E43", "Auto Plan makes the shifts of an order, from the order and from To Plan", async () => {
         const hour = await admin.ref("uom.product_uom_hour");
@@ -507,14 +507,14 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await admin.call("sale.order", "action_confirm", [orders]);
         await u.go(`odoo/sales/${orders[0]}`);
         await page.locator("button[name=action_pan_auto_plan]").click();
-        await page.locator(".o_notification", {hasText: "2 shifts planned."}).waitFor();
+        await page.locator(".o_notification", {hasText: "Shifts planned: 2."}).waitFor();
         await page.locator("button[name=action_pan_auto_plan]").waitFor({state: "detached"});
         await shot("order-auto-plan-1440");
         await u.go(`odoo/action-${await admin.ref("pan_planning_sale.action_to_plan")}`);
         const line = page.locator(".o_data_row", {hasText: `Party ${RUN}`});
         await line.locator(".o_list_record_selector").click();
         await page.locator("button[name=action_pan_auto_plan]").first().click();
-        await page.locator(".o_notification", {hasText: "1 shifts planned."}).waitFor();
+        await page.locator(".o_notification", {hasText: "Shifts planned: 1."}).waitFor();
         await line.waitFor({state: "detached"});
         await shot("to-plan-auto-plan-1440");
         const hours = [];
