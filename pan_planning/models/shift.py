@@ -172,8 +172,16 @@ class PlanningShift(models.Model):
     @api.depends("resource_id")
     def _compute_role_id(self):
         for shift in self:
-            # A role that is there stays: the work is the same, whoever does it.
-            shift.role_id = shift.role_id or shift.resource_id.pan_default_role_id
+            # A role that is there stays: the work is the same, whoever does it. Only on a form that is not saved yet
+            # it may still be the default of the person chosen before.
+            person = shift.resource_id
+            is_new = not (shift.id or shift._origin or shift.template_id)
+            if not shift.role_id or (
+                is_new
+                and person.pan_role_ids
+                and shift.role_id not in person.pan_role_ids
+            ):
+                shift.role_id = person.pan_default_role_id
 
     @api.depends_context("tz", "lang")
     @api.depends("start", "stop")

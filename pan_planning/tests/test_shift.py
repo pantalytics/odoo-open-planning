@@ -68,6 +68,18 @@ class TestShift(PlanningCase):
         plain.resource_id = self.bob
         self.assertEqual(plain.role_id, self.kitchen)
 
+    def test_another_person_on_a_new_form_brings_their_own_role(self):
+        with Form(self.env["pan.planning.shift"]) as form:
+            form.start = self.at("2030-01-07 08:00")
+            form.stop = self.at("2030-01-07 17:00")
+            form.resource_id = self.ann
+            self.assertEqual(form.role_id, self.bar)
+            form.resource_id = self.bob
+            self.assertEqual(form.role_id, self.kitchen)
+        with Form(form.record) as form:
+            form.resource_id = self.ann
+            self.assertEqual(form.role_id, self.kitchen, "saved: the same work")
+
     def test_a_machine_is_planned_too(self):
         machine = self.env["resource.resource"].create(
             {

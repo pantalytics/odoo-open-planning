@@ -105,7 +105,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Save as Template | A tick on the form, done on Save, for the Administrator as templates are theirs. The same times, role and project are the same template |
 | Several days at once | Ctrl and drag on the timeline, over more rows too, or in the month of the calendar, on a desk: at the times of the template, else at the hours of the person. All of them or none, all drafts |
 | A template on a drag over days | A shift on every day of it: the form says Every Day Until, and emptied it is one shift. Without a template it stays one long shift |
-| Somebody else on a shift | The role that is there stays, also when that person does not have it: it is the same work. A shift without a role gets theirs. Not a conflict |
+| Somebody else on a shift | The role that is there stays, also when that person does not have it: it is the same work. A shift without a role gets theirs, and so does a form that is not saved yet. Not a conflict |
 | Flexible hours | As much as a colleague with fixed hours and the same contract; a day off takes the hours of a day. Nothing is outside working hours. Without a calendar no hours to count against are shown |
 | Printing | The week on the screen with its filter, drafts too, marked Draft and Changed; the filter Published leaves drafts out. A night is on the day it starts. Time off is not printed, as only planners see it |
 | By Project, By Sales Order | A row for every open project, and for every order with something to plan. A new shift on the row of an order is for its first line with something to plan |
