@@ -112,6 +112,7 @@ class TestRpc(HttpCase):
             for method, args in (
                 ("action_publish", [self.mine.ids]),
                 ("action_create_days", [{}, ["2030-01-07"]]),
+                ("action_fill_rows", [{}, [[{}, ["2030-01-07"]]]]),
                 ("action_print_week", [[]]),
                 (
                     "pan_gantt_write_many",

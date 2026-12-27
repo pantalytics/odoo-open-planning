@@ -166,3 +166,114 @@ class TestTemplate(PlanningCase):
             ["2030-01-07"], resource_id=self.ann.id, template_id=self.at_bar.id
         )
         self.assertEqual(shift.start, self.at("2030-01-07 09:00", "America/New_York"))
+
+    def test_another_template_takes_only_its_own_along(self):
+        """The role of a template goes with it, that of the planner or the row stays."""
+        self.ann.pan_role_ids |= self.kitchen
+        with Form(self.Shift.with_context(default_start="2030-01-07 08:00:00")) as form:
+            form.template_id = self.at_kitchen
+            self.assertEqual(form.role_id, self.kitchen)
+            form.template_id = self.any
+            self.assertFalse(form.role_id)
+            form.resource_id = self.ann
+            self.assertEqual(form.role_id, self.bar)
+            form.template_id = self.at_kitchen
+            self.assertEqual(form.role_id, self.kitchen, "the person can do both")
+            form.template_id = self.any
+            self.assertEqual(form.role_id, self.bar, "their own again")
+            form.role_id = self.kitchen
+            form.template_id = self.at_bar
+            self.assertEqual(form.role_id, self.kitchen, "the planner chose it")
+        with Form(
+            self.Shift.with_context(
+                default_start="2030-01-07 08:00:00", default_role_id=self.bar.id
+            )
+        ) as form:
+            form.template_id = self.any
+            self.assertEqual(form.role_id, self.bar, "of the row")
+            form.template_id = self.at_kitchen
+            self.assertEqual(form.role_id, self.bar)
+
+    def test_the_days_of_several_rows(self):
+        """Everybody at the template, or at their own hours and role; one that cannot be leaves none."""
+        days = ["2030-01-07", "2030-01-08"]
+        rows = [[{"resource_id": person.id}, days] for person in (self.ann, self.bob)]
+        shifts = self.Shift.browse(
+            self.Shift.action_fill_rows(
+                {"template_id": self.any.id, "role_id": False, "note": "Fair"}, rows
+            )
+        )
+        self.assertEqual(
+            [(shift.resource_id, shift.role_id, shift.start) for shift in shifts],
+            [
+                (person, role, self.at(f"{day} 07:00"))
+                for person, role in ((self.ann, self.bar), (self.bob, self.kitchen))
+                for day in days
+            ],
+        )
+        self.assertEqual(set(shifts.mapped("note")), {"Fair"})
+        # On the row of a role, and on that of nobody whoever the form still held.
+        ids = self.Shift.action_fill_rows(
+            {"resource_id": self.ann.id}, [[{"role_id": self.kitchen.id}, days]]
+        )
+        self.assertEqual(self.Shift.browse(ids).role_id, self.kitchen)
+        ids = self.Shift.action_fill_rows(
+            {"resource_id": self.ann.id}, [[{"resource_id": False}, days]]
+        )
+        self.assertFalse(self.Shift.browse(ids).resource_id)
+
+    def drag(self, start, stop, **values):
+        return Form(
+            self.Shift.with_context(
+                default_start=str(self.at(start)),
+                default_stop=str(self.at(stop)),
+                **values,
+            )
+        )
+
+    def test_a_template_on_a_drag_of_several_days(self):
+        """A shift on every day, by the clock on the wall: the clock changes on 31 March."""
+        form = self.drag("2030-03-29 09:00", "2030-04-02 17:00")
+        form.resource_id = self.bob
+        self.assertFalse(form.fill_until)
+        form.template_id = self.any
+        self.assertEqual(str(form.fill_until), "2030-04-02")
+        form.template_id = self.at_kitchen
+        self.assertEqual(str(form.fill_until), "2030-04-02", "also after another one")
+        form.save()
+        shifts = self.Shift.search([("resource_id", "=", self.bob.id)], order="start")
+        days = ["2030-03-29", "2030-03-30", "2030-03-31", "2030-04-01", "2030-04-02"]
+        self.assertEqual(
+            shifts.mapped("start"), [self.at(f"{day} 22:00") for day in days]
+        )
+        self.assertEqual(shifts[1].stop, self.at("2030-03-31 06:30"))
+        self.assertEqual(shifts.template_id, self.at_kitchen)
+
+    def test_one_shift_where_one_is_meant(self):
+        """Without a template, with one of more days, on one day, or with the field emptied."""
+        long = self.Template.create(
+            {"start_time": 9, "end_time": 17, "duration_days": 3}
+        )
+        for stop, template, empty in (
+            ("2030-01-11 17:00", self.Template, False),
+            ("2030-01-11 17:00", long, False),
+            ("2030-01-07 17:00", self.any, False),
+            ("2030-01-08 06:00", self.any, False),
+            ("2030-01-11 17:00", self.any, True),
+        ):
+            with self.subTest(stop=stop, template=template.name):
+                before = self.Shift.search_count([])
+                form = self.drag("2030-01-07 09:00", stop)
+                form.template_id = template
+                if empty:
+                    form.fill_until = False
+                self.assertFalse(form.fill_until)
+                form.save()
+                self.assertEqual(self.Shift.search_count([]), before + 1)
+        # One that is there already stays one.
+        shift = self.shift(self.ann, "2030-01-07 09:00", "2030-01-11 17:00")
+        before = self.Shift.search_count([])
+        with Form(shift) as form:
+            form.template_id = self.any
+            self.assertFalse(form.fill_until)
+        self.assertEqual(self.Shift.search_count([]), before)

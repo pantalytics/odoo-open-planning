@@ -6,7 +6,9 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools import SQL
 
-from ..tools import PLANNER, aware, get_times, hours, naive, to_local, to_utc
+from ..tools import PLANNER, aware, get_times, hours, naive
+
+MAX_PERCENTAGE = 1000
 
 
 class PlanningShift(models.Model):
@@ -170,11 +172,8 @@ class PlanningShift(models.Model):
     @api.depends("resource_id")
     def _compute_role_id(self):
         for shift in self:
-            roles = shift.resource_id.pan_role_ids
-            if shift.resource_id and not (
-                shift.role_id and (not roles or shift.role_id in roles)
-            ):
-                shift.role_id = shift.resource_id.pan_default_role_id or shift.role_id
+            # A role that is there stays: the work is the same, whoever does it.
+            shift.role_id = shift.role_id or shift.resource_id.pan_default_role_id
 
     @api.depends_context("tz", "lang")
     @api.depends("start", "stop")
@@ -195,18 +194,6 @@ class PlanningShift(models.Model):
                 shift.role_id.name,
             ]
             shift.display_name = ", ".join(filter(None, names))
-
-    @api.onchange("template_id")
-    def _onchange_template_id(self):
-        template = self.template_id
-        if template:
-            tz = self._get_tz()
-            day = to_local(self.start or fields.Datetime.now(), tz).date()
-            self.start, self.stop = (
-                to_utc(wall, tz) for wall in template._get_wall_times(day)
-            )
-            for name in template._get_shift_fields():
-                self[name] = template[name] or self[name]
 
     @api.onchange("start")
     def _onchange_start(self):
@@ -241,10 +228,17 @@ class PlanningShift(models.Model):
     def _inverse_allocated_hours(self):
         base = self._get_full_hours()
         for shift in self:
-            if base[shift]:
-                shift.allocated_percentage = round(
-                    shift.allocated_hours / base[shift] * 100, 2
+            if not base[shift]:
+                continue
+            percentage = round(shift.allocated_hours / base[shift] * 100, 2)
+            if not 0 <= percentage <= MAX_PERCENTAGE:
+                raise ValidationError(
+                    self.env._(
+                        "Use from 0 to %s hours for this shift.",
+                        round(base[shift] * MAX_PERCENTAGE / 100),
+                    )
                 )
+            shift.allocated_percentage = percentage
 
     def _get_full_hours(self):
         """Hours of work in a shift at 100%: its length without the breaks of the calendar, and for one of more than
@@ -406,7 +400,7 @@ class PlanningShift(models.Model):
 
     @api.constrains("start", "stop")
     def _check_length(self):
-        if any(shift.stop - shift.start > timedelta(days=366) for shift in self):
+        if any(shift.stop - shift.start > timedelta(days=365) for shift in self):
             raise ValidationError(self.env._("A shift is at most a year long."))
 
     @api.constrains("resource_id", "company_id")

@@ -192,3 +192,37 @@ class TestCopyWeek(PlanningCase):
         others = self.Shift.search([("repeat_id", "=", repeat.id)]) - shift
         self.assertEqual(others.mapped("allocated_hours"), [8, 8])
         self.assertFalse(any(others.mapped("repeat_changed")))
+
+    def cut(self, shift, at):
+        """Cut a shift at a moment on the wall."""
+        moment = str(self.at(at))
+        return shift._pan_gantt_split(
+            {"stop": moment}, {"start": moment, "stop": str(shift.stop)}
+        )
+
+    def test_a_shift_split_after_it_was_copied(self):
+        """The copy of the whole stands for both parts, and for a part of a part; once it is gone both come."""
+        monday = date(2030, 1, 14)
+        shift = self.shift(self.ann, "2030-01-07 08:00", "17:00")
+        copy = self.Shift._copy_week(monday)
+        rest = self.cut(shift, "2030-01-07 12:00")
+        self.cut(rest, "2030-01-07 15:00")
+        self.assertFalse(self.Shift._copy_week(monday), "double booked")
+        self.assertEqual(len(self.Shift._copy_week(date(2030, 1, 21), weeks=2)), 3)
+        copy.unlink()
+        self.assertEqual(len(self.Shift._copy_week(monday)), 3)
+
+    def test_a_shift_split_before_it_is_copied(self):
+        monday = date(2030, 1, 14)
+        self.cut(self.shift(self.ann, "2030-01-07 08:00", "17:00"), "2030-01-07 12:00")
+        self.assertEqual(len(self.Shift._copy_week(monday)), 2)
+        self.assertFalse(self.Shift._copy_week(monday))
+
+    def test_a_question_to_swap_is_about_both_parts(self):
+        self.company.pan_planning_change = "swap"
+        shift = self.published(self.ann, "2030-01-07 08:00", "17:00")
+        self.seen(self.ann, shift).action_ask_swap()
+        rest = self.cut(shift, "2030-01-07 12:00")
+        self.assertEqual((shift.swap_requested, rest.swap_requested), (True, True))
+        (shift | rest)._publish()
+        self.assertEqual((shift.swap_requested, rest.swap_requested), (True, True))

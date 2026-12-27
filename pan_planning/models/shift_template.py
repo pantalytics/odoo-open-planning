@@ -3,6 +3,7 @@
 from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 
 from ..tools import to_local, to_utc
 
@@ -14,6 +15,14 @@ class PlanningShift(models.Model):
 
     template_role_ids = fields.Many2many(
         "pan.planning.role", compute="_compute_template_role_ids"
+    )
+    # What the template on the form filled in, so that another one takes only that away: {field name: id}.
+    # "until": the last day of what was dragged, before the first template made it one day.
+    template_filled = fields.Json(compute="_compute_template_filled")
+    fill_until = fields.Date(
+        "Every Day Until",
+        store=False,
+        help="Saving makes a shift on each of these days.",
     )
     save_as_template = fields.Boolean(
         "Save as Template",
@@ -30,6 +39,91 @@ class PlanningShift(models.Model):
             shift.template_role_ids = (
                 shift.resource_id.pan_role_ids | shift.role_id or every
             )
+
+    def _compute_template_filled(self):
+        for shift in self:
+            saved = shift._origin
+            template = saved.template_id
+            shift.template_filled = {
+                name: template[name].id
+                for name in template._get_shift_fields()
+                if template[name] and template[name] == saved[name]
+            }
+
+    @api.onchange("template_id")
+    def _onchange_template_id(self):
+        """What the planner or the row chose stays; what the template before this one filled in goes with it."""
+        template = self.template_id
+        before, filled = self.template_filled or {}, {}
+        self.fill_until = False
+        if template:
+            tz = self._get_tz()
+            day = to_local(self.start or fields.Datetime.now(), tz).date()
+            filled["until"] = before.get("until") or self._get_dragged_until()
+            if template.duration_days == 1:
+                self.fill_until = filled["until"]
+            self.start, self.stop = (
+                to_utc(wall, tz) for wall in template._get_wall_times(day)
+            )
+        for name in template._get_shift_fields():
+            if self._is_chosen(name, before):
+                continue
+            if template[name]:
+                self[name] = template[name]
+                filled[name] = template[name]._origin.id
+            elif name in before:
+                self[name] = self._get_value_without_template(name)
+        self.template_filled = filled
+
+    def _get_dragged_until(self):
+        """The last day of a new shift over more days, as text, or its first when it is not."""
+        if self._origin.id or not (self.start and self.stop):
+            return False
+        tz = self._get_tz()
+        if self.stop - self.start <= timedelta(days=1):
+            return False
+        last = to_local(self.stop, tz) - timedelta(seconds=1)
+        return fields.Date.to_string(last.date())
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """With a template a drag over more days makes the same shift on every one of them."""
+        fills = [vals.pop("fill_until", None) for vals in vals_list]
+        # The plain create takes what it needs out of the values.
+        wanted = [dict(vals) for vals in vals_list]
+        shifts = super().create(vals_list)
+        more = []
+        for shift, until, vals in zip(shifts, fills, wanted, strict=True):
+            if not until:
+                continue
+            tz = shift._get_tz()
+            start, stop = (to_local(at, tz) for at in (shift.start, shift.stop))
+            days = (fields.Date.to_date(until) - start.date()).days
+            if days > 365:
+                raise ValidationError(self.env._("Choose at most a year."))
+            for number in range(1, days + 1):
+                day = timedelta(days=number)
+                first, last = to_utc(start + day, tz), to_utc(stop + day, tz)
+                last = max(last, first + timedelta(minutes=1))
+                more.append({**vals, "start": first, "stop": last})
+        if more:
+            self.create(more)
+        return shifts
+
+    def _is_chosen(self, name, filled):
+        """Whether the planner or the row gave this field its value, and not the template before or the person."""
+        value = self[name]._origin
+        if not value or value.id == filled.get(name):
+            return False
+        return (
+            value != self._get_value_without_template(name)
+            or self.env.context.get(f"default_{name}") == value.id
+        )
+
+    def _get_value_without_template(self, name):
+        if name == "role_id":
+            return self.resource_id.pan_default_role_id._origin
+        return self[name].browse()
 
     def _compute_save_as_template(self):
         self.save_as_template = False
@@ -70,6 +164,27 @@ class PlanningShift(models.Model):
         )
 
     @api.model
+    def action_fill_rows(self, values, rows):
+        """From the timeline: the same shifts in the chosen days of several rows, all of them or none.
+
+        :param values: what the planner filled in
+        :param rows: ``[[{field of the row: value}, [days]]]``
+        """
+        self.check_access("create")
+        ids = []
+        for row, days in rows:
+            own = {name: id_ for name, id_ in row.items() if self._is_writable(name)}
+            rest = {f"default_{name}": id_ for name, id_ in row.items()}
+            # Such as an order: the shift finds its line, as with New on that row.
+            shifts = self.with_context(**rest)
+            ids += shifts.action_create_days({**values, **own}, days)
+        return ids
+
+    @api.model
+    def _is_writable(self, name):
+        return name in self._fields and not self._fields[name].readonly
+
+    @api.model
     def action_create_days(self, values, days):
         """From the calendar: the same shift on every one of these days, at the times of the template, else at the
         hours the person works then.
@@ -78,6 +193,8 @@ class PlanningShift(models.Model):
         :param days: dates, as text
         """
         self.check_access("create")
+        # What was left empty comes from the person, as on the form.
+        values = {name: value for name, value in values.items() if value}
         shift = self.new(values)
         template, resource, tz = (
             shift.template_id._origin,

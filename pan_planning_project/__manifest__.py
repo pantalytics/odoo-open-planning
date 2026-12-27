@@ -11,6 +11,7 @@
     "depends": ["pan_planning", "hr_timesheet"],
     "data": [
         "security/ir.model.access.csv",
+        "security/template_rules.xml",
         "security/worked_report_rules.xml",
         "report/worked_report_views.xml",
         "views/shift_views.xml",

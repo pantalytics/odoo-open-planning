@@ -35,8 +35,8 @@ class PlanningShift(models.Model):
     )
     template_id = fields.Many2one(
         domain="['|', ('role_id', '=', False), ('role_id', 'in', template_role_ids),"
-        " '|', ('project_id', '=', False), '&', ('project_id.active', '=', True),"
-        " ('project_id.company_id', 'in', [company_id, False])]",
+        " '|', ('project_id', '=', False), '&', ('project_active', '=', True),"
+        " ('project_company_id', 'in', [company_id, False])]",
     )
     sent_project_id = fields.Many2one(
         "project.project", copy=False, readonly=True, groups=PLANNER
@@ -55,6 +55,12 @@ class PlanningShift(models.Model):
         for shift in self:
             if shift.task_id.project_id != shift.project_id:
                 shift.task_id = False
+
+    def _is_chosen(self, name, filled):
+        # Who chose a task chose its project.
+        return super()._is_chosen(name, filled) or (
+            name == "project_id" and bool(self.task_id)
+        )
 
     @api.model
     def _pan_gantt_rows(self, field_name, domain, start, stop):

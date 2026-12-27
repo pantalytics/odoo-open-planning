@@ -89,7 +89,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Outlook or Apple | Opens `webcal:`, which more apps know than `webcals:`. An app may ask over http first: the server has to send that on to https, or the address is copied by hand |
 | Language | A mail and a link are in the language of the user, else of the employee, else of the company |
 | Planned against attended | A row per person per day, by the clock of that person. A shift counts whole on the day it starts, drafts too, as in the other reports. An attendance counts whole on the day of the shift it has most time in common with, by its first 16 hours, and without a shift on the day of the check-in: a night is one night, and who forgets to check out is not there the next day |
-| Not there | No attendance for that day, once the shift has started. Who is still there is there, their hours come with the check-out. The absence that Odoo writes down itself, a second long, is nobody there |
+| Not there | No attendance that touches a shift of that day, once the shift has started: a night cut in two is there on both days, its hours on one. Who is still there is there, their hours come with the check-out. The absence that Odoo writes down itself, a second long, is nobody there |
 | Who reads planned against attended | Planners, and officers of Attendances the people they approve. An employee nothing |
 | Time off that is asked for | On the timeline, lighter; no conflict, and no fewer hours until it is approved |
 | Hours sold | A unit is an hour, days go by the ratio of the units. Only services with Plan Shifts on the product, of confirmed orders. What was delivered without a shift needs none |
@@ -99,6 +99,18 @@ The simplest that a small company expects. Changing one is a change to this list
 | Two planners on one shift | Who drags what somebody changed meanwhile is refused, and the timeline is read again |
 | My Schedule | Opens with cards of what is coming, on a desk too: a calendar of this week is empty for who works next week |
 | Settings | Need Odoo's own Settings right, as in every app |
+| Templates on the form | Those of the roles of the person and of the shift, and those without a role; without any role all. Only planners read them, as a name can hold a project |
+| Another template on the form | Takes away what the one before filled in. The role, project or task the planner or the row chose stays |
+| A template for a project | Offered to every planner of its company, also who may not open the project: shifts show its name too |
+| Save as Template | A tick on the form, done on Save, for the Administrator as templates are theirs. The same times, role and project are the same template |
+| Several days at once | Ctrl and drag on the timeline, over more rows too, or in the month of the calendar, on a desk: at the times of the template, else at the hours of the person. All of them or none, all drafts |
+| A template on a drag over days | A shift on every day of it: the form says Every Day Until, and emptied it is one shift. Without a template it stays one long shift |
+| Somebody else on a shift | The role that is there stays, also when that person does not have it: it is the same work. A shift without a role gets theirs. Not a conflict |
+| Flexible hours | As much as a colleague with fixed hours and the same contract; a day off takes the hours of a day. Nothing is outside working hours. Without a calendar no hours to count against are shown |
+| Printing | The week on the screen with its filter, drafts too, marked Draft and Changed; the filter Published leaves drafts out. A night is on the day it starts. Time off is not printed, as only planners see it |
+| By Project, By Sales Order | A row for every open project, and for every order with something to plan. A new shift on the row of an order is for its first line with something to plan |
+| Progress of a shift | Hours of timesheets of that person, day and project or task, against its hours, once it started. One hour counts for one shift, that of the task first. Only for who approves timesheets |
+| Splitting a shift | The rest is a draft on its own, also of a repeat. The employee sees the whole until the planner publishes. A question to swap is about both parts, and a copy of the whole in another week stands for both |
 | Not there | A chatter on a shift, changes of a colleague live on the screen |
 
 ## The timelines of other apps

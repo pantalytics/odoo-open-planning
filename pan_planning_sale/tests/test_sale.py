@@ -218,6 +218,14 @@ class TestSale(SaleCase):
         self.assertEqual((shift.sale_line_id, shift.role_id), (line, self.kitchen))
         self.assertEqual(shift.sale_order_id, line.order_id)
 
+    def test_days_chosen_on_the_row_of_an_order(self):
+        line = self.order(8)
+        ids = self.Shift.action_fill_rows(
+            {}, [[{"sale_order_id": line.order_id.id}, ["2030-01-07", "2030-01-08"]]]
+        )
+        shifts = self.Shift.browse(ids)
+        self.assertEqual((len(shifts), shifts.sale_line_id), (2, line))
+
     def test_an_order_of_another_company(self):
         line = self.order(8)
         other = self.env["res.company"].create({"name": "Other"})

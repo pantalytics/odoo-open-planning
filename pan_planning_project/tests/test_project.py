@@ -167,6 +167,79 @@ class TestProject(PlanningCase):
         )
         self.assertEqual(shift.sudo()._get_or_make_template(), made)
 
+    def test_another_template_leaves_no_project_behind(self):
+        Template = self.env["pan.planning.template"]
+        of_project, of_other, plain = Template.create(
+            [
+                {"start_time": 8, "end_time": 12, "project_id": self.project.id},
+                {"start_time": 9, "end_time": 12, "project_id": self.other.id},
+                {"start_time": 10, "end_time": 12},
+            ]
+        )
+        new = self.Shift.with_context(default_start="2030-01-07 08:00:00")
+        with Form(new) as form:
+            form.resource_id = self.ann
+            form.template_id = of_project
+            form.template_id = of_other
+            self.assertEqual(form.project_id, self.other)
+            form.template_id = plain
+            self.assertFalse(form.project_id)
+            form.project_id = self.project
+            form.template_id = of_other
+            self.assertEqual(form.project_id, self.project, "the planner chose it")
+        with Form(new.with_context(default_project_id=self.project.id)) as form:
+            for template in (of_other, plain, of_project, plain):
+                form.template_id = template
+                self.assertEqual(form.project_id, self.project, "of the row")
+            form.template_id = of_other
+        # Also on a shift that was saved with its template.
+        with Form(new) as form:
+            form.resource_id = self.ann
+            form.template_id = of_project
+        with Form(form.record) as form:
+            form.template_id = plain
+        self.assertFalse(form.record.project_id)
+        # Who chose a task chose its project.
+        with Form(new) as form:
+            form.resource_id = self.ann
+            form.template_id = of_project
+            form.task_id = self.task
+            form.template_id = plain
+            self.assertEqual(form.task_id, self.task)
+
+    def test_templates_of_a_project_one_may_not_open(self):
+        """Offered to who plans, as shifts show the project too; not one of another company."""
+        self.project.privacy_visibility = "followers"
+        other = self.env["res.company"].create({"name": "Other"})
+        secret = self.env["project.project"].create(
+            {"name": "Secret", "company_id": other.id}
+        )
+        ours, theirs = self.env["pan.planning.template"].create(
+            [
+                {"start_time": 8, "end_time": 12, "project_id": project.id}
+                for project in (self.project, secret)
+            ]
+        )
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertFalse(self.project.with_user(self.planner).has_access("read"))
+        Template = self.env["pan.planning.template"].with_user(self.planner)
+        names = {"company_id": self.company.id, "template_role_ids": []}
+        domain = safe_eval(self.Shift._fields["template_id"].domain, names)
+        offered = dict(Template.name_search("", domain))
+        self.assertEqual(offered.get(ours.id), "08:00 - 12:00 Extension")
+        self.assertNotIn(theirs.id, Template.search([]).ids)
+        with self.assertRaises(AccessError):
+            theirs.with_user(self.planner).read(["name"])
+        # On a shift that still has it the name says nothing of the project.
+        self.assertEqual(
+            theirs.with_user(self.planner).sudo().display_name, "08:00 - 12:00"
+        )
+        with Form(self.Shift.with_context(default_start="2030-01-07 08:00:00")) as form:
+            form.resource_id = self.ann
+            form.template_id = ours.with_user(self.planner)
+        self.assertEqual(form.record.sudo().project_id, self.project)
+
     def test_templates_of_a_project_that_is_no_choice(self):
         """Of another company, or archived."""
         Template = self.env["pan.planning.template"]
