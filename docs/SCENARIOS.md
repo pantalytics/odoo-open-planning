@@ -138,7 +138,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | A02 | Manager | Compares planned with contract hours | Per person and week, by their own clock | | unit |
 | A03 | Anybody | Opens every screen | No error in the browser | must | E14 |
 | A04 | Planner | Works from right to left, or in the dark theme | Reads well | | todo |
-| A05 | Blind user | Uses the timeline with a screen reader | Can read and move shifts | | todo; names, roles and keys are there |
+| A05 | Blind user | Uses the timeline with a screen reader | Can read and move shifts | | todo; names, roles, keys and what is said after a move are there (unit), no screen reader ran |
 | A07 | Planner | Plans a shift on a task | Hours on the task and the project, next to the worked ones in a report; the employee sees both names | | E26, unit |
 | A08 | Planner | Opens To Plan | Services of confirmed orders until all their hours are planned; planned hours on the order | | E25, unit |
 | A06 | Admin | Moves an Enterprise database here | Nothing lost | must | todo: Migrate's part |
@@ -211,3 +211,23 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | Q03 | Admin | Updates Planning from the version before | Gets the shared module by itself; every shift is as it was, hours included | must | hand, 19.0.1.2.0 to 19.0.1.3.0: 49 shifts, 336.1 hours, each row the same before and after |
 | Q04 | Planner | Opens a month with thousands of tasks | Within three seconds | | hand: 5,000 tasks of 200 people in one month, 1,000 waiting for another one, 1440 and 390 wide: 2.7 to 2.9 s from the click to the bars, of which the server 2.2 to 2.5 s (1.6 to 1.8 s per project). 4 shared CPUs at load 3 |
 | Q05 | Planner | Opens a month of 2,000 work orders | Within three seconds | | hand, as Q04: 0.7 to 0.8 s |
+
+## In every timeline
+
+Run on a model of the lab, not on shifts.
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| G01 | Planner | Cuts a bar in two with the scissors | Two records, one after the other; refused when somebody changed it meanwhile | | unit; hand, 1440 |
+| G02 | Planner on a phone | Cuts a bar in two | Split in the details asks when | | unit; button seen, 390 |
+| G03 | Planner | Drags from the dot of a bar to another bar | It waits for the first. A circle is refused in the words of the model | | unit; hand, 1440 |
+| G04 | Planner | Clicks the cross on a line | It waits no more | | unit; hand, 1440 |
+| G05 | Planner | Drags a bar past what waits for it, where the model asks | One question with a button; nothing moves without a click | | unit |
+| G06 | Planner | Looks at a quarter, or from one day to another | The weeks it is in; the days asked for, there again after a reload | | unit; hand, 1440 and 390 |
+| G07 | Planner | Selects days of several people and presses New | One form, a record a day for each | | unit; hand, 1440 |
+| G08 | Planner | Selects bars and presses Delete | One question, and how many cannot be deleted | | unit |
+| G09 | Planner | Presses a button that copies | The copies in full, the rest lighter, until a click | | unit; hand, 1440 |
+| G10 | Planner | Adds the timeline to My Dashboard | It works there, with the days on top | | hand, 1440 and 390 |
+| G11 | Planner | Prints the timeline | Landscape in colour, every row once, no row cut in two, the days on every page | | unit for the rows; hand: PDF of Chromium, 100 rows, week and month. Other browsers: todo |
+| G12 | Planner | Works from right to left | Days, bars, drag and arrow keys turn around | | unit; hand in Arabic, 1440 |
+| G13 | Planner | Moves a bar with the keys and leaves the screen at once | It is saved | | unit |
