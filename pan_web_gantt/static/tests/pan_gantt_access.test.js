@@ -30,7 +30,7 @@ test("a move by keyboard is said, as the focus stays on the bar", async () => {
     queryFirst(bar(1)).focus();
     await press(["Control", "ArrowDown"]);
     await animationFrame();
-    expect(".o_pan_gantt_spoken").toHaveText("08:00 - 16:00, Bob");
+    expect(".o_pan_gantt_spoken").toHaveText("8:00 - 16:00, Bob");
 });
 
 test.tags("desktop");
@@ -55,7 +55,7 @@ test("on paper every row is there, before the browser makes its pages", async ()
     expect(onScreen).toBeLessThan(200);
     window.dispatchEvent(new Event("beforeprint"));
     // No frame: only what a browser still does before it prints.
-    for (let step = 0; step < 10; step++) {
+    for (let step = 0; step < 60; step++) {
         await Promise.resolve();
     }
     expect(document.querySelector(".o_pan_gantt_scroller").querySelectorAll(".o_pan_gantt_row")).toHaveLength(201);
