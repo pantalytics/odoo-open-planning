@@ -22,10 +22,10 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | Schedule by resource, by role | there | |
 | Schedule by project, by sales order | there | |
 | Timeline: drag, resize, duplicate | there | |
-| Split a shift | building | |
+| Split a shift | there | |
 | Draft striped, published full, time off grey | there | A draft is dashed |
 | Progress of a running shift from timesheets | there | For who approves timesheets |
-| What was just copied stands out | building | |
+| What was just copied stands out | there | |
 | Repeats, six months ahead, period in the settings | there | |
 | Publish and Save on one shift | there | Publish on the form |
 | Mail to who has a login and who has not | there | |

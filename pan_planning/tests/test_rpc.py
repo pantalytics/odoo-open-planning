@@ -113,6 +113,15 @@ class TestRpc(HttpCase):
                 ("action_publish", [self.mine.ids]),
                 ("action_create_days", [{}, ["2030-01-07"]]),
                 ("action_print_week", [[]]),
+                (
+                    "pan_gantt_split",
+                    [
+                        self.mine.ids,
+                        {"stop": "2030-01-07 10:00:00"},
+                        {"start": "2030-01-07 10:00:00"},
+                        {},
+                    ],
+                ),
             ):
                 self.assertEqual(self.shift(login, method, *args), "AccessError")
             self.assertEqual(

@@ -44,7 +44,14 @@ class PlanningShift(models.Model):
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
-            "params": {"type": "success" if copies else "warning", "message": message},
+            "params": {
+                "type": "success" if copies else "warning",
+                "message": message,
+                "next": {
+                    "type": "ir.actions.act_window_close",
+                    "infos": {"pan_gantt_highlight": copies.ids},
+                },
+            },
         }
 
     @api.model

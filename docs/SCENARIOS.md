@@ -45,7 +45,8 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P28 | Administrator | Ticks Save as Template | One template of these times and role, or the one that is there already | | unit |
 | P29 | Planner | Chooses days in the calendar and a template | A draft on every day, by the clock of the person, also over the clock change | | js, unit, hand |
 | P30 | Planner | Plans somebody with flexible hours or without a calendar | Hours are the length of the shift, nothing is outside working hours; hours of the contract on the row | | unit |
-| P31 | Planner | Splits a published shift, or one of a repeat | Two parts with their own hours; the employee sees the whole until Publish, the repeat goes on | | unit; hand with the scissors of `pan_web_gantt` |
+| P31 | Planner | Splits a published shift, or one of a repeat | Two parts with their own hours; the employee sees the whole until Publish, the repeat goes on | | unit, http; hand with the key S |
+| P32 | Planner | Copies last week | The copies stand out, the rest is lighter | | unit, hand |
 | P26 | Planner | Drags a shift that somebody else changed meanwhile | Refused, and the timeline shows it as it is now | must | E28, js, unit, both |
 
 ## Conflicts

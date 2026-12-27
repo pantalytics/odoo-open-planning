@@ -122,10 +122,10 @@ class TestCopyWeek(PlanningCase):
             {"context": {**self.Shift.env.context, **context}},
         )
         self.assertEqual(result["params"]["message"], "1 shifts copied.")
+        copy = self.Shift.search([("copied_from_id", "!=", False)])
+        self.assertEqual(copy.resource_id, self.ann, "with its filter")
         self.assertEqual(
-            self.Shift.search([("copied_from_id", "!=", False)]).resource_id,
-            self.ann,
-            "with its filter",
+            result["params"]["next"]["infos"]["pan_gantt_highlight"], copy.ids
         )
         result = self.Shift.with_context(**context).action_copy_previous_week()
         self.assertEqual(result["params"]["message"], "Nothing to copy.")
