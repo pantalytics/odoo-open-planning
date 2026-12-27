@@ -146,7 +146,7 @@ class TestLoad(TransactionCase):
 
     def test_the_quick_read_gives_what_read_gives(self):
         crons = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00") + self.cron(
-            "2030-01-09 08:00:00", False
+            "2030-01-09 08:00:00", "2030-01-09 09:00:00"
         )
         names = ["display_name", "user_id", "lastcall", "nextcall", "active", "model"]
         self.assertEqual(crons._pan_gantt_read(names), crons.read(names))
@@ -159,6 +159,13 @@ class TestLoad(TransactionCase):
         names = ["name", "company_ids", "partner_id"]
         self.assertEqual(users._pan_gantt_read(names), users.read(names))
 
+    def test_a_group_that_is_not_among_the_fields(self):
+        self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00")
+        data = self.Cron.pan_gantt_load(
+            [], ["name"], "lastcall", "nextcall", ["user_id"], PERIOD
+        )
+        self.assertEqual(data["records"][0]["user_id"][0], self.user.id)
+
     def test_the_quick_read_checks_the_rights_on_fields(self):
         partner = self.user.partner_id.with_user(self.user)
         self.assertTrue(partner._pan_gantt_read(["name", "ref"]))
@@ -166,6 +173,8 @@ class TestLoad(TransactionCase):
         self.env.invalidate_all()
         with self.assertRaises(AccessError):
             partner._pan_gantt_read(["name", "ref"])
+        with self.assertRaises(AccessError):
+            partner.browse()._pan_gantt_read(["name", "ref"])
 
     def test_dates_have_to_be_dates(self):
         with self.assertRaises(ValidationError):

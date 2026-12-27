@@ -187,6 +187,17 @@ and a period of one's own is drawn, and steps, as the scale that fits: a day, up
 14 days a week, up to 62 a month, up to 190 a quarter, and else a year. In a week a bar fills the half
 days it is in; in a month a night belongs to the day it starts on.
 
+## Elsewhere
+
+- **My Dashboard**: Add to Dashboard in the cog menu puts the timeline there, with its filter and group. It opens in
+  the scale used last.
+- **Paper**: print from the browser. The page is landscape with the colours, all rows, the days again on every page,
+  and no row cut in two, unless a row is higher than a page. A month fits the width; the text of short bars is cut
+  off as on the screen. Pictures and the lines between bars are left out. A browser that does not know `@page` names
+  prints upright until somebody chooses landscape.
+- **Right to left**: the days, the bars and the arrow keys turn around.
+- **Screen reader**: a grid with rows, days and bars by name; a move with the keyboard is said.
+
 ## What it does not do
 
 - Draw a line to what is not there: only between bars that are both in the period and on

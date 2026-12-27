@@ -451,7 +451,7 @@ export class PanGanttController extends Component {
         return {
             reactive: selection,
             count: ids.size || cells.size,
-            canCreate: cells.size > 0,
+            newCount: cells.size,
             canDelete: selection.visible && model.selectedRecords.some((record) => model.canRemove(record)),
             times: [dayStart, dayStop],
             buttons: ids.size ? this.selectionButtons : [],

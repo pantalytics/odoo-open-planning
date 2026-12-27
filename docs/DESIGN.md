@@ -78,7 +78,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Two planners on one shift | Who drags what somebody changed meanwhile is refused, and the timeline is read again |
 | My Schedule | Opens with cards of what is coming, on a desk too: a calendar of this week is empty for who works next week |
 | Settings | Need Odoo's own Settings right, as in every app |
-| Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
+| Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed |
 
 ## The timelines of other apps
 
@@ -110,6 +110,20 @@ The simplest that a small company expects. Changing one is a change to this list
 puts such orders on a task, so a task could get a start here and another one there. Choice: the work order decides. A task with
 planned work orders takes its Planned Start from the first of them, and on the form and the timeline it cannot be changed; its deadline
 stays its own. Without `fieldservice_project` there is nothing to compare, and there is no dependency either way.
+
+## The timeline itself
+
+For every model with this view; which of it an app switches on is up to that app.
+
+| About | Choice |
+|---|---|
+| Split | At a quarter of an hour in a day, between two days in every longer scale: there a click cannot mean a time. The first part stays the record, the rest is a copy |
+| What waits for what, by hand | Off unless a view names the field to write. The circle is the model's to refuse, so that the words are the same as on the form. With a finger or the keyboard on the form: the line is too thin to aim at |
+| After a change | At most one question, in a notification of 15 seconds. Nobody answers it: nothing moves |
+| A quarter | Whole weeks, a column each, also those that start or end outside it |
+| A period of one's own | Drawn as the scale that fits its length, two years at most. Kept in the browser, as the scale |
+| Selecting | Ctrl or Shift with a click or a drag, as dragging over empty time makes a record. Not with a finger, where a tap opens and a long one drags. One form for the selected days, as Odoo's calendar has it |
+| Printing | From the browser. All rows, no lines between bars: where a row goes to the next page they would point beside it |
 
 ## For the modules that connect
 

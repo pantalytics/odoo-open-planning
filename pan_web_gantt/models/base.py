@@ -83,7 +83,10 @@ class Base(models.AbstractModel):
         if count > limit:
             records = records[:limit]
             count = self.search_count(domain & in_period)
-        values = records._pan_gantt_read(field_names)
+        # The rows are made of the values of the last group, also when nobody asked to read it.
+        values = records._pan_gantt_read(
+            [*dict.fromkeys([*field_names, *group_by[-1:]])]
+        )
         rows, info = None, {}
         if group_by:
             if len(group_by) == 1:
@@ -120,6 +123,9 @@ class Base(models.AbstractModel):
     def _pan_gantt_read(self, field_names):
         """As ``read``. What is in the database is fetched with the rights of the reader, and then read from memory in
         sudo: Odoo asks for every single value whether they may read the field, which fetch() did already."""
+        if not self:
+            # fetch() on nothing checks no rights on fields, read() does.
+            return self.read(field_names)
         self.fetch(field_names)
         stored = [
             name

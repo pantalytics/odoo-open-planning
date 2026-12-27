@@ -113,6 +113,8 @@ test("the part also has the bars in it; without a form, or without rights to cre
     await dragOver([1, 0.2], [2, 1.5]);
     expect(selected()).toEqual([1, 3]);
     expect(".o_pan_gantt_cell_selected").toHaveCount(4);
+    // Two bars to delete, four days to fill.
+    expect(box).toHaveText(/2.*selected.*New \(4\)/s);
     await press("Escape");
     await animationFrame();
     expect(box).toHaveCount(0);
