@@ -150,8 +150,9 @@ export class PanGanttRenderer extends Component {
             }));
     }
 
-    markStyle({ position }) {
-        return `inset-inline-end: ${this.percent(this.model.columns.length - position)};`;
+    markStyle({ position, room }) {
+        const end = this.percent(this.model.columns.length - position);
+        return `inset-inline-end: ${end}; max-width: min(12rem, ${this.percent(room)});`;
     }
 
     measure() {

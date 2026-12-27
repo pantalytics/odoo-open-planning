@@ -605,6 +605,17 @@ test("marks: over all rows, or on the row they belong to", async () => {
     expect(Math.abs(queryRect(".o_pan_gantt_marks .o_pan_gantt_flag:eq(0)").right - right)).toBeLessThan(2);
 });
 
+test("the name of a mark stops at the mark before it", async () => {
+    const name = "A name that is much longer than a day is wide on any screen there is";
+    server.extra.marks = ["2026-12-24", "2026-12-22", "2026-12-23"].map((at) => ({ at, name }));
+    await mount();
+    const flags = queryAll(".o_pan_gantt_marks .o_pan_gantt_flag").map((flag) => flag.getBoundingClientRect());
+    expect(flags).toHaveLength(3);
+    expect(flags[1].left).toBeGreaterThan(flags[0].right - 1);
+    expect(flags[2].left).toBeGreaterThan(flags[1].right - 1);
+    expect(".o_pan_gantt_marks .o_pan_gantt_flag:eq(1)").toHaveAttribute("title", name);
+});
+
 test("a button that closes with ids puts those in the light, until a click", async () => {
     mockService("action", {
         doActionButton: ({ onClose }) => onClose({ pan_gantt_highlight: [2, 99] }),

@@ -387,7 +387,10 @@ export class PanGanttData extends Model {
                 isDone: Boolean(mark.done && (!known || known.isDone)),
             });
         }
-        return [...found.values()];
+        // A name stands before its mark, and has the room there is up to the mark before.
+        const marks = [...found.values()].sort((a, b) => a.position - b.position);
+        marks.forEach((mark, index) => (mark.room = mark.position - (marks[index - 1]?.position || 0)));
+        return marks;
     }
 
     /** The bars of one row, their lines, its hours and what is known about it. */

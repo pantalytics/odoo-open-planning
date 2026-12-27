@@ -148,7 +148,14 @@ class TestLoad(TransactionCase):
         crons = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00") + self.cron(
             "2030-01-09 08:00:00", "2030-01-09 09:00:00"
         )
-        names = ["display_name", "user_id", "lastcall", "nextcall", "active", "model"]
+        names = [
+            "display_name",
+            "user_id",
+            "lastcall",
+            "nextcall",
+            "active",
+            "model_id",
+        ]
         self.assertEqual(crons._pan_gantt_read(names), crons.read(names))
         partners = self.env["res.partner"].search([], limit=20)
         names = ["name", "category_id", "child_ids", "country_id", "tz_offset", "id"]
