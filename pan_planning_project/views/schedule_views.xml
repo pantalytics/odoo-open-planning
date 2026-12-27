@@ -27,8 +27,8 @@
         <field name="inherit_id" ref="pan_planning.shift_employee_form" />
         <field name="arch" type="xml">
             <field name="role_id" position="after">
-                <field name="project_id" readonly="1" options="{'no_open': True}" />
-                <field name="task_id" readonly="1" options="{'no_open': True}" />
+                <field name="project_id" readonly="1" invisible="not project_id" options="{'no_open': True}" />
+                <field name="task_id" readonly="1" invisible="not task_id" options="{'no_open': True}" />
             </field>
         </field>
     </record>

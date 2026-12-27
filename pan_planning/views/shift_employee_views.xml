@@ -80,14 +80,14 @@
                     <button name="action_give_back" type="object" string="Give Back" invisible="not can_give_back" confirm="Give back this shift?" />
                 </header>
                 <sheet>
-                    <widget name="web_ribbon" title="Swap Asked" bg_color="text-bg-warning" invisible="not swap_requested" />
+                    <span class="badge text-bg-warning mb-2" invisible="not swap_requested">Swap Asked</span>
                     <h1><field name="times" readonly="1" /></h1>
                     <group>
-                        <field name="resource_id" readonly="1" />
-                        <field name="role_id" readonly="1" />
+                        <field name="resource_id" readonly="1" invisible="not resource_id" />
+                        <field name="role_id" readonly="1" invisible="not role_id" />
                         <field name="allocated_hours" widget="float_time" readonly="1" />
                         <field name="properties" nolabel="1" columns="2" colspan="2" readonly="1" />
-                        <field name="note" readonly="1" />
+                        <field name="note" readonly="1" invisible="not note" />
                     </group>
                 </sheet>
             </form>

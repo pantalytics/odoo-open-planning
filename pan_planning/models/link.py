@@ -50,19 +50,20 @@ class PlanningLink(models.Model):
         return links
 
     def write(self, vals):
-        result = super().write(vals)
         if vals.get("active") is False:
             self._end_feeds()
-        return result
+        return super().write(vals)
 
     @api.ondelete(at_uninstall=False)
     def _unlink_end_feeds(self):
         self._end_feeds()
 
     def _end_feeds(self):
-        """Who had a link that is withdrawn may have made a calendar address with it, or read the one there was."""
+        """Who had a link that is withdrawn may have made a calendar address with it, or read the one there was.
+        A link that ended by itself, or was withdrawn before, says nothing any more: call this before the change."""
         feeds = self.env["pan.planning.feed"].sudo()
-        for link in self:
+        today = fields.Date.context_today(self)
+        for link in self.filtered(lambda link: link.active and link.date_end >= today):
             feeds |= feeds._get_of(link.resource_id, link.company_id)
         feeds.unlink()
 
@@ -94,7 +95,10 @@ class PlanningLink(models.Model):
         return rows.filtered(lambda row: can[row]["can_take"])
 
     def _act(self, what, row_id):
-        """Do what the person asks on the page. The rules are those of My Schedule, in ``pan.planning.schedule``."""
+        """Do what the person asks on the page. The rules are those of My Schedule, in ``pan.planning.schedule``.
+
+        :return: which shift it was, in words
+        """
         self.ensure_one()
         act = {
             "take": "_take",
@@ -110,7 +114,9 @@ class PlanningLink(models.Model):
                 if what == "take"
                 else self.env._("This shift is not yours any more.")
             )
-        return getattr(row, act)(self.resource_id)
+        words = row._get_words(self.resource_id.tz)
+        getattr(row, act)(self.resource_id)
+        return words
 
 
 class ResourceResource(models.Model):

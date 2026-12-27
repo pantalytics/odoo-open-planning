@@ -254,9 +254,24 @@ class TestLinkForms(HttpCase, LinkCase):
         self.assertEqual(self.answer(page), "This shift is yours now.")
         self.assertEqual(page.request.method, "GET", "reading again sends nothing")
         self.assertIsNone(self.answer(self.page()), "told once")
-        self.page()
-        page = self.post("take", shift)
+
+    def test_a_second_tap(self):
+        """On the same shift it is no error; for another one the page waits a moment, as it slides under the finger."""
+        role = self.bar.id
+        shift = self.published(None, "2030-01-07 08:00", "17:00", role_id=role)
+        bobs = self.published(self.bob, "2030-01-08 08:00", "17:00")
+        self.assertNotIn("o_pan_planning_wait", self.page().text)
+        for __ in range(2):
+            page = self.post("take", shift)
+            self.assertEqual(self.answer(page), "This shift is yours now.")
+            self.assertRegex(
+                page.text,
+                r'role="status"[^/]*<div[^>]*>Monday 7 January, 08:00 AM - 05:00 PM, Bar<',
+            )
+            self.assertIn('class="o_pan_planning_wait"', page.text)
+        page = self.post("take", bobs)
         self.assertEqual(self.answer(page), "This shift is not free any more.")
+        self.assertNotIn("8 January", page.text)
 
     def test_a_refusal_changes_nothing(self):
         shift = self.published(None, "2030-01-07 08:00", "17:00")

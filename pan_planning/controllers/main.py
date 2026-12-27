@@ -1,6 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from werkzeug.exceptions import Forbidden
+from werkzeug.exceptions import Forbidden, NotFound
 
 from odoo import http
 from odoo.exceptions import UserError
@@ -15,7 +15,14 @@ class PlanningController(http.Controller):
         there."""
         link = request.env["pan.planning.link"]._get_by_token(token)
         if not link:
-            raise request.not_found()
+            # The same words for each of them, so that they tell a stranger nothing.
+            page = request.render(
+                "pan_planning.schedule_page_gone",
+                {"html_data": {"lang": (request.env.lang or "en").replace("_", "-")}},
+                status=404,
+            )
+            page.flatten()
+            raise NotFound(response=self._private(page))
         # The words of the page itself too.
         request.update_context(lang=link.resource_id._pan_get_lang(link.company_id))
         return link.with_context(lang=request.env.lang).with_company(link.company_id)
@@ -26,10 +33,10 @@ class PlanningController(http.Controller):
         user = request.env.user
         return not user._is_internal() or user == link.resource_id.user_id
 
-    def _back(self, link, is_done, text=None):
+    def _back(self, link, is_done, text=None, shift=None):
         """To the page, with the answer. Reading the page again does not send the form again."""
         if text:
-            request.session["pan_planning_answer"] = [is_done, text]
+            request.session["pan_planning_answer"] = [is_done, text, shift]
         return self._private(request.redirect(link._get_path(), 303))
 
     def _private(self, response):
@@ -102,18 +109,17 @@ class PlanningController(http.Controller):
         link = self._get_link(token)
         if not link.company_id.pan_planning_link_act or not self._is_own(link):
             raise Forbidden()
-        done = {
-            "take": link.env._("This shift is yours now."),
-            "swap": link.env._("Your colleagues can take this shift now."),
-            "keep": link.env._("You keep this shift."),
-            "give_back": link.env._("You gave back this shift."),
-        }[what]
         try:
             with request.env.cr.savepoint():
-                link._act(what, shift)
+                words = link._act(what, shift)
         except UserError as error:
-            return self._back(link, False, str(error))
-        return self._back(link, True, done)
+            mine = link._get_shifts().filtered(lambda row: str(row.id) == shift)
+            if what != "take" or not mine:
+                return self._back(link, False, str(error))
+            # A second tap, before the page with the answer to the first one came.
+            words = mine._get_words(link.resource_id.tz)
+        done = link.env["pan.planning.schedule"]._get_done()[what]
+        return self._back(link, True, done, words)
 
     @http.route(
         "/planning/<string:token>/calendar/<any(add,renew,withdraw):what>",

@@ -208,19 +208,47 @@ class PlanningSchedule(models.Model):
             raise AccessError(self.env._("This shift is not free any more."))
         return self._get_my_resource(self.company_id)
 
+    def _get_words(self, tz=None):
+        """The shift in one line. It takes all rights: call it only for who sees the shift."""
+        row = self.sudo()
+        tz = tz or self.env.context.get("tz") or self.env.user.tz or "UTC"
+        details = self.env["pan.planning.shift"].sudo()._get_mail_details(row)
+        return ", ".join([get_times(self.env, row.start, row.stop, tz), *details])
+
+    @api.model
+    def _get_done(self):
+        """What somebody reads when it went well, with a login and with a link."""
+        return {
+            "take": self.env._("This shift is yours now."),
+            "swap": self.env._("Your colleagues can take this shift now."),
+            "keep": self.env._("You keep this shift."),
+            "give_back": self.env._("You gave back this shift."),
+        }
+
+    def _act_and_tell(self, what, act):
+        """Say which shift it was, as it can be gone from the screen, and let no second tap hit the next one."""
+        me = self._get_me()
+        words = self._get_words()
+        act(me)
+        return {
+            "type": "ir.actions.client",
+            "tag": "pan_planning.shift_done",
+            "params": {"title": self._get_done()[what], "message": words},
+        }
+
     def action_take(self):
         """Take an open shift, or one a colleague wants to swap."""
-        return self._take(self._get_me())
+        return self._act_and_tell("take", self._take)
 
     def action_ask_swap(self):
-        return self._ask_swap(self._get_me())
+        return self._act_and_tell("swap", self._ask_swap)
 
     def action_keep(self):
         """Take back the question to swap."""
-        return self._keep(self._get_me())
+        return self._act_and_tell("keep", self._keep)
 
     def action_give_back(self):
-        return self._give_back(self._get_me())
+        return self._act_and_tell("give_back", self._give_back)
 
     # The same for who comes with a link instead of a login. It is up to the caller that ``me`` is who asks.
 
@@ -302,27 +330,29 @@ class PlanningSchedule(models.Model):
     # The button for the calendar app.
 
     def action_add_to_calendar(self):
-        """The private address for a calendar app, of who asks."""
-        user, company = self.env.user, self.env.company
+        """The private address for a calendar app, of who asks, in the first active company they work for and that
+        has the feed on."""
+        user, companies = self.env.user, self.env.companies
         if not user._is_internal():
             raise AccessError(self.env._("Only employees have shifts."))
+        mine = companies.filtered(self._get_my_resource)
+        if not mine:
+            names = ", ".join(companies.mapped("display_name"))
+            raise UserError(self.env._("You are not an employee of %s.", names))
+        company = (mine.filtered("pan_planning_feed") or mine)[0]
         me = self._get_my_resource(company)
-        if not me:
-            raise UserError(
-                self.env._("You are not an employee of %s.", company.display_name)
-            )
         feed = self.env["pan.planning.feed"]._get_or_make(me, company, user)
         return feed.sudo(False)._open()
 
     @api.model
     def _get_view_cache_key(self, view_id=None, view_type="form", **options):
         key = super()._get_view_cache_key(view_id, view_type, **options)
-        return (*key, self.env.company.pan_planning_feed)
+        return (*key, any(self.env.companies.mapped("pan_planning_feed")))
 
     @api.model
     def _get_view(self, view_id=None, view_type="form", **options):
         arch, view = super()._get_view(view_id, view_type, **options)
-        if not self.env.company.pan_planning_feed:
+        if not any(self.env.companies.mapped("pan_planning_feed")):
             for button in arch.xpath("//button[@name='action_add_to_calendar']"):
                 button.getparent().remove(button)
         return arch, view

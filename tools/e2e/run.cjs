@@ -576,14 +576,17 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await card.locator("button", {hasText: "Take"}).tap();
         const taken = await answer.innerText();
         const who = (await planner.get(SHIFT, free, "resource_id"))[0];
+        // For a moment the page takes no tap, so that a hurried one does not take the next shift.
+        await guest.page.waitForTimeout(1800);
         await card.locator("button", {hasText: "Ask to Swap"}).tap();
         await answer.waitFor();
         const swap = await planner.get(SHIFT, free, "swap_requested");
         await card.locator("button", {hasText: "Keep"}).waitFor();
+        await guest.page.waitForTimeout(1800);
         await guest.page.locator(".o_pan_planning_calendar button").first().tap();
         await guest.page.locator("#pan_planning_feed").waitFor();
         await shot("schedule-link-act-390", guest);
-        return same([taken, who === resource, swap, clean(guest)], ["This shift is yours now.", true, true, true]);
+        return same([taken.startsWith("This shift is yours now."), who === resource, swap, clean(guest)], [true, true, true, true]);
     });
     await check("E27", "the menus and the public page speak Dutch to who does", async () => {
         const wizard = await admin.create("base.language.install", {lang_ids: [[6, 0, await admin.call("res.lang", "search", [[["code", "=", "nl_NL"]]], {context: {active_test: false}})]], overwrite: true});

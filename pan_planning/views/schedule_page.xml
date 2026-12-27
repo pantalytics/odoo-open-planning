@@ -58,6 +58,19 @@
         </div>
     </template>
 
+    <template id="schedule_page_gone">
+        <t t-call="web.layout">
+            <t t-set="title">Schedule</t>
+            <t t-set="head">
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <t t-call-assets="web.assets_frontend" t-js="false" />
+            </t>
+            <main class="container py-4" style="max-width: 640px;">
+                <p class="o_pan_planning_gone">This link does not work. Ask your planner for a new one.</p>
+            </main>
+        </t>
+    </template>
+
     <template id="schedule_page">
         <!-- Not the layout of the website: it needs one, and brings its menu and the code that counts visitors. -->
         <t t-call="web.layout">
@@ -69,7 +82,15 @@
             <main class="container py-4" style="max-width: 640px;">
                 <h1 class="h3 mb-0" t-out="name" />
                 <p class="text-muted"><t t-out="company.name" />, <t t-out="tz" /></p>
-                <div t-if="answer" role="status" t-attf-class="alert o_pan_planning_answer #{'alert-success' if answer[0] else 'alert-danger'}" t-out="answer[1]" />
+                <t t-if="answer">
+                    <!-- Shifts moved up: for a moment nothing can be tapped, so that a second tap does not take the next one. -->
+                    <style>
+                        .o_pan_planning_wait { position: fixed; inset: 0; z-index: 10; background: rgba(255, 255, 255, .5); visibility: hidden; animation: o_pan_planning_wait 1.5s; }
+                        @keyframes o_pan_planning_wait { 0%, 99% { visibility: visible; } 100% { visibility: hidden; } }
+                    </style>
+                    <div class="o_pan_planning_wait" />
+                    <div role="status" style="position: relative; z-index: 11;" t-attf-class="alert o_pan_planning_answer #{'alert-success' if answer[0] else 'alert-danger'}"><t t-out="answer[1]" /><div t-if="answer[2]" class="fw-bold" t-out="answer[2]" /></div>
+                </t>
                 <t t-if="has_feed" t-call="pan_planning.schedule_page_calendar" />
                 <p t-if="not shifts" class="o_pan_planning_empty">No shifts</p>
                 <t t-set="last_week" t-value="0" />
