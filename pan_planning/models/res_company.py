@@ -35,6 +35,15 @@ class ResCompany(models.Model):
     pan_planning_link_days = fields.Integer(
         "Link Ends After", default=30, help="Days until a new link ends."
     )
+    # Reading and acting are two things: a link is a secret in a mail, which others may read or forward.
+    pan_planning_link_act = fields.Boolean(
+        "Take and Swap with a Link",
+        help="Who has a link can take, swap and give back shifts, as with a login.",
+    )
+    pan_planning_feed = fields.Boolean(
+        "Calendar Feed",
+        help="Employees can read their shifts in their own calendar app.",
+    )
 
     _pan_planning_months_ahead_check = models.Constraint(
         "CHECK(pan_planning_months_ahead BETWEEN 1 AND 24)",

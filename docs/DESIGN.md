@@ -24,12 +24,15 @@ shifts of an Odoo that comes from Enterprise.
 | `pan_web_gantt` | A Gantt view for any model: rows by group, day to year, drag, resize, make by dragging, progress and capacity, keyboard and touch. A building block for Planning, Rental, Field Service, Projects and Manufacturing. Own code: OCA `web_timeline` opened a month in 4 seconds, on a phone in 11 to 13 ([spike](spikes/timeline.md)) | LGPL-3 |
 | `pan_web_gantt_resource` | Working hours, days off and closing days of a person or a machine on the rows of a timeline. What Planning and the timelines below share | LGPL-3 |
 | `pan_planning` | Shifts, roles, templates, repeats, publishing, own schedule, reports. Depends on `hr`, `resource`, `mail` | LGPL-3 |
-| `pan_planning_holidays`, `pan_planning_project`, `pan_planning_sale` | Install themselves: time off on the timeline; planned hours on a task and against timesheets; hours sold on an order | LGPL-3 |
-| `pan_project_timeline` | A planned start on tasks, and a timeline of them per person and per project | LGPL-3 |
+| `pan_planning_holidays`, `pan_planning_project`, `pan_planning_sale`, `pan_planning_attendance` | Install themselves: time off on the timeline; planned hours on a task and against timesheets; hours sold on an order; planned hours against attendances | LGPL-3 |
+| `pan_project_timeline` | Projects on a timeline, and tasks with a planned start per person and per project | LGPL-3 |
 | `pan_mrp_timeline` | Work orders per work center, manufacturing orders per product | LGPL-3 |
 | `pan_holidays_timeline` | Who is away, per department | LGPL-3 |
+| `pan_attendance_timeline` | Attendances per employee, against the working hours | LGPL-3 |
+| `pan_event_track_timeline` | The tracks of an event, per location. Needs `pan_web_gantt` only: a location has no working hours | LGPL-3 |
+| `pan_maintenance_timeline` | Maintenance requests per technician, team and equipment | LGPL-3 |
 
-The last three do not need `pan_planning`. They install themselves when their app and `pan_web_gantt_resource` are there, so
+The last six do not need `pan_planning`. They install themselves when their app and `pan_web_gantt_resource` are there, so
 with Planning, and can be installed by hand without it.
 
 ## Decisions
@@ -41,7 +44,8 @@ with Planning, and can be installed by hand without it.
 3. **A person or a material** (`resource.resource`), or nobody: an open shift. Allocated hours and percentage follow the working calendar.
 4. **Conflicts** (double booked, time off, outside working hours, more than the contract) are shown, never blocked, and can be filtered.
 5. **Repeats** are worked out in the resource's time zone, made ahead by a job in batches, and never twice. Changing one asks: this, or this and later.
-6. **Links** to a schedule for somebody without a login are off by default, end by themselves and can be withdrawn.
+6. **Links** to a schedule for somebody without a login are off by default, end by themselves and can be withdrawn. What can be done there is a
+   setting of its own, off too. So is the **calendar feed**, an address for a calendar app.
 7. **Rights:** user sees own and published, planner plans their company, manager sets up. Nobody files anything in another's name; a note for the
    planner is not readable by others. Proven over RPC, not only on the screen.
 8. Copy week, publish and repeat are safe against a double click and two tabs.
@@ -75,7 +79,18 @@ The simplest that a small company expects. Changing one is a change to this list
 | Mail | In the queue, one per person, deleted once sent. The list Sent keeps who got how many new, changed and cancelled |
 | Somebody who leaves | Archiving keeps past shifts, coming ones become open drafts, links stop; they get no mail. Who takes over a shift of a repeat with This and later gets the whole rest of it |
 | Employees and Materials | Two lists in the settings of Planning. A new person is made in Employees, and needs the right for that |
+| Reading and acting with a link | Two settings. A link is a secret in a mail, and mails are forwarded: showing a schedule to the wrong person is one thing, giving away a shift another. Acting follows Employees Can, by the same rules and code as My Schedule, only ever by a form that is sent and never by opening an address |
+| Who acts with a link | Whoever has it, as the person it is about. Somebody of the company who is logged in as another user sees the page without buttons, so that a planner who tries a link does nothing in the name of an employee |
+| The link in the mail of Publish | Who has no login gets theirs when links are on. The one that is open serves again; a new one is made when there is none, or when it ends before the last shift in the mail (or before half the days of a new link, for a shift further ahead). A planner's own end date is never moved |
+| Mail about open shifts | To who can take them: who has a login, and with acting by a link everybody with the role |
+| Calendar feed | What My Schedule or the link shows, as it was sent, a month back and a year ahead. One address per person and company. It has no last day: a calendar app that is refused goes quiet, and nobody notices a missing shift. It ends when the person renews or withdraws it, when the employee or their user is archived or the two are taken apart, and when the company turns it off. Made with a link, also when a planner withdraws a link of that person or links are turned off; not when a link ends by itself |
+| Who sees a feed's address | Only who it is about: planners, managers and the log of Odoo do not |
+| An event in the feed | One UID per shift, also once it is deleted and until the next Publish. No SEQUENCE and no LAST-MODIFIED: the app reads the whole each time, what is gone is cancelled, and a time of change would tell that a planner is busy with a shift |
+| Outlook or Apple | Opens `webcal:`, which more apps know than `webcals:`. An app may ask over http first: the server has to send that on to https, or the address is copied by hand |
 | Language | A mail and a link are in the language of the user, else of the employee, else of the company |
+| Planned against attended | A row per person per day, by the clock of that person. A shift counts whole on the day it starts, drafts too, as in the other reports. An attendance counts whole on the day of the shift it has most time in common with, by its first 16 hours, and without a shift on the day of the check-in: a night is one night, and who forgets to check out is not there the next day |
+| Not there | No attendance for that day, once the shift has started. Who is still there is there, their hours come with the check-out. The absence that Odoo writes down itself, a second long, is nobody there |
+| Who reads planned against attended | Planners, and officers of Attendances the people they approve. An employee nothing |
 | Time off that is asked for | On the timeline, lighter; no conflict, and no fewer hours until it is approved |
 | Hours sold | A unit is an hour, days go by the ratio of the units. Only services with Plan Shifts on the product, of confirmed orders. What was delivered without a shift needs none |
 | Plan, from To Plan | Starts at the first working hour of the delivery date of the order, else of the next working day, by the working hours of the company, for as many of them as there are to plan |
@@ -84,7 +99,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Two planners on one shift | Who drags what somebody changed meanwhile is refused, and the timeline is read again |
 | My Schedule | Opens with cards of what is coming, on a desk too: a calendar of this week is empty for who works next week |
 | Settings | Need Odoo's own Settings right, as in every app |
-| Not there | A chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
+| Not there | A chatter on a shift, changes of a colleague live on the screen |
 
 ## The timelines of other apps
 
@@ -98,17 +113,33 @@ The simplest that a small company expects. Changing one is a change to this list
 | Start and end of a task | Planned Start is ours, the end is Odoo's Deadline. A task without one of the two is not on the timeline, and is chosen for an empty spot |
 | A deadline is a promise | Choosing a task for a spot keeps its deadline, unless the spot is after it. Dragging or resizing the bar does change it |
 | What waits for what | Odoo's Blocked By, as lines between bars on the screen. Only what is still open counts |
-| Conflict of a task | It starts before the deadline of one it waits for. Red line, a sign on the bar, words on the form. Nothing moves and nothing is asked |
+| Conflict of a task | It starts before the deadline of one it waits for. Red line, a sign on the bar, words on the form. Nothing moves by itself |
+| Moving what waits along | After a drag, or a new line, one question that names the tasks. Yes moves the open tasks that wait and start too early now, and those that wait for them: to the first moment their people work after the last one they wait for, as many working hours long as they were, so over days off, and with their deadline. Without hours for it a task keeps its length on the clock. Never earlier than it was. Work orders, and tasks the user may not change, stay, and the question says so |
+| Two at once with that | The server works it out again, with the tasks locked, and refuses when the outcome is not what was offered. There is no undo: the question comes first, and nothing moves without it |
+| Drawing what waits for what | Writes Odoo's Blocked By, only in a project with Task Dependencies. Odoo refuses the circle, in its own words |
 | Late | Red: a task that is open after its deadline |
 | A deadline before the start | Refused, with the name of the task. Where the start is not on the screen it is taken away, and the task is to plan again: a customer in the portal, and a task that the calendar gives a day |
 | Deleting a task | Not from the timeline, where it reads as taking it off the plan. On the form, as ever |
 | Milestones | A flag on the end of their day: over all rows in one project, on the row of the project when there are more |
+| Deadline of a project | A flag as a milestone, named Project Deadline. Dragging a task past it is allowed: it is a sign, not a rule |
+| Projects | From Odoo's Start Date to its Expiration Date, per project manager, in the view switcher of Projects. One without dates is not a bar; its manager has a row. Who drags is up to Odoo: Project administrators |
+| Late project | Red: after its end date, unless it is Complete, in a folded stage, or all its tasks are done. The bar fills with the tasks that are done, as on Odoo's card |
+| Milestones of projects | On the row of the project's group, with the name of the project. With rows in rows they are left out: the row would not be clear |
 | A repeated task | The next one starts as much later as its deadline is |
 | Moving a work order | Odoo's own write: the length follows the work center's hours, and so does the reservation. The order then lasts from its first work order to its last, as after Odoo's Plan, and its components and product with it. One that has started stays |
 | Conflict of a work order | What Odoo says of it in the list, and a start before one it waits for is finished. Red |
 | Moving a manufacturing order | Odoo drops the plan of its work orders then. The timeline plans them again from the new start, by Odoo's own Plan. It moves in time only: its product is its product |
 | An order to plan | Dashed, as a draft: its work orders have no time yet, and Odoo's form has the button Plan. Planned is in the details |
 | A work order without a plan | Not on the timeline: Odoo plans the whole order with Plan |
+| Attendances | In Attendances > Overview, after the list. Red is Odoo's own error: longer than 16 hours, or no check-out for a day. The colors, the extra hours and who may change what are Odoo's |
+| Who is still there | The bar runs on to now. Dragging it changes the check-in only: nobody is checked out by a drag, that is done on the form or by themselves |
+| An attendance of somebody else | Is not dragged to another row: it is theirs. The form can change the employee, as ever |
+| Rows of attendances | Everybody whose attendances the user handles, also who was not there. With a filter on attendances, such as Errors, only who has one |
+| Event tracks | A drag writes start, end and duration together: with an end alone Odoo keeps the length and moves the start. Every location has a row for who may read locations. Not published is dashed |
+| From an event to its tracks | The timeline opens on the first day of the event, and so does Odoo's calendar |
+| Maintenance | Scheduled Start to Scheduled End. Red: open after its end. Done and Cancelled stay where they are, also for an old screen. A request without a time is chosen for an empty spot |
+| Rows of technicians | The members of the teams, also with nothing to do, for an Equipment Manager. Somebody else sees their own requests, as in the list |
+| Hours of maintenance | Not added up on a row: Odoo's duration runs through the night |
 | Time off | Odoo's own Overview, so who sees whom is up to Odoo. The type only for officers of Time Off, everybody else reads Time Off. A refused one, which the filters hide at first, is red. Nothing is changed there |
 
 **One start for a task that is done in the field.** Looked at 2026-12-26: Open Field Service plans the work orders of OCA's
@@ -116,6 +147,20 @@ The simplest that a small company expects. Changing one is a change to this list
 puts such orders on a task, so a task could get a start here and another one there. Choice: the work order decides. A task with
 planned work orders takes its Planned Start from the first of them, and on the form and the timeline it cannot be changed; its deadline
 stays its own. Without `fieldservice_project` there is nothing to compare, and there is no dependency either way.
+
+## The timeline itself
+
+For every model with this view; which of it an app switches on is up to that app.
+
+| About | Choice |
+|---|---|
+| Split | At a quarter of an hour in a day, between two days in every longer scale: there a click cannot mean a time. The first part stays the record, the rest is a copy |
+| What waits for what, by hand | Off unless a view names the field to write. The circle is the model's to refuse, so that the words are the same as on the form. With a finger or the keyboard on the form: the line is too thin to aim at |
+| After a change | At most one question, in a notification of 15 seconds. Nobody answers it: nothing moves |
+| A quarter | Whole weeks, a column each, also those that start or end outside it |
+| A period of one's own | Drawn as the scale that fits its length, two years at most. Kept in the browser, as the scale |
+| Selecting | Ctrl or Shift with a click or a drag, as dragging over empty time makes a record. Not with a finger, where a tap opens and a long one drags. One form for the selected days, as Odoo's calendar has it |
+| Printing | From the browser. All rows, no lines between bars: where a row goes to the next page they would point beside it |
 
 ## For the modules that connect
 
@@ -131,6 +176,8 @@ What `pan_planning_holidays`, `_project` and `_sale` need is here, so they overr
 | `resource.resource._pan_get_leave_reason(leave)` | What a planner reads of one |
 | `pan.planning.shift._get_copied_fields()` | Fields a copy, a repeat and a duplicate take along, such as a task or an order line |
 | `pan.planning.timeline._pan_gantt_row_info(...)` | A note, an image or other capacity on a row; `_pan_gantt_rows` for rows of its own. The shift and the schedule both inherit it |
+| `pan.planning.template._get_details()`, `_get_shift_fields()` | What the name of a template says besides its times, and which of its fields a shift gets |
+| `pan.planning.timeline._get_row_domain(field, domain)` | The filter of the timeline as one on the rows of that field |
 | `pan.planning.shift._get_told_fields()` | A field employees see, and the `sent_` field that keeps it as it was sent. The schedule and the cancelled shift need a field with the same name |
 | `pan.planning.shift._get_mail_details(values)` | What a mail and the page of a link say of a shift, besides when and the note |
 | `pan.planning.shift._write_shifts(values)` | Writing without the question about repeats |
@@ -157,11 +204,12 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | | `recurrency_id` | `repeat_id`, with `repeat_index` counted from the first shift; `first_step` of the repeat is 0 |
 | | `was_copied` | None: `copied_from_id` needs to know from which. Copy Previous Week sees that the same shift is there |
 | | `previous_template_id`, `template_reset` | None: they undo a choice on the form while it is open |
-| | `access_token` | None: old links stop. A new one is a `pan.planning.link` |
+| | `access_token` | None: old links stop. A new one is a `pan.planning.link`, a calendar address a `pan.planning.feed` |
 | | `sale_line_id`, `sale_order_id` | `sale_line_id` of `pan_planning_sale`; `sale_order_id` follows from it but is stored: fill both in SQL |
 | `planning_role` | `id`, `name`, `color`, `sequence`, `active` | `pan.planning.role`, the field with that name |
 | | `slot_properties_definition` | `shift_properties_definition` |
 | `planning_slot_template` | `id`, `sequence`, `active`, `role_id`, `start_time`, `end_time`, `duration_days` | `pan.planning.template`, the field with that name |
+| | `project_id` | `project_id` of `pan_planning_project` |
 | `planning_recurrency` | `id`, `company_id`, `repeat_interval`, `repeat_unit`, `repeat_until`, `repeat_number` | `pan.planning.repeat`, the field with that name |
 | | `repeat_type` | `repeat_type`, `x_times` becomes `number` |
 | | `last_generated_end_datetime` | None: `next_start` and `last_index` follow from the shifts there are |
@@ -170,8 +218,8 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | | `include_unassigned` | `include_open` |
 | | `access_token` | None, as above |
 
-Of the timelines of other apps, one column has a new place. What Manufacturing and Time Off show are columns of Community, which
-are there already:
+Of the timelines of other apps, one column has a new place. What Manufacturing, Time Off, Attendances, Events and Maintenance show
+are columns of Community, which are there already:
 
 | Table | Column | Place, or why not |
 |---|---|---|

@@ -5,8 +5,9 @@ from odoo.tests import HttpCase, tagged
 
 @tagged("post_install", "-at_install")
 class TestPanPlanningJs(HttpCase):
+    """The JavaScript tests of this module in a browser. The calendar only chooses several days on a desk."""
+
     def test_desktop(self):
-        """The JavaScript tests of this module in a browser."""
         self.browser_js(
             "/web/tests?headless&loglevel=2&preset=desktop&timeout=15000&filter=%22%40pan_planning%22",
             "",

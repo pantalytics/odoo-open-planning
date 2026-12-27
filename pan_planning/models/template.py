@@ -38,9 +38,18 @@ class PlanningTemplate(models.Model):
                 name = self.env._(
                     "%(times)s, %(days)s days", times=name, days=template.duration_days
                 )
-            template.name = (
-                f"{name} {template.role_id.name}" if template.role_id else name
-            )
+            details = ", ".join(template._get_details())
+            template.name = f"{name} {details}" if details else name
+
+    def _get_details(self):
+        """What the name says besides the times."""
+        return [self.role_id.name] if self.role_id else []
+
+    @api.model
+    def _get_shift_fields(self):
+        """What a template gives a shift besides the times: fields with the same name on both. A module that adds
+        something to a template adds it here."""
+        return ["role_id"]
 
     @api.model
     def _search_name(self, operator, value):

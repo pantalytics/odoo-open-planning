@@ -1,5 +1,6 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import { getLocalYearAndWeek } from "@web/core/l10n/dates";
 import { localization } from "@web/core/l10n/localization";
 
 const { DateTime } = luxon;
@@ -12,29 +13,63 @@ const SHORT_PART = 2 * HOUR;
 /**
  * The scales, and how one behaves:
  * - unit: the period one screen shows;
- * - minWidth: the narrowest a column gets before the view scrolls sideways;
- * - days: records are drawn over whole (half) days, and move and are made by whole days.
+ * - minWidth: the narrowest a column gets before the view scrolls sideways.
+ * Period is from one day to another, as the user says; it is drawn as the scale that fits its length.
  */
 export const SCALES = {
-    day: { unit: "day", minWidth: 40, days: false },
-    week: { unit: "week", minWidth: 128, days: true },
-    month: { unit: "month", minWidth: 30, days: true },
-    year: { unit: "year", minWidth: 72, days: true },
+    day: { unit: "day", minWidth: 40 },
+    week: { unit: "week", minWidth: 128 },
+    month: { unit: "month", minWidth: 30 },
+    quarter: { unit: "quarter", minWidth: 84 },
+    year: { unit: "year", minWidth: 72 },
+    period: {},
 };
+
+// Up to how many days a period is drawn as each scale.
+const LONGEST = [["day", 1], ["week", 14], ["month", 62], ["quarter", 190]];
 
 function weekStart(date, first = localization.weekStart || 1) {
     const back = (date.weekday - first + 7) % 7;
     return date.startOf("day").minus({ days: back });
 }
 
-/** The period a scale shows around a date: start included, stop not. A week starts as in the language, or on firstDay. */
-export function getPeriod(scale, date, firstDay) {
+/** How many days there are from the one date to the other, also when the clock changes in between. */
+export const countDays = (start, stop) => Math.round(stop.diff(start, "days").days);
+
+/**
+ * The period a scale shows around a date: start included, stop not. A week starts as in the language, or on firstDay.
+ * A quarter shows the whole weeks it is in.
+ *
+ * @param {DateTime[]} [range] the first and the last day of the scale period
+ */
+export function getPeriod(scale, date, firstDay, range) {
+    if (scale === "period") {
+        return { start: range[0].startOf("day"), stop: range[1].startOf("day").plus({ days: 1 }) };
+    }
     if (scale === "week") {
         const start = weekStart(date, firstDay);
         return { start, stop: start.plus({ days: 7 }) };
     }
     const start = date.startOf(SCALES[scale].unit);
-    return { start, stop: start.plus({ [`${SCALES[scale].unit}s`]: 1 }) };
+    const stop = start.plus({ [`${SCALES[scale].unit}s`]: 1 });
+    if (scale === "quarter") {
+        return { start: weekStart(start, firstDay), stop: weekStart(stop.minus({ days: 1 }), firstDay).plus({ days: 7 }) };
+    }
+    return { start, stop };
+}
+
+/** The scale a period is drawn as. */
+export function getGrid(scale, { start, stop }) {
+    if (scale !== "period") {
+        return scale;
+    }
+    const days = countDays(start, stop);
+    return LONGEST.find(([, most]) => days <= most)?.[0] || "year";
+}
+
+/** The number of the week that starts on this day. */
+export function weekNumber(start) {
+    return start.weekday === 1 ? start.weekNumber : getLocalYearAndWeek(start).week;
 }
 
 /** The columns of a period. A day has 23 or 25 hours when the clock changes, so columns differ in length. */
@@ -49,20 +84,27 @@ export function getColumns(scale, { start, stop }) {
         }
         return columns;
     }
-    const step = scale === "year" ? "months" : "days";
-    for (let date = start; date < stop; date = date.plus({ [step]: 1 })) {
-        const next = date.plus({ [step]: 1 });
+    const step = { year: { months: 1 }, quarter: { days: 7 } }[scale] || { days: 1 };
+    for (let date = start; date < stop; ) {
+        // The first and the last month of a period can be cut off, and so can its last week.
+        const whole = (scale === "year" ? date.startOf("month") : date).plus(step);
+        const next = whole < stop ? whole : stop;
         const column = { start: date.toMillis(), stop: next.toMillis(), date };
+        column.isToday = scale !== "year" && column.start <= today && today < column.stop;
         if (scale === "year") {
             column.title = date.toFormat("LLL");
+        } else if (scale === "quarter") {
+            column.title = date.toLocaleString({ day: "numeric", month: "short" });
+            column.days = countDays(date, next);
+            column.dayStarts = Array.from({ length: column.days }, (_, day) => date.plus({ days: day }).toMillis());
         } else {
             column.title = date.toFormat("d");
             column.subtitle = date.toFormat("ccc");
             column.noon = date.set({ hour: 12 }).toMillis();
-            column.isToday = column.start === today;
             column.isWeekend = date.weekday > 5;
         }
         columns.push(column);
+        date = next;
     }
     return columns;
 }
@@ -98,7 +140,7 @@ export function toMoment(columns, position) {
 
 /**
  * Where a record is drawn: from and to, in columns. In a day and a year that is its time. In a week it fills the half
- * days it is in, and in a month the days, so that a shift of four hours can still be read and grabbed.
+ * days it is in, and in a month and a quarter the days, so that a shift of four hours can still be read and grabbed.
  */
 export function getExtent(scale, columns, start, stop) {
     const first = columns[0].start;
@@ -116,6 +158,18 @@ export function getExtent(scale, columns, start, stop) {
             }
         }
         return [a, b + 1];
+    }
+    if (scale === "quarter") {
+        // Whole days, and a night on the day it starts.
+        const day = (ms) => {
+            const index = columnAt(columns, ms);
+            const { days, dayStarts } = columns[index];
+            return [index, dayStarts.findLastIndex((at) => at <= ms), days];
+        };
+        const [a, dayA, daysA] = day(from);
+        const isNight = stop - start < 24 * HOUR;
+        const [b, dayB, daysB] = isNight ? [a, dayA, daysA] : day(Math.max(from, to - 1));
+        return [a + dayA / daysA, b + (dayB + 1) / daysB];
     }
     if (scale === "week") {
         const half = (ms) => {
@@ -149,8 +203,8 @@ export function snap(scale, columns, delta, resize = false) {
     if (scale === "week" && resize) {
         return { ms: Math.round(delta * 24) * HOUR };
     }
-    if (scale === "year") {
-        return { days: Math.round((delta * (columns[11].stop - columns[0].start)) / columns.length / (24 * HOUR)) };
+    if (scale === "year" || scale === "quarter") {
+        return { days: Math.round((delta * (columns.at(-1).stop - columns[0].start)) / columns.length / (24 * HOUR)) };
     }
     return { days: Math.round(delta) };
 }

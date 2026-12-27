@@ -1,0 +1,82 @@
+// The timeline on paper: across the page, with all rows, the days again on every page and no row cut in two.
+@page pan_gantt {
+    size: A4 landscape;
+    margin: 10mm;
+}
+
+@media print {
+    // The screen is one page that scrolls inside. Paper is as long as it needs.
+    :has(.o_pan_gantt_grid),
+    .o_pan_gantt_scroller {
+        display: block !important;
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        page: pan_gantt; // from the top on: another kind of page before it would come out empty
+    }
+
+    // The title says what it is.
+    .o_action:has(.o_pan_gantt_grid) .o_control_panel {
+        display: none !important;
+    }
+
+    .o_pan_gantt {
+        print-color-adjust: exact;
+
+        .alert {
+            border: 0;
+        }
+    }
+
+    .o_pan_gantt_scroller {
+        --o-pan-gantt-label: 180px;
+    }
+
+    // A table, because the head of a table comes back on every page.
+    .o_pan_gantt_grid {
+        display: table;
+        table-layout: fixed;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .o_pan_gantt_head {
+        display: table-header-group;
+        position: static;
+        break-inside: avoid;
+    }
+
+    .o_pan_gantt_head_line {
+        border-bottom: 1px solid $border-color;
+    }
+
+    .o_pan_gantt_body {
+        height: auto !important;
+        contain: none;
+    }
+
+    .o_pan_gantt_row {
+        position: relative;
+        top: auto !important;
+        break-inside: avoid;
+    }
+
+    .o_pan_gantt_row_group {
+        break-after: avoid;
+    }
+
+    .o_pan_gantt_corner,
+    .o_pan_gantt_label,
+    .o_pan_gantt_foot {
+        position: static;
+    }
+
+    // A row that goes to the next page moves all below it, and a line stays where it was. Pictures are not there yet.
+    .o_pan_gantt_links,
+    .o_pan_gantt_tools,
+    .o_pan_gantt_handle,
+    .o_pan_gantt_image {
+        display: none !important;
+    }
+}

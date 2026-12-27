@@ -8,6 +8,7 @@ from . import repeat
 from . import sending
 from . import timeline
 from . import shift
+from . import shift_template
 from . import shift_sent
 from . import shift_conflict
 from . import shift_repeat
@@ -16,5 +17,7 @@ from . import shift_send
 from . import shift_auto_plan
 from . import schedule
 from . import planner
+from . import token
+from . import feed
 from . import link
 from . import ir_ui_menu

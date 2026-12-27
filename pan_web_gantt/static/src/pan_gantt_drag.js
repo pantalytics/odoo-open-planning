@@ -3,6 +3,7 @@
 import { onMounted, onWillUnmount } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { localization } from "@web/core/l10n/localization";
+import { BAR_HEIGHT } from "./pan_gantt_data";
 import { getExtent, shift, snap, toMoment, toPosition } from "./pan_gantt_scales";
 
 const DISTANCE = 4; // pixels a mouse moves before a click becomes a drag
@@ -13,14 +14,15 @@ const EDGE = 36; // pixels from the border where the view scrolls along
 /**
  * Drag with a mouse, a pen or a finger: a bar to another time or row, one of its ends, or an empty part of a row to
  * make something there. The bar itself stays where it is until the drop; a ghost shows what the drop will do.
- * A drop outside the timeline does nothing, as Escape.
+ * A drop outside the timeline does nothing, as Escape. From the dot of a bar the drag goes to another bar.
  *
  * @param {Object} params
  * @param {Object} params.scrollerRef the element that scrolls
  * @param {Object} params.bodyRef the element the rows are in
  * @param {() => Object} params.getModel
  * @param {(key: string) => Object} params.getBar
- * @param {(drop: Object) => void} params.onDrop {mode, bar, row, start, stop, isCopy}
+ * @param {(drop: Object) => void} params.onDrop {mode, bar, row, start, stop, isCopy}, {mode: "link", bar, other} or
+ * {mode: "select", rows, span}: the first and the last row, and the positions between which was dragged
  */
 export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop }) {
     let drag = null;
@@ -36,7 +38,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
         const position = (fromLeft / rect.width) * model.columns.length;
         const top = y - bodyRef.el.getBoundingClientRect().top;
         const row = model.rows.find((other) => top < other.top + other.height) || model.rows.at(-1);
-        return { position, row };
+        return { position, row, y: top };
     };
 
     /** Whether the pointer is over the part of the timeline that is on the screen; to move a bar, over its rows. */
@@ -56,12 +58,15 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
     /** The times and the row a drop here gives. */
     const target = (x, y) => {
         const model = getModel();
-        const { columns, scale } = model;
+        const { columns, grid } = model;
         const { position, row } = locate(x, y);
         const { mode, bar } = drag;
+        const [a, b] = [drag.position, position].sort((one, other) => one - other);
+        if (mode === "select") {
+            return { rows: [drag.row, row], span: [Math.max(0, a), Math.min(columns.length, b)] };
+        }
         if (mode === "create") {
-            const [a, b] = [drag.position, position].sort((one, other) => one - other);
-            if (scale === "day") {
+            if (grid === "day") {
                 const [first, last] = [Math.floor(a * 4) / 4, Math.ceil(b * 4) / 4];
                 return { row: drag.row, start: toMoment(columns, first), stop: toMoment(columns, last) };
             }
@@ -69,7 +74,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             return { row: drag.row, start, stop };
         }
         const { record } = bar;
-        const step = snap(scale, columns, position - drag.position, mode !== "move");
+        const step = snap(grid, columns, position - drag.position, mode !== "move");
         if (mode === "move") {
             const canDrop = !row.isGroup && model.canDropOn(bar.row, row);
             const { start } = record;
@@ -85,15 +90,54 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
         return { row: bar.row, start: record.start, stop: stop > record.start ? stop : record.stop };
     };
 
+    /** A line from the dot to the pointer, and the bar a drop would link. */
+    const drawThread = () => {
+        const { bar, ghost, x, y, over } = drag;
+        const box = ghost.parentElement.getBoundingClientRect();
+        const isRtl = localization.direction === "rtl";
+        const right = (bar.right / getModel().columns.length) * box.width;
+        const fromX = isRtl ? box.width - right : right;
+        const fromY = bar.row.top + bar.row.barTop + bar.lane * BAR_HEIGHT + BAR_HEIGHT / 2;
+        const [toX, toY] = [x - box.left, y - box.top];
+        Object.assign(ghost.style, {
+            left: `${fromX}px`,
+            top: `${fromY}px`,
+            width: `${Math.hypot(toX - fromX, toY - fromY)}px`,
+            transform: `rotate(${Math.atan2(toY - fromY, toX - fromX)}rad)`,
+        });
+        const element = over?.closest?.(".o_pan_gantt_bar");
+        const other = element && getBar(element.dataset.key);
+        const isTarget = Boolean(other && getModel().canLink(bar.record, other.record));
+        if (drag.element !== element) {
+            drag.element?.classList.remove("o_pan_gantt_bar_target");
+            drag.element = element;
+        }
+        element?.classList.toggle("o_pan_gantt_bar_target", isTarget);
+        drag.target = { other: isTarget ? other : null };
+    };
+
     const draw = () => {
         const model = getModel();
         drag.isInside = isInside(drag.x, drag.y);
+        if (drag.mode === "link") {
+            return drawThread();
+        }
         drag.ghost.classList.toggle("d-none", !drag.isInside);
-        const { row, start, stop } = (drag.target = target(drag.x, drag.y));
         const count = model.columns.length;
+        const { row, start, stop, rows, span } = (drag.target = target(drag.x, drag.y));
+        if (rows) {
+            const [first, last] = rows.toSorted((one, other) => one.top - other.top);
+            Object.assign(drag.ghost.style, {
+                insetInlineStart: `${(span[0] / count) * 100}%`,
+                width: `${((span[1] - span[0]) / count) * 100}%`,
+                top: `${first.top}px`,
+                height: `${last.top + last.height - first.top}px`,
+            });
+            return;
+        }
         let [left, right] = [toPosition(model.columns, start), toPosition(model.columns, stop)];
-        if (model.scale !== "day") {
-            [left, right] = getExtent(model.scale, model.columns, start, stop);
+        if (model.grid !== "day") {
+            [left, right] = getExtent(model.grid, model.columns, start, stop);
         }
         Object.assign(drag.ghost.style, {
             insetInlineStart: `${(left / count) * 100}%`,
@@ -126,12 +170,15 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
         const model = getModel();
         drag.isActive = true;
         const ghost = document.createElement("div");
-        ghost.className = "o_pan_gantt_ghost";
-        ghost.appendChild(document.createElement("span"));
+        const isLink = drag.mode === "link";
+        ghost.className = isLink ? "o_pan_gantt_thread" : "o_pan_gantt_ghost";
+        if (!isLink && drag.mode !== "select") {
+            ghost.appendChild(document.createElement("span"));
+        }
         drag.ghost = ghost;
-        bodyRef.el.querySelector(".o_pan_gantt_ghosts").appendChild(ghost);
+        bodyRef.el.querySelector(".o_pan_gantt_ghosts:not(.o_pan_gantt_mark_lines)").appendChild(ghost);
         scrollerRef.el.classList.add("o_pan_gantt_dragging");
-        if (drag.bar) {
+        if (drag.bar && !isLink) {
             drag.element = scrollerRef.el.querySelector(`[data-key="${CSS.escape(drag.bar.key)}"]`);
             drag.element?.classList.add("o_pan_gantt_bar_dragged");
         }
@@ -144,7 +191,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
         browser.clearTimeout(timer);
         browser.cancelAnimationFrame(frame);
         drag?.ghost?.remove();
-        drag?.element?.classList.remove("o_pan_gantt_bar_dragged");
+        drag?.element?.classList.remove("o_pan_gantt_bar_dragged", "o_pan_gantt_bar_target");
         scrollerRef.el?.classList.remove("o_pan_gantt_dragging");
         getModel().dragging = false;
         drag = null;
@@ -158,7 +205,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             if (ev.pointerId !== drag.pointerId) {
                 return;
             }
-            Object.assign(drag, { x: ev.clientX, y: ev.clientY, isCopy: ev.ctrlKey || ev.metaKey });
+            Object.assign(drag, { x: ev.clientX, y: ev.clientY, isCopy: ev.ctrlKey || ev.metaKey, over: ev.target });
             if (drag.isActive) {
                 ev.preventDefault();
                 return draw();
@@ -179,7 +226,7 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             const { isActive, mode, bar, isCopy } = drag;
             if (isActive) {
                 ev.preventDefault();
-                Object.assign(drag, { x: ev.clientX, y: ev.clientY });
+                Object.assign(drag, { x: ev.clientX, y: ev.clientY, over: ev.target });
                 draw();
                 const { isInside } = drag;
                 const drop = { ...drag.target, mode, bar, isCopy: mode === "move" && isCopy };
@@ -213,17 +260,25 @@ export function usePanGanttDrag({ scrollerRef, bodyRef, getModel, getBar, onDrop
             return;
         }
         const model = getModel();
+        const dot = ev.target.closest(".o_pan_gantt_dot");
         const element = ev.target.closest(".o_pan_gantt_bar");
         let mode = "create";
         let bar = null;
-        if (element) {
+        if (dot) {
+            mode = "link";
+            bar = getBar(dot.dataset.key);
+        } else if (element) {
             bar = getBar(element.dataset.key);
             if (!bar || !model.canMove(bar.record)) {
                 return;
             }
             const handle = ev.target.closest(".o_pan_gantt_handle");
             mode = handle ? handle.dataset.side : "move";
-        } else if (!ev.target.closest(".o_pan_gantt_cells") || !model.canFill) {
+        } else if (!ev.target.closest(".o_pan_gantt_cells")) {
+            return;
+        } else if (model.canSelect && ev.pointerType !== "touch" && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) {
+            mode = "select";
+        } else if (!model.canFill) {
             return;
         }
         const { position, row } = locate(ev.clientX, ev.clientY);

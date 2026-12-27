@@ -1,13 +1,13 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { Component, status, useRef, useState } from "@odoo/owl";
+import { Component, onWillUnmount, reactive, status, useRef, useState } from "@odoo/owl";
 import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
 import { Dialog } from "@web/core/dialog/dialog";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
-import { getLocalYearAndWeek } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
 import { usePopover } from "@web/core/popover/popover_hook";
 import { evaluateExpr } from "@web/core/py_js/py";
@@ -15,6 +15,7 @@ import { useBus, useOwnedDialogs, useService } from "@web/core/utils/hooks";
 import { useModel } from "@web/model/model";
 import { useSetupAction } from "@web/search/action_hook";
 import { CogMenu } from "@web/search/cog_menu/cog_menu";
+import { QUARTERS } from "@web/search/utils/dates";
 import { Layout } from "@web/search/layout";
 import { SearchBar } from "@web/search/search_bar/search_bar";
 import { useSearchBarToggler } from "@web/search/search_bar/search_bar_toggler";
@@ -22,10 +23,20 @@ import { standardViewProps } from "@web/views/standard_view_props";
 import { ViewScaleSelector } from "@web/views/view_components/view_scale_selector";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
+import { PanGanttSelection } from "./pan_gantt_selection";
+import { countDays, weekNumber } from "./pan_gantt_scales";
 
 const { DateTime } = luxon;
 
-const SCALE_LABELS = { day: _t("Day"), week: _t("Week"), month: _t("Month"), year: _t("Year") };
+const OFFER_DELAY = 15000; // milliseconds a question stays: longer than something to read only
+const SCALE_LABELS = {
+    day: _t("Day"),
+    week: _t("Week"),
+    month: _t("Month"),
+    quarter: _t("Quarter"),
+    year: _t("Year"),
+    period: _t("Custom Range"),
+};
 
 /** Puts the options of a selection field to the user, such as: only this one, or the later ones too. */
 export class PanGanttAskDialog extends Component {
@@ -43,9 +54,58 @@ export class PanGanttAskDialog extends Component {
     }
 }
 
+/** From which day to which: the scale period. */
+export class PanGanttRangeDialog extends Component {
+    static template = "pan_web_gantt.RangeDialog";
+    static components = { DateTimeInput, Dialog };
+    static props = { close: Function, range: Array, onChoose: Function };
+
+    setup() {
+        const [from, to] = this.props.range;
+        this.state = useState({ from, to });
+    }
+
+    /** Two years at most: more columns than that nobody reads. */
+    get last() {
+        return this.state.from ? this.state.from.plus({ years: 2 }) : undefined;
+    }
+
+    get isValid() {
+        const { from, to } = this.state;
+        return Boolean(from && to && from <= to && to <= this.last);
+    }
+
+    choose() {
+        this.props.onChoose([this.state.from, this.state.to]);
+        this.props.close();
+    }
+}
+
+/** Where to cut a record in two, for who has no mouse. */
+export class PanGanttSplitDialog extends Component {
+    static template = "pan_web_gantt.SplitDialog";
+    static components = { DateTimeInput, Dialog };
+    static props = {
+        close: Function,
+        type: { validate: (type) => ["date", "datetime"].includes(type) },
+        at: Object,
+        canCut: Function,
+        onSplit: Function,
+    };
+
+    setup() {
+        this.state = useState({ at: this.props.at });
+    }
+
+    split() {
+        this.props.onSplit(this.state.at);
+        this.props.close();
+    }
+}
+
 export class PanGanttController extends Component {
     static template = "pan_web_gantt.Controller";
-    static components = { CogMenu, Dropdown, DropdownItem, Layout, SearchBar, ViewScaleSelector };
+    static components = { CogMenu, Dropdown, DropdownItem, Layout, PanGanttSelection, SearchBar, ViewScaleSelector };
     static props = {
         ...standardViewProps,
         archInfo: Object,
@@ -68,10 +128,24 @@ export class PanGanttController extends Component {
             state: this.props.state,
         });
         useBus(this.model.bus, "update", () => this.render(true));
+        const { dateStart, dateStop, multiCreateView } = this.props.archInfo;
+        this.selection = reactive({
+            visible: false,
+            nbSelected: 0,
+            multiCreateView: multiCreateView || "",
+            showMultiCreateTimeRange: [dateStart, dateStop].every((name) => this.props.fields[name].type === "datetime"),
+            resModel: this.props.resModel,
+            context: this.props.context,
+            onAdd: (values) => this.model.createSelected(values),
+            onDelete: () => this.removeSelected(),
+            onCancel: () => this.model.select(),
+        });
+        useBus(this.model.bus, "select", () => this.onSelect());
         useSetupAction({ rootRef: useRef("root"), getLocalState: () => this.model.exportedState });
         this.searchBarToggler = useSearchBarToggler();
         this.titleRef = useRef("title");
         this.picker = usePopover(DateTimePickerPopover, { position: "bottom-start" });
+        onWillUnmount(() => this.closeOffer?.());
         useHotkey("alt+shift+arrowleft", () => this.move(-1), { allowRepeat: true });
         useHotkey("alt+shift+arrowright", () => this.move(1), { allowRepeat: true });
     }
@@ -84,13 +158,18 @@ export class PanGanttController extends Component {
             onChange: this.change.bind(this),
             onCopy: this.copy.bind(this),
             onDelete: this.remove.bind(this),
+            onDeleteSelected: this.removeSelected.bind(this),
+            onSplit: this.split.bind(this),
+            onLink: (first, second) => this.link(first, second, true),
+            onUnlink: (first, second) => this.link(first, second, false),
         };
     }
 
     // ---------------------------------------------------------------------------------------------- period
 
     get scales() {
-        return Object.fromEntries(this.model.meta.scales.map((scale) => [scale, { description: SCALE_LABELS[scale] }]));
+        const labels = this.ui.isSmall ? { ...SCALE_LABELS, period: _t("Custom") } : SCALE_LABELS;
+        return Object.fromEntries(this.model.meta.scales.map((scale) => [scale, { description: labels[scale] }]));
     }
 
     get title() {
@@ -103,6 +182,22 @@ export class PanGanttController extends Component {
         }
         if (scale === "year") {
             return start.toFormat("y");
+        }
+        if (scale === "quarter") {
+            // The weeks on the screen start and end outside it.
+            const { quarter, year } = this.model.date;
+            return `${QUARTERS[quarter].description} ${year}`;
+        }
+        if (scale === "period") {
+            if (this.ui.isSmall) {
+                return [start, last].map((date) => date.toLocaleString({ day: "numeric", month: "numeric" })).join(" - ");
+            }
+            const day = { day: "numeric", month: "short" };
+            const end = last.toLocaleString({ ...day, year: "numeric" });
+            if (start.hasSame(last, "day")) {
+                return end;
+            }
+            return `${start.toLocaleString(start.year === last.year ? day : { ...day, year: "numeric" })} - ${end}`;
         }
         const month = this.ui.isSmall ? "LLL" : "LLLL";
         if (start.hasSame(last, "month")) {
@@ -118,24 +213,54 @@ export class PanGanttController extends Component {
         if (this.model.scale !== "week") {
             return null;
         }
-        const { start } = this.model.period;
-        return start.weekday === 1 ? start.weekNumber : getLocalYearAndWeek(start).week;
+        return weekNumber(this.model.period.start);
     }
 
     move(step) {
-        const { date, scale } = this.model;
+        const { date, scale, range, period } = this.model;
+        if (scale === "period") {
+            const days = step * countDays(period.start, period.stop);
+            return this.loadRange(range.map((day) => day.plus({ days })));
+        }
         return this.model.load({ date: date.plus({ [`${scale}s`]: step }) });
     }
 
+    /** Any other scale opens where the period starts, or today when that is in it. */
+    loadRange([from, to]) {
+        const now = DateTime.local();
+        const date = now >= from.startOf("day") && now <= to.endOf("day") ? now : from;
+        return this.model.load({ scale: "period", range: [from, to], date });
+    }
+
     today() {
+        const { period, scale } = this.model;
+        if (scale === "period") {
+            const from = DateTime.local().startOf("day");
+            return this.loadRange([from, from.plus({ days: countDays(period.start, period.stop) - 1 })]);
+        }
         return this.model.load({ date: DateTime.local() });
     }
 
     setScale(scale) {
+        if (scale === "period") {
+            return this.pickRange();
+        }
         return this.model.load({ scale });
     }
 
+    /** Starts with the days on the screen. */
+    pickRange() {
+        const { period } = this.model;
+        this.addDialog(PanGanttRangeDialog, {
+            range: [period.start, period.stop.minus({ days: 1 })],
+            onChoose: (range) => this.loadRange(range),
+        });
+    }
+
     pickDate() {
+        if (this.model.scale === "period") {
+            return this.pickRange();
+        }
         this.picker.open(this.titleRef.el, {
             pickerProps: {
                 type: "date",
@@ -178,7 +303,7 @@ export class PanGanttController extends Component {
             context: model.newContext(row),
             multiSelect: false,
             noCreate: !model.meta.canCreate,
-            onSelected: ([id]) => model.plan(id, row, start, stop),
+            onSelected: async ([id]) => this.offer(id, await model.plan(id, row, start, stop)),
             onCreateEdit: () => this.create(row, start, stop),
         });
     }
@@ -211,10 +336,37 @@ export class PanGanttController extends Component {
         const values = model.changes(record, drop);
         const extra = Object.keys(values).length && (await this.ask(record, _t("Change")));
         if (extra) {
-            return model.save(record, values, extra);
+            this.closeOffer?.();
+            return this.offer(record.id, await model.save(record, values, extra));
         }
         model.putBack(record);
         return model.load();
+    }
+
+    async link(first, second, on) {
+        this.closeOffer?.();
+        return this.offer(second.id, await this.model.link(first, second, on));
+    }
+
+    /** What the server thinks may have to follow a change, once, in a notification. Nothing moves without a click. */
+    offer(id, answer) {
+        if (!answer?.method || status(this) === "destroyed") {
+            return;
+        }
+        this.closeOffer?.();
+        this.closeOffer = this.notification.add(answer.message, {
+            type: "warning",
+            autocloseDelay: OFFER_DELAY,
+            buttons: [
+                {
+                    name: answer.button || _t("Move Along"),
+                    onClick: () => {
+                        this.closeOffer();
+                        return this.model.follow({ ids: [id], ...answer });
+                    },
+                },
+            ],
+        });
     }
 
     async copy(record, drop) {
@@ -226,11 +378,28 @@ export class PanGanttController extends Component {
         return this.model.copy(record, values);
     }
 
+    /** Cuts a record in two: at this moment, or without one asks where. */
+    split(record, at) {
+        const { model } = this;
+        if (at !== undefined) {
+            return model.split(record, at);
+        }
+        const middle = (record.start + record.stop) / 2;
+        const byDay = model.grid !== "day" && model.cutAt(record, middle, true) !== null;
+        const { dateStart, dateStop, fields } = model.meta;
+        this.addDialog(PanGanttSplitDialog, {
+            type: [dateStart, dateStop].some((name) => fields[name].type === "date") ? "date" : "datetime",
+            at: DateTime.fromMillis(model.cutAt(record, middle, byDay)),
+            canCut: (date) => Boolean(date && date.toMillis() > record.start && date.toMillis() < record.stop),
+            onSplit: (date) => model.split(record, date.toMillis()),
+        });
+    }
+
     async remove(record) {
         const { ask } = this.model.meta;
         if (this.mustAsk(record)) {
             const extra = await this.ask(record, _t("Delete"));
-            return extra && this.model.remove(record, { [ask]: extra[ask] });
+            return extra && this.model.remove([record.id], { [ask]: extra[ask] });
         }
         return new Promise((resolve) => {
             this.addDialog(
@@ -239,13 +408,59 @@ export class PanGanttController extends Component {
                     title: _t("Bye-bye, record!"),
                     body: deleteConfirmationMessage,
                     confirmLabel: _t("Delete"),
-                    confirm: () => this.model.remove(record),
+                    confirm: () => this.model.remove([record.id]),
                     cancelLabel: _t("No, keep it"),
                     cancel: () => {},
                 },
                 { onClose: resolve }
             );
         });
+    }
+
+    /** The records that are selected, of which some may be fixed. */
+    async removeSelected() {
+        const { model } = this;
+        const records = model.selectedRecords;
+        const free = records.filter((record) => model.canRemove(record));
+        const ids = free.map(({ id }) => id);
+        const asked = free.find((record) => this.mustAsk(record));
+        if (asked) {
+            const extra = await this.ask(asked, _t("Delete"));
+            return extra && model.remove(ids, extra);
+        }
+        const numbers = { count: free.length, total: records.length };
+        this.addDialog(ConfirmationDialog, {
+            title: _t("Delete"),
+            body:
+                free.length === records.length
+                    ? _t("Are you sure you want to delete these %(count)s records?", numbers)
+                    : _t("Are you sure you want to delete %(count)s of the %(total)s records? The others cannot be deleted.", numbers),
+            confirmLabel: _t("Delete"),
+            confirm: () => model.remove(ids),
+            cancel: () => {},
+        });
+    }
+
+    onSelect() {
+        const { ids, cells } = this.model.selection;
+        this.selection.visible = Boolean(ids.size || cells.size);
+        this.selection.nbSelected = ids.size;
+        this.render();
+    }
+
+    get selectionProps() {
+        const { model, selection } = this;
+        const { ids, cells } = model.selection;
+        const { dayStart, dayStop } = model.meta;
+        return {
+            reactive: selection,
+            count: ids.size || cells.size,
+            newCount: cells.size,
+            canDelete: selection.visible && model.selectedRecords.some((record) => model.canRemove(record)),
+            times: [dayStart, dayStop],
+            buttons: ids.size ? this.selectionButtons : [],
+            onButton: (button) => this.onButton(button, [...ids]),
+        };
     }
 
     mustAsk(record) {
@@ -271,28 +486,41 @@ export class PanGanttController extends Component {
     // --------------------------------------------------------------------------------------------- buttons
 
     get buttons() {
+        return this.visibleButtons.filter(({ ofSelection }) => !ofSelection);
+    }
+
+    get selectionButtons() {
+        return this.visibleButtons.filter(({ ofSelection }) => ofSelection);
+    }
+
+    get visibleButtons() {
         const context = { ...this.model.buttonContext };
         return this.props.archInfo.buttons.filter(
             ({ invisible }) => !invisible || !evaluateExpr(invisible, { context, ...context })
         );
     }
 
-    async onButton({ clickParams }) {
+    async onButton({ clickParams }, resIds = []) {
         if (this.isBusy) {
             return;
         }
         this.isBusy = true;
+        let isClosed = false;
         try {
             await this.action.doActionButton({
                 ...clickParams,
                 resModel: this.props.resModel,
-                resIds: [],
+                resIds,
                 context: this.model.buttonContext,
                 buttonContext: {},
-                onClose: () => this.model.load(),
+                // What an action or a wizard closes with: {infos: {pan_gantt_highlight: ids}}.
+                onClose: (infos) => {
+                    isClosed = true;
+                    return this.model.load({ highlight: infos?.pan_gantt_highlight });
+                },
             });
-            // One that opened no dialog is never closed, and may have changed the records.
-            if (status(this) !== "destroyed") {
+            // One that opened no dialog and closed nothing may have changed the records too.
+            if (!isClosed && status(this) !== "destroyed") {
                 await this.model.load();
             }
         } finally {

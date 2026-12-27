@@ -11,6 +11,7 @@
     "depends": ["pan_planning", "sale"],
     "data": [
         "views/product_views.xml",
+        "views/role_views.xml",
         "views/shift_views.xml",
         "views/sale_order_views.xml",
     ],

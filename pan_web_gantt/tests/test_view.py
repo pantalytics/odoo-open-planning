@@ -92,6 +92,27 @@ class TestView(TransactionCase):
                 [], ["name"], "lastcall", "nextcall", [], {}
             )
 
+    def test_the_scales_there_are(self):
+        self.view(
+            f'{DATES} default_group_by="user_id" default_scale="quarter"'
+            ' scales="day,week,month,quarter,year,period"'
+        )
+
+    def test_a_line_to_write_needs_one_to_show(self):
+        view = {"name": "gantt", "model": "res.partner", "type": "pan_gantt"}
+        arch = (
+            '<pan_gantt date_start="create_date" date_stop="write_date"'
+            ' default_group_by="user_id" edit_depends="parent_id"%s/>'
+        )
+        self.env["ir.ui.view"].create(
+            {**view, "arch": arch % ' depends_on="parent_id"'}
+        )
+        with (
+            mute_logger("odoo.addons.base.models.ir_ui_view"),
+            self.assertRaisesRegex(ValidationError, "needs the attribute depends_on"),
+        ):
+            self.env["ir.ui.view"].create({**view, "arch": arch % ""})
+
     def test_says_what_is_wrong(self):
         self.assertRefused("needs the attribute default_group_by", DATES)
         self.assertRefused(
@@ -106,8 +127,12 @@ class TestView(TransactionCase):
             "cannot be used here", f'{DATES} default_group_by="user_id" color="name"'
         )
         self.assertRefused(
-            "day, week, month and year",
+            "day, week, month, quarter, year and period",
             f'{DATES} default_group_by="user_id" scales="day,decade"',
+        )
+        self.assertRefused(
+            "opens with one of the first five",
+            f'{DATES} default_group_by="user_id" default_scale="period"',
         )
         self.assertRefused(
             "from 1, Monday, to 7, Sunday",
@@ -119,6 +144,10 @@ class TestView(TransactionCase):
         self.assertRefused(
             "does not lead to records of the same model",
             f'{DATES} default_group_by="user_id" depends_on="user_id"',
+        )
+        self.assertRefused(
+            "edit_depends: the field user_id does not lead to records of the same",
+            f'{DATES} default_group_by="user_id" edit_depends="user_id"',
         )
         self.assertRefused(
             "swap: the field user_id is not a many2many",

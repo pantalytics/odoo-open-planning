@@ -6,7 +6,7 @@ one expectation somebody can check. `must`: a user leaves over it. The last colu
 - `todo`: not run yet
 - `unit`: an Odoo test; `js`: a JavaScript unit test; `http`: an Odoo test over HTTP or RPC
 - `both`: an Odoo test with two transactions at the same moment
-- `E01`: the check with that number in a browser, up to E29 and E42, E43 in tools/e2e/run.cjs, from E30 to E41 in tools/e2e/timelines.cjs
+- `E01`: the check with that number in a browser, up to E29, E42, E43 and from E60 in tools/e2e/run.cjs, E30 to E41 in tools/e2e/timelines.cjs
 - `hand`: run once on a lab database, not kept as a script
 - `✗`: does not do what is expected, with the reason
 
@@ -40,7 +40,13 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | P22 | Planner | Moves a shift while the network is gone | Back where it was | must | E23, js |
 | P23 | Planner | Types in the field for a template | Finds it by time or role | must | unit |
 | P24 | Planner | Adds a person from Planning | Made in Employees; machines have a list of their own | | unit |
-| P20 | Planner | Prints the week | One page to hang on the wall | | todo |
+| P20 | Planner | Prints the week | One page to hang on the wall for 15 people, more pages each with the days on top; what is on the screen, drafts marked | | unit; hand: 22 rows on one page, 100 people on 13 |
+| P27 | Planner | Presses a template on the form | Times, role and project are filled in; only those of the role are there | | unit, hand |
+| P28 | Administrator | Ticks Save as Template | One template of these times and role, or the one that is there already | | unit |
+| P29 | Planner | Chooses days in the calendar and a template | A draft on every day, by the clock of the person, also over the clock change | | js, unit, hand |
+| P30 | Planner | Plans somebody with flexible hours or without a calendar | Hours are the length of the shift, nothing is outside working hours; hours of the contract on the row | | unit |
+| P31 | Planner | Splits a published shift, or one of a repeat | Two parts with their own hours; the employee sees the whole until Publish, the repeat goes on | | unit, http; hand with the key S |
+| P32 | Planner | Copies last week | The copies stand out, the rest is lighter | | unit, hand |
 | P26 | Planner | Drags a shift that somebody else changed meanwhile | Refused, and the timeline shows it as it is now | must | E28, js, unit, both |
 
 ## Auto Plan
@@ -135,7 +141,16 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | M09 | Employee | Looks for colleagues | Not there, unless the company opens it | must | E18, unit |
 | M10 | No login | Opens their link | Their published shifts, nothing else | must | E19, http |
 | M11 | Stranger | Opens an ended, withdrawn or guessed link | Not found | must | E19, http |
-| M12 | Employee | Puts the schedule in their own calendar app | Follows changes | | ✗: not built |
+| M12 | Employee | Puts the schedule in their own calendar app | Follows changes once they are published | | E60, http; not in Google, Outlook or Apple themselves |
+| M15 | Employee | Renews or withdraws the address, or leaves; the company turns it off | The address is not there any more | must | http, unit |
+| M16 | Planner, colleague | Looks for somebody's calendar address | Not there, over RPC and in the log neither | must | http, unit |
+| M17 | No login | Takes, asks to swap, keeps, gives back on the page of their link, on a phone and without JavaScript | As with a login; the planner is told | must | E61, http, unit |
+| M18 | No login | Does so where the company only shows schedules | No buttons, and refused | must | http |
+| M19 | Mail scanner | Opens every address in a mail and on the page | Nothing changes | must | http |
+| M20 | Stranger | Sends the form with a guessed, ended or withdrawn link, or without its token | Refused | must | http |
+| M21 | Two people | Take one shift at once, one with a link and one with a login | One gets it | must | both |
+| M22 | Planner | Opens somebody's link while logged in, to try it | Reads it, can do nothing in their name | must | http |
+| M23 | No login | Gets the mail of Publish | With their link; the same one in the next mail | must | unit |
 | M13 | Portal user | Opens Planning | Nothing there | must | http |
 | M14 | Employee | Opens My Schedule on a desk, with shifts from next week on | Their coming shifts | must | E29 |
 
@@ -150,6 +165,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | S05 | Employee | Takes, swaps or keeps in another's name | Refused | must | http |
 | S08 | Employee | Reads or searches the shift itself, or what was sent | Refused | must | http |
 | S06 | Planner | Works in another company | Refused | must | unit |
+| S09 | Employee | Reads templates, prints the week, also by its address | Refused | must | http |
 | S07 | Planner | Changes roles or templates | Refused; that is the manager's | | unit |
 
 ## Around it
@@ -160,12 +176,15 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | A02 | Manager | Compares planned with contract hours | Per person and week, by their own clock | | unit |
 | A03 | Anybody | Opens every screen | No error in the browser | must | E14 |
 | A04 | Planner | Works from right to left, or in the dark theme | Reads well | | todo |
-| A05 | Blind user | Uses the timeline with a screen reader | Can read and move shifts | | todo; names, roles and keys are there |
+| A05 | Blind user | Uses the timeline with a screen reader | Can read and move shifts | | todo; names, roles, keys and what is said after a move are there (unit), no screen reader ran |
 | A07 | Planner | Plans a shift on a task | Hours on the task and the project, next to the worked ones in a report; the employee sees both names | | E26, unit |
 | A08 | Planner | Opens To Plan | Services of confirmed orders until all their hours are planned; planned hours on the order | | E25, unit |
 | A06 | Admin | Moves an Enterprise database here | Nothing lost | must | todo: Migrate's part |
 | A09 | Planner | Presses Plan in To Plan | On the delivery date, else the next working day, for the hours to plan | | E25, unit |
 | A10 | Planner | Has shifts for an order that is cancelled | Is told; they stay until somebody removes them | must | unit |
+| A12 | Planner | Opens By Project or By Sales Order | A row for every open project, for every order with something to plan | | unit, hand |
+| A13 | Who approves timesheets | Looks at a shift that started | Worked against planned hours in the bar; other planners see nothing of it | | unit, hand |
+| A14 | Administrator | Sets the services of a role | The same as on the product, without a right on products | | unit |
 | A11 | Planner | Moves a task to another project | Its shifts go along | | unit |
 
 ## Tasks on a timeline
@@ -175,7 +194,7 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | T01 | Project manager | Looks for the timeline of a project | With the other views, tasks per person, hours against the week | must | E30, unit |
 | T02 | Project manager | Clicks an empty spot of somebody | The tasks without a time, and the chosen one is planned there | must | E31, unit, js |
 | T03 | Project manager | Plans a task before its deadline, or after it | The deadline stays, or moves along | must | unit |
-| T04 | Project manager | Drags a task that others wait for | Only that one moves; the other says what is wrong, with a red line | must | E32, unit, js |
+| T04 | Project manager | Drags a task that others wait for | Only that one moves; the other says what is wrong, with a red line, and there is one question: Move Along | must | E32, unit, js |
 | T05 | Project manager | Drags a task of two people from one to a third | The other one keeps it | must | E33, js |
 | T06 | Two people | Drag or plan the same task | The second is refused and sees it as it is now | must | E34, unit |
 | T07 | Project user | Fills in Planned Start on the form | On the timeline, the list and the calendar; not after the deadline | must | E35, unit, js |
@@ -192,6 +211,13 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | T20 | Project manager | Chooses a task of 16 hours for an empty spot | As many working days as that person needs, without their days off; one day without hours | must | E41, unit |
 | T21 | Project manager | Does the same over the change of the clock | 9:00 and 17:00 stay so | must | unit |
 | T18 | Project manager | Wants a task off the plan | Cannot delete the task by mistake: the timeline has no Delete | must | unit |
+| T22 | Project manager | Says Move Along | What waits moves, and what waits for that: no further than needed, over days off, as many working hours long, with its deadline; two people start together | must | hand 1440, unit |
+| T23 | Two people | Say Move Along, or drag one of those tasks, at once | One wins, the other is refused; nothing is written over | must | unit, in two transactions |
+| T24 | Project user | Moves along what they may not change, or what has work orders | It stays, and the question says so; the name of a hidden task is not told | must | unit; the work orders by a stand-in |
+| T25 | Project manager | Draws a line from one task to another, or in a circle | The second waits for the first; the circle is refused in Odoo's words; not where Task Dependencies are off | must | hand 1440, unit, js |
+| T26 | Project manager | Looks at a project with an end date | Project Deadline as a flag, apart from the milestones, red when it is late | | hand 1440 and 390, unit |
+| T27 | Project manager | Opens Projects on the timeline | Per manager, from start to end date, with progress, late in red and milestones on the row; Templates shows templates | must | hand 1440 and 390, unit, js |
+| T28 | Project user | Drags a project | Cannot: only who may change projects, and not over somebody else's change | must | unit |
 | T15 | Planner | Has a task with work orders of Field Service | Starts with the first of them, and is moved there | must | hand, with fieldservice_project 19.0.1.0.0.9 |
 
 ## Work orders and orders on a timeline
@@ -223,6 +249,54 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | V06 | Employee | Is away from Friday to Monday over the change of the clock | The bar and the grey days are whole days, in March and in October | must | unit |
 | V04 | Other company, portal | Asks for it | Nothing, or refused | must | unit |
 
+## Attendances on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| H01 | Officer | Opens Attendances > Overview, and the timeline there | A row for everybody they handle, worked hours against the working hours, time off grey | must | hand, 1440 and 390 wide; unit |
+| H02 | Officer | Looks who is there now | Their bar runs on to now | must | hand, unit |
+| H03 | Officer | Looks for errors | Longer than 16 hours, or no check-out for a day: red | must | hand, unit |
+| H04 | Officer | Drags an attendance, or makes one by dragging | Check In and Check Out follow, worked hours by Odoo. Over another one: Odoo refuses | must | hand, unit |
+| H05 | Officer | Drags somebody who is still there | Only the check-in changes; nobody is checked out | must | unit |
+| H06 | Officer | Drags one that was checked out meanwhile | Refused | must | unit |
+| H07 | Officer | Drags one of a person they do not approve; an employee their own | Refused | must | http, unit |
+| H08 | Employee | Asks the timeline for more | Only their own attendances, no rows | must | http, unit |
+| H09 | Officer | Opens a month of 5,000 attendances | Within two seconds | | hand: 127 people, 1.5 to 1.9 s from the click to the bars, of which the server 1.8 s in a shell. 4 shared CPUs at load 6 |
+
+## Planned against attended
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| B01 | Planner | Opens Reporting > Planned and Attended Hours | Per person and week, with the difference | must | hand, 1440 and 390 wide; unit |
+| B02 | Planner | Asks who was planned and not there, or there and not planned | A filter for each; a shift to come is neither | must | unit |
+| B03 | Planner | Has nights, and people who check in just before or after midnight | Every attendance counts once, on the day of its shift | must | unit |
+| B04 | Planner | Looks at the nights of the change of the clock, in March and in October | On the right day, with the hours Odoo counts | must | unit |
+| B05 | Planner | Has somebody who forgot to check out | There on that day, not on the next | must | unit |
+| B06 | Officer | Opens it | The people they approve, or everybody with that right | must | unit |
+| B07 | Employee, other company | Reads it | Refused, or nothing there | must | unit |
+| B08 | Planner | Opens it with a year of 100 people, 72,000 shifts and as many attendances | Within two seconds | | hand: the server 0.8 to 1.3 s |
+
+## Event tracks on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| K01 | Event user | Opens the tracks of an event, and the timeline there | The first day of the event, a row per location, also an empty one | must | hand, 1440 wide; unit |
+| K02 | Event user | Drags a track to another hour and location | The length stays | must | hand, unit |
+| K03 | Event user | Makes it longer, or start later | The duration follows, the other end stays | must | hand, unit |
+| K04 | Event user | Makes one by dragging | As long as the spot | must | unit |
+| K05 | Employee, portal | Moves a track; portal reads one that is not published | Refused; nothing there | must | http |
+
+## Maintenance on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| G01 | Equipment manager | Opens the maintenance requests, and the timeline there | A row per technician of the teams, days off grey, late ones red | must | hand, 1440 and 390 wide; unit |
+| G02 | Equipment manager | Drags one to another day and technician | Both change, the length stays | must | hand, unit |
+| G03 | Equipment manager | Drags one that is done or cancelled, also on an old screen | Stays, or refused | must | hand, unit |
+| G04 | Equipment manager | Groups by team or equipment | Rows of those | | unit |
+| G05 | Equipment manager | Chooses a request without a time for an empty spot | Scheduled there | | unit, on the server; the screen is that of the view |
+| G06 | Employee, other company | Asks the timeline for more | Only their own requests, no rows; no technicians of another company | must | http, unit |
+
 ## The timelines and the rest
 
 | Id | Who | What | Expected | Must | How |
@@ -231,5 +305,25 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | Q06 | Admin | Uses Planning without them | It works | must | unit, on a database without Project, Manufacturing and Time Off |
 | Q02 | Admin | Uninstalls them | Every action of Odoo opens as before, no field is left | must | tools/uninstall.py, in tools/ci_test.sh: every module out and in again, with data |
 | Q03 | Admin | Updates Planning from the version before | Gets the shared module by itself; every shift is as it was, hours included | must | hand, 19.0.1.2.0 to 19.0.1.3.0: 49 shifts, 336.1 hours, each row the same before and after |
-| Q04 | Planner | Opens a month with thousands of tasks | Within three seconds | | hand: 5,000 tasks of 200 people in one month, 1,000 waiting for another one, 1440 and 390 wide: 2.7 to 2.9 s from the click to the bars, of which the server 2.2 to 2.5 s (1.6 to 1.8 s per project). 4 shared CPUs at load 3 |
+| Q04 | Planner | Opens a month with thousands of tasks | Within three seconds | | hand: 5,000 tasks of 200 people in one month, 1,000 waiting for another one, 4 shared CPUs. 1440 and 390 wide: 2.7 to 2.9 s from the click to the bars, at load 3, before the server read them faster. The server alone, at load 4 to 5: 4.3 to 4.9 s before, 1.5 to 2.0 s after (per project 3.4 to 4.2 and 1.1 to 1.6) |
 | Q05 | Planner | Opens a month of 2,000 work orders | Within three seconds | | hand, as Q04: 0.7 to 0.8 s |
+
+## In every timeline
+
+Run on a model of the lab, not on shifts.
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| G01 | Planner | Cuts a bar in two with the scissors | Two records, one after the other; refused when somebody changed it meanwhile | | unit; hand, 1440 |
+| G02 | Planner on a phone | Cuts a bar in two | Split in the details asks when | | unit; button seen, 390 |
+| G03 | Planner | Drags from the dot of a bar to another bar | It waits for the first. A circle is refused in the words of the model | | unit; hand, 1440 |
+| G04 | Planner | Clicks the cross on a line | It waits no more | | unit; hand, 1440 |
+| G05 | Planner | Drags a bar past what waits for it, where the model asks | One question with a button; nothing moves without a click | | unit |
+| G06 | Planner | Looks at a quarter, or from one day to another | The weeks it is in; the days asked for, there again after a reload | | unit; hand, 1440 and 390 |
+| G07 | Planner | Selects days of several people and presses New | One form, a record a day for each | | unit; hand, 1440 |
+| G08 | Planner | Selects bars and presses Delete | One question, and how many cannot be deleted | | unit |
+| G09 | Planner | Presses a button that copies | The copies in full, the rest lighter, until a click | | unit; hand, 1440 |
+| G10 | Planner | Adds the timeline to My Dashboard | It works there, with the days on top | | hand, 1440 and 390 |
+| G11 | Planner | Prints the timeline | Landscape in colour, every row once, no row cut in two, the days on every page | | unit for the rows; hand: PDF of Chromium, 100 rows, week and month. Other browsers: todo |
+| G12 | Planner | Works from right to left | Days, bars, drag and arrow keys turn around | | unit; hand in Arabic, 1440 |
+| G13 | Planner | Moves a bar with the keys and leaves the screen at once | It is saved | | unit |

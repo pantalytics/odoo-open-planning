@@ -44,7 +44,14 @@ class PlanningShift(models.Model):
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
-            "params": {"type": "success" if copies else "warning", "message": message},
+            "params": {
+                "type": "success" if copies else "warning",
+                "message": message,
+                "next": {
+                    "type": "ir.actions.act_window_close",
+                    "infos": {"pan_gantt_highlight": copies.ids},
+                },
+            },
         }
 
     @api.model
@@ -131,3 +138,11 @@ class PlanningShift(models.Model):
         """What makes a shift the same as another one, to who plans."""
         self.ensure_one()
         return self.company_id.id, self.resource_id.id, self.role_id.id, start, stop
+
+    def _pan_gantt_split(self, first, second):
+        """The scissors of the timeline. The rest is a draft on its own, also of a repeat, at the same percentage of
+        its own hours. Who was told about the whole keeps seeing that until the planner publishes."""
+        self.ensure_one()
+        values = {**self._get_copied_values(), **second}
+        self.write(first)
+        return self.create(values)

@@ -2,13 +2,11 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from datetime import timedelta
 
-import pytz
-
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools import SQL
 
-from ..tools import PLANNER, aware, get_times, hours, to_local, to_utc
+from ..tools import PLANNER, aware, get_times, hours, naive, to_local, to_utc
 
 
 class PlanningShift(models.Model):
@@ -72,7 +70,10 @@ class PlanningShift(models.Model):
     )
     color = fields.Integer(related="role_id.color")
     template_id = fields.Many2one(
-        "pan.planning.template", "Template", ondelete="set null"
+        "pan.planning.template",
+        "Template",
+        ondelete="set null",
+        domain="['|', ('role_id', '=', False), ('role_id', 'in', template_role_ids)]",
     )
     start = fields.Datetime("From", required=True, index=True)
     stop = fields.Datetime("To", required=True, index=True)
@@ -130,14 +131,26 @@ class PlanningShift(models.Model):
             and context.get("pan_gantt_scale", "day") != "day"
         ):
             resource = self.env["resource.resource"].browse(resource_id)
-            adjusted = resource._adjust_to_calendar(
-                aware(start), aware(stop), compute_leaves=False
-            )[resource]
-            if all(adjusted) and adjusted[0] < adjusted[1]:
-                values["start"], values["stop"] = (
-                    m.astimezone(pytz.utc).replace(tzinfo=None) for m in adjusted
-                )
+            values["start"], values["stop"] = self._get_usual_times(
+                resource,
+                fields.Datetime.to_datetime(start),
+                fields.Datetime.to_datetime(stop),
+            )
         return values
+
+    @api.model
+    def _get_usual_times(self, resource, start, stop):
+        """The hours somebody works on these days, or as they are where nobody fixed those."""
+        calendar = resource.sudo().calendar_id
+        if resource.sudo()._is_flexible():
+            length = timedelta(hours=calendar.hours_per_day or 8)
+            return start, start + length if stop - start < timedelta(days=1) else stop
+        first, last = resource._adjust_to_calendar(
+            aware(start), aware(stop), compute_leaves=False
+        )[resource]
+        if first and last and first < last:
+            return naive(first), naive(last)
+        return start, stop
 
     @api.depends("resource_id")
     def _compute_employee(self):
@@ -192,7 +205,8 @@ class PlanningShift(models.Model):
             self.start, self.stop = (
                 to_utc(wall, tz) for wall in template._get_wall_times(day)
             )
-            self.role_id = template.role_id or self.role_id
+            for name in template._get_shift_fields():
+                self[name] = template[name] or self[name]
 
     @api.onchange("start")
     def _onchange_start(self):
@@ -264,10 +278,10 @@ class PlanningShift(models.Model):
                 elif not calendar:
                     result[shift] = shift._get_company_hours(a, b)
                 else:
-                    per_day = (
-                        shift.resource_id._origin.sudo().calendar_id.hours_per_day or 8
+                    resource = shift.resource_id._origin.sudo()
+                    result[shift] = resource._pan_get_flexible_hours(
+                        shift.start, shift.stop
                     )
-                    result[shift] = min(length, length / 24 * per_day)
         return result
 
     def _get_company_hours(self, start, stop, lunch=False):

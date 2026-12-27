@@ -129,3 +129,21 @@ class TestRpc(HttpCase):
         )
         self.env.invalidate_all()
         self.assertEqual(str(self.shown.pan_planned_start), "2030-01-08 09:00:00")
+
+    def test_who_moves_along(self):
+        for login, task in (
+            ("ann", self.hidden),
+            ("dirk", self.shown),
+            ("portal", self.shown),
+            ("eve", self.shown),
+        ):
+            self.assertEqual(
+                self.call(login, "pan_move_after", task.ids, []), "AccessError", login
+            )
+        # Nothing was offered, so whatever is asked is not what the server makes of it.
+        offered = [[self.shown.id, False, False, "2030-01-09 08:00:00", False]]
+        self.assertEqual(
+            self.call("ann", "pan_move_after", self.shown.ids, offered), "UserError"
+        )
+        for method in ("_pan_get_moves", "_pan_gantt_after"):
+            self.assertEqual(self.call("ann", method, self.shown.ids), "AccessError")

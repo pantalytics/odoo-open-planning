@@ -3,6 +3,7 @@
 from odoo import api, fields, models
 from odoo.addons.pan_planning.tools import PLANNER
 from odoo.exceptions import ValidationError
+from odoo.fields import Domain
 
 
 class PlanningShift(models.Model):
@@ -32,6 +33,11 @@ class PlanningShift(models.Model):
         ondelete="set null",
         domain="[('company_id', 'in', [company_id, False]), ('project_id', '!=', False), ('project_id', '=?', project_id)]",
     )
+    template_id = fields.Many2one(
+        domain="['|', ('role_id', '=', False), ('role_id', 'in', template_role_ids),"
+        " '|', ('project_id', '=', False), '&', ('project_id.active', '=', True),"
+        " ('project_id.company_id', 'in', [company_id, False])]",
+    )
     sent_project_id = fields.Many2one(
         "project.project", copy=False, readonly=True, groups=PLANNER
     )
@@ -49,6 +55,23 @@ class PlanningShift(models.Model):
         for shift in self:
             if shift.task_id.project_id != shift.project_id:
                 shift.task_id = False
+
+    @api.model
+    def _pan_gantt_rows(self, field_name, domain, start, stop):
+        """Every open project has a row, to plan on."""
+        Project = self.env["project.project"]
+        if field_name != "project_id" or not Project.has_access("read"):
+            return super()._pan_gantt_rows(field_name, domain, start, stop)
+        projects = Project.search(
+            self._get_row_domain("project_id", domain)
+            & Domain("is_template", "=", False)
+            & Domain("company_id", "in", [*self.env.companies.ids, False])
+        )
+        return [
+            {"id": project.id, "name": project.display_name}
+            for project in projects
+            if not project.sudo().stage_id.fold
+        ]
 
     @api.constrains("project_id", "task_id", "company_id")
     def _check_project_company(self):

@@ -54,6 +54,21 @@ class PlanningTimeline(models.AbstractModel):
         return Domain(domain).map_conditions(translate)
 
     @api.model
+    def _get_row_domain(self, field_name, domain):
+        """The same for rows of another field: only what the filter says of that field itself hides a row."""
+
+        def translate(condition):
+            if condition.field_expr != field_name:
+                return Domain.TRUE
+            if condition.operator in ("any", "not any"):
+                inside = Domain(condition.value)
+                return inside if condition.operator == "any" else ~inside
+            name = "display_name" if "like" in condition.operator else "id"
+            return Domain(name, condition.operator, condition.value)
+
+        return Domain(domain).map_conditions(translate)
+
+    @api.model
     def _pan_gantt_rows(self, field_name, domain, start, stop):
         if field_name != "resource_id" or not self._sees_everybody():
             return (

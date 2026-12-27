@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_attended_report_planner,attended report planner,model_pan_planning_attended_report,pan_planning.group_planner,1,0,0,0
+access_attended_report_officer,attended report officer,model_pan_planning_attended_report,hr_attendance.group_hr_attendance_officer,1,0,0,0

@@ -12,6 +12,7 @@ export class PanGanttPopover extends Component {
         lines: Array,
         openLabel: String,
         onOpen: Function,
+        onSplit: { type: [Function, { value: null }], optional: true },
         onDelete: { type: [Function, { value: null }], optional: true },
     };
 }

@@ -88,10 +88,10 @@ function done() {
 // One browser, a clean session per person. phone: 390 pixels wide.
 let browser = null;
 const pages = [];
-async function open(login, {password = login, phone = false} = {}) {
+async function open(login, {password = login, phone = false, js = true} = {}) {
     browser ||= await chromium.launch();
     const size = phone ? {width: 390, height: 844} : {width: 1440, height: 900};
-    const context = await browser.newContext({viewport: size, hasTouch: phone, isMobile: phone, timezoneId: "Europe/Amsterdam"});
+    const context = await browser.newContext({viewport: size, hasTouch: phone, isMobile: phone, javaScriptEnabled: js, timezoneId: "Europe/Amsterdam"});
     const page = await context.newPage();
     pages.push(page);
     const errors = [];
@@ -103,7 +103,7 @@ async function open(login, {password = login, phone = false} = {}) {
         await page.goto(`${BASE}/web/login`);
         await page.fill("#login", login);
         await page.fill("#password", password);
-        await page.click("button[type=submit]");
+        await page.press("#password", "Enter");
         await page.waitForURL((url) => !url.pathname.startsWith("/web/login"));
     }
     const settle = async (ms = 300) => {

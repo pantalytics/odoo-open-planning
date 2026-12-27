@@ -1,9 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-from collections import defaultdict
-
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 
 PEOPLE = "project.group_project_user"
@@ -33,15 +31,20 @@ class ProjectTask(models.Model):
         compute="_compute_pan_has_orders", export_string_translation=False
     )
     pan_is_late = fields.Boolean(
-        compute="_compute_pan_is_late", export_string_translation=False
+        compute="_compute_pan_is_late",
+        compute_sudo=True,
+        export_string_translation=False,
     )
     pan_blocked_by_ids = fields.Many2many(
         "project.task",
         string="Waiting For",
-        compute="_compute_pan_blocked_by_ids",
+        compute="_compute_pan_waiting",
+        compute_sudo=True,
         export_string_translation=False,
     )
-    pan_conflict = fields.Char("Conflict", compute="_compute_pan_conflict")
+    pan_conflict = fields.Char(
+        "Conflict", compute="_compute_pan_waiting", compute_sudo=True
+    )
 
     # ------------------------------------------------------------------------------------------ field service
 
@@ -92,14 +95,19 @@ class ProjectTask(models.Model):
 
     @api.depends("date_deadline", "state")
     def _compute_pan_is_late(self):
+        # In sudo, here and below: Odoo asks for every value of a task whether this user may read it. It adds up.
         now = fields.Datetime.now()
-        # Odoo asks for every value of a task whether this user may read it. In sudo it does not: it adds up.
-        for task, known in zip(self, self.sudo(), strict=True):
+        for task in self:
             task.pan_is_late = bool(
-                known.date_deadline
-                and known.date_deadline < now
-                and not known.is_closed
+                task.date_deadline and task.date_deadline < now and not task.is_closed
             )
+
+    def pan_gantt_write(self, vals, seen):
+        if "depend_on_ids" in vals and not all(self.mapped("allow_task_dependencies")):
+            raise UserError(
+                self.env._("Task Dependencies are off in the settings of this project.")
+            )
+        return super().pan_gantt_write(vals, seen)
 
     def write(self, vals):
         """A customer who sees no planned start can still set the deadline before it: the task has to be planned again."""
@@ -135,17 +143,6 @@ class ProjectTask(models.Model):
 
     # ------------------------------------------------------------------------------------------ dependencies
 
-    @api.depends("depend_on_ids.state", "allow_task_dependencies")
-    @api.depends_context("uid")
-    def _compute_pan_blocked_by_ids(self):
-        # Odoo looks at the followers of every task that is filled in, one by one unless they are there already.
-        self.depend_on_ids.sudo().mapped("message_partner_ids")
-        for task, known in zip(self, self.sudo(), strict=True):
-            # Only the ones this user sees.
-            task.pan_blocked_by_ids = known.allow_task_dependencies and (
-                task.depend_on_ids.sudo().filtered(lambda other: not other.is_closed)
-            )
-
     @api.depends(
         "pan_planned_start",
         "state",
@@ -154,59 +151,66 @@ class ProjectTask(models.Model):
         "depend_on_ids.date_deadline",
     )
     @api.depends_context("uid", "lang")
-    def _compute_pan_conflict(self):
-        """What a task waits for and is not done when it starts. Nothing moves by itself."""
-        # What was read of depend_on_ids before may hold only what this user sees.
-        waiting = self.sudo().filtered(
-            lambda task: (
-                task.pan_planned_start
-                and task.allow_task_dependencies
-                and not task.is_closed
-            )
-        )
-        depends, every = defaultdict(list), []
-        if waiting:
-            groups = waiting._read_group(
-                [("id", "in", waiting.ids), ("depend_on_ids", "!=", False)],
-                ["depend_on_ids"],
-                ["id:array_agg"],
-            )
-            for other, ids in groups:
-                every.append(other.id)
-                for id_ in ids:
-                    depends[id_].append(other.id)
-        conflicts = {}
-        for task in waiting:
-            # On a form that is not saved the tasks are not themselves either.
-            others = task.depend_on_ids._origin
-            if task.id in depends:
-                others = task.browse(depends[task.id]).with_prefetch(every)
-            conflicts[task.id] = others.filtered(
-                lambda other, start=task.pan_planned_start: (
-                    not other.is_closed
-                    and other.date_deadline
-                    and other.date_deadline > start
-                )
-            )
-        # Who may see what is one query: per task it is what makes a month of thousands slow.
-        ids = {other.id for others in conflicts.values() for other in others}
-        readable = self.browse()
-        if ids:
-            Task = self.with_context(active_test=False)
-            readable = Task.search([("id", "in", list(ids))], order="id")
+    def _compute_pan_waiting(self):
+        """What a task waits for: the open ones this user sees, and in words the ones that are not done when it starts.
+        In sudo, as one by one Odoo asks of every task whether this user may read it. Who may see what is one query."""
+        self.pan_blocked_by_ids = False
+        self.pan_conflict = False
+        depends = self._pan_get_depends()
+        others = self.browse({id_ for ids in depends.values() for id_ in ids})
+        others = others.filtered(lambda other: not other.is_closed)
+        if not others:
+            return
+        Task = self.sudo(False).with_context(active_test=False)
+        seen = set(Task.search([("id", "in", others.ids)]).ids)
+        others = {other.id: other for other in others}
         for task in self:
-            before = conflicts.get(task.id)
+            waiting = [others[id_] for id_ in depends.get(task.id, ()) if id_ in others]
+            if not waiting:
+                continue
+            task.pan_blocked_by_ids = self.browse(
+                other.id for other in waiting if other.id in seen
+            )
+            start = task.pan_planned_start
+            if not start or task.is_closed:
+                continue
+            before = [
+                other
+                for other in waiting
+                if other.date_deadline and other.date_deadline > start
+            ]
             if not before:
-                task.pan_conflict = False
-            elif before <= readable:
+                continue
+            if all(other.id in seen for other in before):
                 task.pan_conflict = self.env._(
                     "Starts before %s is done",
-                    ", ".join(before.mapped("display_name")),
+                    ", ".join(other.display_name for other in before),
                 )
             else:
                 task.pan_conflict = self.env._(
                     "Starts before a task it waits for is done"
                 )
+
+    def _pan_get_depends(self):
+        """``{task id: ids of all tasks it waits for}``, for the projects that work with dependencies. Not from the field
+        itself: what was read of it before may hold only what this user sees, and what is read of it here would show
+        them the rest."""
+        depends = {}
+        waiting = self.sudo().filtered("allow_task_dependencies")
+        real = waiting.filtered(lambda task: isinstance(task.id, int))
+        if real:
+            groups = real._read_group(
+                [("id", "in", real.ids), ("depend_on_ids", "!=", False)],
+                ["depend_on_ids"],
+                ["id:array_agg"],
+            )
+            for other, ids in groups:
+                for id_ in ids:
+                    depends.setdefault(id_, []).append(other.id)
+        for task in waiting - real:
+            # On a form that is not saved the tasks are not themselves either.
+            depends[task.id] = task.depend_on_ids._origin.ids
+        return depends
 
     # ---------------------------------------------------------------------------------------------- timeline
 
@@ -280,34 +284,18 @@ class ProjectTask(models.Model):
 
     @api.model
     def _pan_gantt_marks(self, group_by, domain, start, stop):
-        """Milestones: on the row of their project, or over all rows when there is one project."""
+        """Milestones, and the day the project has to be done: on the row of their project, or over all rows when there
+        is one project."""
         marks = super()._pan_gantt_marks(group_by, domain, start, stop)
-        Milestone = self.env["project.milestone"]
-        if not self.env.user._is_internal() or not Milestone.has_access("read"):
-            return marks
         by_project = bool(group_by) and group_by[-1] == "project_id"
         project_id = self.env.context.get("default_project_id")
-        of_projects = Domain("project_id.allow_milestones", "=", True)
-        if project_id:
-            of_projects &= Domain("project_id", "=", project_id)
-        elif not by_project:
+        if not self.env.user._is_internal() or not (by_project or project_id):
             return marks
-        milestones = Milestone.search(
-            of_projects
-            & Domain("deadline", ">=", fields.Date.to_date(start))
-            & Domain("deadline", "<=", fields.Date.to_date(stop)),
-            order="deadline, id",
-        )
-        for milestone in milestones:
-            mark = {
-                "at": fields.Date.to_string(milestone.deadline),
-                "name": milestone.name,
-                "danger": milestone.is_deadline_exceeded,
-                "done": milestone.is_reached,
-            }
-            if by_project:
-                mark["row"] = milestone.project_id.id
-            marks.append(mark)
+        of_projects = Domain("id", "=", project_id) if project_id else Domain.TRUE
+        for project, mark in self.env["project.project"]._pan_get_marks(
+            of_projects, start, stop, deadlines=True
+        ):
+            marks.append(mark | ({"row": project.id} if by_project else {}))
         return marks
 
     # ------------------------------------------------------------------------------------------------- views

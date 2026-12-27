@@ -2,6 +2,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import json
 from datetime import timedelta
+from urllib.parse import quote
 
 from odoo import fields
 from odoo.tests import HttpCase, new_test_user, tagged
@@ -108,8 +109,24 @@ class TestRpc(HttpCase):
                 self.shift(login, "action_copy_previous_week", [], context=context),
                 "AccessError",
             )
+            for method, args in (
+                ("action_publish", [self.mine.ids]),
+                ("action_create_days", [{}, ["2030-01-07"]]),
+                ("action_print_week", [[]]),
+                (
+                    "pan_gantt_split",
+                    [
+                        self.mine.ids,
+                        {"stop": "2030-01-07 10:00:00"},
+                        {"start": "2030-01-07 10:00:00"},
+                        {},
+                    ],
+                ),
+            ):
+                self.assertEqual(self.shift(login, method, *args), "AccessError")
             self.assertEqual(
-                self.shift(login, "action_publish", self.mine.ids), "AccessError"
+                self.call(login, "pan.planning.template", "search_read", [], ["name"]),
+                "AccessError",
             )
             period = {
                 "pan_gantt_start": "2000-01-01 00:00:00",
@@ -140,6 +157,23 @@ class TestRpc(HttpCase):
         self.assertEqual(
             self.seen("ann", "_claim_mine", self.mine, "is_mine", ""), "AccessError"
         )
+
+    def test_the_print_of_a_week_is_for_planners(self):
+        options = json.dumps(
+            {
+                "first_day": "2030-01-07",
+                "start": "2030-01-06 23:00:00",
+                "stop": "2030-01-13 23:00:00",
+            }
+        )
+        url = f"/report/html/pan_planning.report_week?options={quote(options)}"
+        planner = new_test_user(
+            self.env, "rpc_planner", groups="pan_planning.group_planner"
+        )
+        for login, status in (("ann", 403), ("portal", 403), (planner.login[4:], 200)):
+            self.authenticate(f"rpc_{login}", f"rpc_{login}")
+            with mute_logger("odoo.http"):
+                self.assertEqual(self.url_open(url).status_code, status, login)
 
     def test_reads_only_what_is_theirs(self):
         self.assertEqual(
@@ -229,6 +263,10 @@ class TestRpc(HttpCase):
             "action_give_back",
         ):
             self.assertEqual(self.seen("portal", name, self.free), "AccessError")
+        for name in ("_take", "_ask_swap", "_keep", "_give_back"):
+            self.assertEqual(
+                self.seen("ann", name, self.bobs, self.people["bob"].id), "AccessError"
+            )
         self.assertIs(self.seen("ann", "action_take", self.free), True)
         self.assertEqual(self.free.resource_id, self.people["ann"])
         self.assertEqual(
@@ -238,3 +276,33 @@ class TestRpc(HttpCase):
         self.assertEqual(self.seen("bob", "action_ask_swap", self.mine), "UserError")
         self.assertEqual(self.seen("bob", "action_keep", self.mine), "UserError")
         self.assertEqual(self.mine.resource_id, self.people["ann"])
+
+    def test_the_calendar_address_is_only_ones_own(self):
+        feed = "pan.planning.feed"
+        self.env.company.pan_planning_feed = False
+        self.assertEqual(
+            self.seen("ann", "action_add_to_calendar", None, []), "UserError"
+        )
+        self.env.company.pan_planning_feed = True
+        self.assertEqual(
+            self.seen("portal", "action_add_to_calendar", None, []), "AccessError"
+        )
+        mine = self.seen("ann", "action_add_to_calendar", None, [])["res_id"]
+        self.assertTrue(self.call("ann", feed, "read", [mine], ["url"])[0]["url"])
+        self.assertEqual(self.call("bob", feed, "search_read", [], ["url"]), [])
+        for login in ("bob", "portal"):
+            for name in (
+                "action_google",
+                "action_other_app",
+                "action_renew",
+                "action_withdraw",
+            ):
+                self.assertEqual(
+                    self.call(login, feed, name, [mine]), "AccessError", name
+                )
+        values = {"resource_id": self.people["bob"].id}
+        self.assertEqual(self.call("ann", feed, "create", [values]), "AccessError")
+        self.assertEqual(self.call("ann", feed, "unlink", [mine]), "AccessError")
+        for name in ("_get_or_make", "_get_by_token", "_get_calendar"):
+            self.assertEqual(self.call("ann", feed, name, [mine]), "AccessError")
+        self.assertTrue(self.call("ann", feed, "action_renew", [mine])["res_id"])
