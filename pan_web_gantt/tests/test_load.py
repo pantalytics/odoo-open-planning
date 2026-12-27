@@ -144,6 +144,29 @@ class TestLoad(TransactionCase):
                 [], ["ref"], "create_date", "write_date", [], PERIOD
             )
 
+    def test_the_quick_read_gives_what_read_gives(self):
+        crons = self.cron("2030-01-08 08:00:00", "2030-01-08 10:00:00") + self.cron(
+            "2030-01-09 08:00:00", False
+        )
+        names = ["display_name", "user_id", "lastcall", "nextcall", "active", "model"]
+        self.assertEqual(crons._pan_gantt_read(names), crons.read(names))
+        partners = self.env["res.partner"].search([], limit=20)
+        names = ["name", "category_id", "child_ids", "country_id", "tz_offset", "id"]
+        self.assertEqual(partners._pan_gantt_read(names), partners.read(names))
+        # What the reader may not see in a many2many is not in it.
+        users = self.env["res.users"].search([]).with_user(self.user)
+        self.env.invalidate_all()
+        names = ["name", "company_ids", "partner_id"]
+        self.assertEqual(users._pan_gantt_read(names), users.read(names))
+
+    def test_the_quick_read_checks_the_rights_on_fields(self):
+        partner = self.user.partner_id.with_user(self.user)
+        self.assertTrue(partner._pan_gantt_read(["name", "ref"]))
+        self.patch(self.registry["res.partner"].ref, "groups", "base.group_system")
+        self.env.invalidate_all()
+        with self.assertRaises(AccessError):
+            partner._pan_gantt_read(["name", "ref"])
+
     def test_dates_have_to_be_dates(self):
         with self.assertRaises(ValidationError):
             self.Cron.pan_gantt_load([], ["name"], "name", "nextcall", [], PERIOD)
