@@ -104,6 +104,15 @@ class TestAfter(TestPeople):
         self.move(walls, "11 16")
         self.assertEqual(self.times(roof), ("14 07", "14 16"))
 
+    def test_flexible_hours_go_by_the_company(self):
+        self.env.company.resource_calendar_id.tz = "Europe/Amsterdam"
+        self.of_ann.resource_id.calendar_id = False
+        self.assertTrue(self.of_ann.resource_id._is_flexible())
+        walls = self.after("07 07", "10 16")
+        roof = self.after("11 07", "11 16", walls)
+        self.move(walls, "11 16")
+        self.assertEqual(self.times(roof), ("14 07", "14 16"))
+
     def test_the_clock_on_the_wall(self):
         """It changes on March 31st: 8:00 is 6:00 in UTC from then on."""
         walls = self.task("2030-03-28 07:00:00", "2030-03-28 16:00:00")

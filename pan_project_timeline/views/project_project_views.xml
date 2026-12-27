@@ -7,7 +7,7 @@
         <field name="model">project.project</field>
         <field name="arch" type="xml">
             <pan_gantt string="Projects" date_start="date_start" date_stop="date" js_class="pan_project_project_gantt"
-                       default_group_by="user_id" scales="month,year" default_scale="year"
+                       default_group_by="user_id" scales="month,quarter,year,period" default_scale="year"
                        color="color" label_fields="name,partner_id" progress="pan_progress" danger="pan_is_late"
                        delete="0" plan="[]">
                 <field name="partner_id"/>
