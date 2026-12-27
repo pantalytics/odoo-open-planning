@@ -46,13 +46,13 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 |---|---|---|
 | For any model, by an arch | there | Without Studio: a developer writes it |
 | Day, week, month, year | there | |
-| Quarter and a period of your own | building | |
+| Quarter and a period of your own | there | |
 | Totals, unavailability, progress, milestones | there | |
 | The deadline of the project as a mark | there | |
 | Make a dependency by dragging from bar to bar, remove it on the line | there | On tasks, where the project has Task Dependencies |
 | Move what comes after along | there | On tasks. Asked for, never by itself; over days off, as many working hours long |
-| Several cells at once | building | |
-| On My Dashboard | building | |
+| Several cells at once | there | New for several days in a week and a month |
+| On My Dashboard | there | |
 
 ## On other apps
 
