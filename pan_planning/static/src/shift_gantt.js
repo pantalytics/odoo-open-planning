@@ -30,9 +30,18 @@ export class ShiftGanttModel extends PanGanttModel {
 export class ShiftGanttSelection extends PanGanttSelection {
     /** What the rows say is not asked in the form. */
     getMultiCreatePopoverProps() {
-        const props = super.getMultiCreatePopoverProps();
         const { context } = this.props.reactive;
+        // Such as the line of an order: not for the next one.
+        this.isOfRow = context.pan_gantt_of_row;
+        if (this.isOfRow) {
+            this.multiCreateValues = undefined;
+        }
+        const props = super.getMultiCreatePopoverProps();
         return { ...props, multiCreateRecordProps: { ...props.multiCreateRecordProps, context } };
+    }
+
+    computeValues(record) {
+        return this.isOfRow ? undefined : super.computeValues(record);
     }
 }
 
@@ -45,9 +54,17 @@ export class ShiftGanttController extends PanGanttController {
     }
 
     onSelect() {
-        const [cell] = this.model.selection.cells.values();
-        const names = cell ? Object.keys(this.model.rowValues(cell.row)) : [];
-        this.selection.context = { ...this.props.context, pan_gantt_rows: names };
+        const [first = {}, ...others] = [...this.model.selection.cells.values()].map(({ row }) => this.model.rowValues(row));
+        // What cannot be written, such as an order, is for the form to fill in: when it is the same in every row.
+        const ofRow = Object.entries(first).filter(
+            ([name, value]) => value && this.model.meta.fields[name].readonly && others.every((row) => row[name] === value)
+        );
+        this.selection.context = {
+            ...this.props.context,
+            ...Object.fromEntries(ofRow.map(([name, value]) => [`default_${name}`, value])),
+            pan_gantt_rows: Object.keys(first),
+            pan_gantt_of_row: ofRow.length > 0,
+        };
         return super.onSelect();
     }
 }
