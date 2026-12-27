@@ -116,10 +116,28 @@ class Base(models.AbstractModel):
         :param vals: what the drag changes
         :param seen: what the screen showed of the record, ``{field name: value}`` as ``read`` gives it, with the id
             for a many2one: the dates, the fields of the rows and the many2one fields on the bar
+        :return: what :meth:`_pan_gantt_after` offers, or True
         """
         self.check_access("write")
         self._pan_gantt_check_seen(seen)
-        return self.write(vals)
+        self.write(vals)
+        return self._pan_gantt_after(vals) or True
+
+    def _pan_gantt_after(self, vals):
+        """What may have to follow a change by hand: a drag, a resize, a new dependency, or a time for a record that
+        had none. Called after it is written, on the records that changed; it writes nothing itself.
+
+        :param vals: what was written
+        :return: False, or a dict for one question to the user, with
+
+            * ``message``: what is the matter, such as "2 tasks start before this one ends."
+            * ``method``: a public method of this model, called on the records when the user says yes. When it returns
+              a list of ids, those are highlighted
+            * ``args``: what the method gets, a list; optional
+            * ``button``: the text of the button; optional, "Move Along" by default
+            * ``ids``: the records the method is called on; optional, these by default
+        """
+        return False
 
     def pan_gantt_split(self, first, second, seen):
         """Cut a record in two, unless somebody changed it since the screen read it.
@@ -167,6 +185,7 @@ class Base(models.AbstractModel):
 
         :param vals: the time, and what the row adds
         :param date_start, date_stop: the names of the date fields of the view
+        :return: what :meth:`_pan_gantt_after` offers, or True
         """
         self.check_access("write")
         for record in self:
@@ -176,7 +195,8 @@ class Base(models.AbstractModel):
                         "Somebody changed this. The schedule is up to date again."
                     )
                 )
-        return self._pan_gantt_plan(vals)
+        self._pan_gantt_plan(vals)
+        return self._pan_gantt_after(vals) or True
 
     def _pan_gantt_plan(self, vals):
         """What choosing a record for an empty spot writes. Override it for a model where one of the dates may be

@@ -9,6 +9,7 @@ import { formatFloat } from "@web/core/utils/numbers";
 import { formatFloatTime } from "@web/views/fields/formatters";
 import { usePanGanttDrag } from "./pan_gantt_drag";
 import { BAR_HEIGHT } from "./pan_gantt_data";
+import { getCorner, getCross } from "./pan_gantt_links";
 import { PanGanttPopover } from "./pan_gantt_popover";
 import { HOUR, SCALES, shift, toMoment, toPosition } from "./pan_gantt_scales";
 import { PanGanttTools } from "./pan_gantt_tools";
@@ -30,6 +31,8 @@ export class PanGanttRenderer extends Component {
         onCopy: Function,
         onDelete: Function,
         onSplit: Function,
+        onLink: Function,
+        onUnlink: Function,
     };
 
     setup() {
@@ -47,7 +50,7 @@ export class PanGanttRenderer extends Component {
             getBar: (key) => this.findBar(key),
             onDrop: (drop) => this.onDrop(drop),
         });
-        this.hover = reactive({ cut: null });
+        this.hover = reactive({ cut: null, dot: null, cross: null });
         this.nudged = null;
         this.wantsFocus = false;
         this.measure = this.measure.bind(this);
@@ -93,47 +96,20 @@ export class PanGanttRenderer extends Component {
         return this.model.rows.filter((row) => row.top + row.height > from && row.top < to);
     }
 
-    /** The lines of which a part is on the screen, as a corner between two bars. */
+    /** The lines of which a part is on the screen. */
     get visibleLinks() {
-        const { from: first, to: last } = this.state;
-        const middle = (bar) => this.barTop(bar) + (BAR_HEIGHT - 3) / 2;
-        const links = [];
-        for (const { key, from, to, isLate } of this.model.links) {
-            const [a, b] = [middle(from), middle(to)];
-            if (Math.max(a, b) < first || Math.min(a, b) > last) {
-                continue;
-            }
-            const isDown = b >= a;
-            const classes = [isDown ? "o_pan_gantt_link_down" : "o_pan_gantt_link_up"];
-            isLate && classes.push("o_pan_gantt_link_late");
-            const half = (BAR_HEIGHT - 3) / 2;
-            let [left, right, top, bottom] = [0, 0, Math.min(a, b), Math.max(a, b)];
-            let offset = 8;
-            if (to.left >= from.right - 1e-6) {
-                // Out of the end of the one, into the start of the other.
-                classes.push("o_pan_gantt_link_on");
-                [left, right] = [from.right, to.left];
-                offset = -8;
-            } else if (to.right <= from.left + 1e-6) {
-                classes.push("o_pan_gantt_link_back");
-                [left, right] = [to.right, from.left];
-                offset = 0;
-            } else {
-                // They are above each other: straight from the one to the other.
-                classes.push("o_pan_gantt_link_over");
-                left = right = Math.min(Math.max(from.left, to.left), from.right);
-                [top, bottom] = [top + half, bottom - half];
-            }
-            links.push({
+        const { from, to } = this.state;
+        return this.model.links
+            .map((link) => ({ key: link.key, ...getCorner(link) }))
+            .filter(({ top, bottom }) => bottom >= from && top <= to)
+            .map(({ key, classes, left, right, top, bottom, offset }) => ({
                 key,
                 classes: classes.join(" "),
                 style:
                     `inset-inline-start: calc(${this.percent(left)} + ${offset}px); ` +
                     `width: calc(${this.percent(right - left)} + 8px); ` +
                     `top: ${top}px; height: ${Math.max(0, bottom - top)}px;`,
-            });
-        }
-        return links;
+            }));
     }
 
     markStyle({ position }) {
@@ -260,8 +236,12 @@ export class PanGanttRenderer extends Component {
 
     // ---------------------------------------------------------------------------------------------- pointer
 
-    onDrop({ mode, bar, row, start, stop, isCopy }) {
-        if (mode === "create") {
+    onDrop({ mode, bar, row, start, stop, isCopy, other }) {
+        if (mode === "link") {
+            if (other) {
+                this.props.onLink(bar.record, other.record);
+            }
+        } else if (mode === "create") {
             this.props.onCreate(row, start, stop);
         } else if (isCopy && this.model.meta.canCreate) {
             this.props.onCopy(bar.record, { start, stop, from: bar.row, to: row });
@@ -290,7 +270,7 @@ export class PanGanttRenderer extends Component {
 
     // ------------------------------------------------------------------------------------------------ tools
 
-    /** With a mouse: the scissors, where a click cuts the bar under the pointer. */
+    /** With a mouse: what can be done with the bar or the line under the pointer. */
     onPointerMove(ev) {
         if (ev.pointerType === "touch" || this.model.dragging) {
             return this.hideTools();
@@ -299,15 +279,45 @@ export class PanGanttRenderer extends Component {
             return browser.clearTimeout(this.toolsTimer);
         }
         const element = ev.target.closest(".o_pan_gantt_bar");
-        if (!element) {
+        const cross = element ? null : this.getCross(ev);
+        if (!element && !cross) {
             return this.leaveTools();
         }
         browser.clearTimeout(this.toolsTimer);
-        const { key } = element.dataset;
+        const { key } = element?.dataset || {};
         if (this.hovered?.key !== key) {
-            this.hovered = this.findBar(key);
+            this.hovered = key ? this.findBar(key) : null;
         }
-        this.hover.cut = this.hovered && this.getCut(this.hovered, this.drag.locate(ev.clientX, ev.clientY).position);
+        const { hovered } = this;
+        this.hover.cross = cross;
+        this.hover.cut = hovered && this.getCut(hovered, this.drag.locate(ev.clientX, ev.clientY).position);
+        this.hover.dot = hovered && this.getDot(hovered);
+    }
+
+    /** The cross that takes away the line under the mouse. It stays where it is while the mouse goes to it. */
+    getCross(ev) {
+        const { model } = this;
+        if (!model.meta.editDepends || !model.links.length || !ev.target.closest(".o_pan_gantt_cells")) {
+            return null;
+        }
+        const { position, y } = this.drag.locate(ev.clientX, ev.clientY);
+        const width = this.bodyRef.el.querySelector(".o_pan_gantt_lines").offsetWidth / model.columns.length;
+        for (const link of model.links) {
+            const at = getCross(getCorner(link), width, { x: position * width, y });
+            if (at && model.canUnlink(link)) {
+                return this.hover.cross?.key === link.key ? this.hover.cross : { key: link.key, link, ...at };
+            }
+        }
+        return null;
+    }
+
+    /** The dot after the end of a bar, to drag to the bar that has to wait for it. */
+    getDot(bar) {
+        const { editDepends, canEdit } = this.model.meta;
+        if (!editDepends || !canEdit) {
+            return null;
+        }
+        return { key: bar.key, left: bar.right, top: this.barTop(bar), isLast: bar.right >= this.model.columns.length };
     }
 
     getCut(bar, position) {
@@ -340,10 +350,16 @@ export class PanGanttRenderer extends Component {
         this.toolsTimer = browser.setTimeout(() => this.hideTools(), TOOLS_DELAY);
     }
 
+    onUnlink() {
+        const { from, to } = this.hover.cross.link;
+        this.hideTools();
+        this.props.onUnlink(from.record, to.record);
+    }
+
     hideTools() {
         browser.clearTimeout(this.toolsTimer);
         this.hovered = null;
-        this.hover.cut = null;
+        Object.assign(this.hover, { cut: null, dot: null, cross: null });
     }
 
     createAt(row, position) {

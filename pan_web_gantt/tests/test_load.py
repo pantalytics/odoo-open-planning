@@ -197,6 +197,25 @@ class TestLoad(TransactionCase):
         with self.assertRaisesRegex(UserError, "Somebody changed this"):
             action.pan_gantt_write({"name": "w"}, {"group_ids": groups.ids[:1]})
 
+    def test_after_a_change_the_model_may_ask_a_question(self):
+        times = {"lastcall": "2030-01-08 08:00:00", "nextcall": "2030-01-08 10:00:00"}
+        cron = self.cron(times["lastcall"], times["nextcall"])
+        self.assertIs(cron.pan_gantt_write({"priority": 1}, times), True)
+        question = {"message": "2 start too early", "method": "toggle_active"}
+
+        def after(record, vals):
+            # It is written already.
+            return vals.get("priority") == record.priority and question
+
+        self.patch(self.registry["ir.cron"], "_pan_gantt_after", after)
+        self.assertEqual(cron.pan_gantt_write({"priority": 2}, times), question)
+        self.assertIs(cron.pan_gantt_write({"name": "x"}, times), True)
+        cron.lastcall = False
+        self.assertEqual(
+            cron.pan_gantt_plan({**times, "priority": 3}, "lastcall", "nextcall"),
+            question,
+        )
+
     def test_split_shortens_one_and_makes_the_rest(self):
         times = {"lastcall": "2030-01-08 08:00:00", "nextcall": "2030-01-08 16:00:00"}
         noon = "2030-01-08 12:00:00"

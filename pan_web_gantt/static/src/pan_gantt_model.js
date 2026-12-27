@@ -100,10 +100,13 @@ export class PanGanttModel extends PanGanttData {
     }
 
     /** What the screen showed of a record, for the server to see whether somebody changed it meanwhile. */
-    seen(record) {
-        const { dateStart, dateStop, fields, label, swap } = this.meta;
+    seen(record, changed = []) {
+        const { dateStart, dateStop, editDepends, fields, label, swap } = this.meta;
         const shown = label.filter((name) => fields[name].type === "many2one");
         const names = [dateStart, dateStop, ...this.groupBy, ...shown];
+        if (changed.includes(editDepends) && !isToMany(fields[editDepends])) {
+            names.push(editDepends);
+        }
         const value = (name) => (fields[name].type === "many2one" ? record.raw[name] && record.raw[name][0] : record.raw[name]);
         return Object.fromEntries(
             names
@@ -114,17 +117,19 @@ export class PanGanttModel extends PanGanttData {
 
     /**
      * Shows the change at once, saves it, and reads again what the server made of it. When somebody changed the record
-     * since it was read the server refuses, and the screen is read again.
+     * since it was read the server refuses, and the screen is read again. Returns what pan_gantt_write does.
      */
     async save(record, values, extra = {}) {
         const { resModel, context } = this.meta;
+        const seen = this.seen(record, Object.keys(values));
         this.preview(record, values);
+        let result;
         try {
-            await this.saving.exec(() =>
+            result = await this.saving.exec(() =>
                 this.orm.call(
                     resModel,
                     "pan_gantt_write",
-                    [[record.id], { ...values, ...extra }, this.seen(record)],
+                    [[record.id], { ...values, ...extra }, seen],
                     { context }
                 )
             );
@@ -135,6 +140,7 @@ export class PanGanttModel extends PanGanttData {
             throw error;
         }
         await this.load();
+        return result;
     }
 
     /** Shows a record as it was before a change that is not saved. */
@@ -156,6 +162,31 @@ export class PanGanttModel extends PanGanttData {
         } finally {
             await this.load();
         }
+    }
+
+    // ------------------------------------------------------------------------------------ what depends on what
+
+    /** The ids a record waits for, in the field a line is written to. */
+    waitsFor(record) {
+        const { editDepends, fields } = this.meta;
+        const value = record.raw[editDepends];
+        return isToMany(fields[editDepends]) ? value || [] : value ? [value[0]] : [];
+    }
+
+    /** Whether the second record can be made to wait for the first. A circle is for the model to refuse. */
+    canLink(first, second) {
+        return first.id !== second.id && this.canMove(second) && !this.waitsFor(second).includes(first.id);
+    }
+
+    /** A line can come from more than the field that is written, as when depends_on is worked out. */
+    canUnlink({ from, to }) {
+        return this.canMove(to.record) && this.waitsFor(to.record).includes(from.record.id);
+    }
+
+    link(first, second, on) {
+        const { editDepends, fields } = this.meta;
+        const value = isToMany(fields[editDepends]) ? [[on ? 4 : 3, first.id]] : on && first.id;
+        return this.save(second, { [editDepends]: value });
     }
 
     // ----------------------------------------------------------------------------------------------- split
@@ -215,7 +246,18 @@ export class PanGanttModel extends PanGanttData {
         return Domain.and([domain || [], new Domain(plan), withoutTime, ofRow]).toList(user.evalContext);
     }
 
-    /** Gives a record without a time this one, and the row. */
+    /** Calls the method the server offered after a change, and shows what it says it changed. */
+    async follow({ method, args = [], ids }) {
+        const { resModel, context } = this.meta;
+        let changed;
+        try {
+            changed = await this.saving.exec(() => this.orm.call(resModel, method, [ids, ...args], { context }));
+        } finally {
+            await this.load({ highlight: Array.isArray(changed) ? changed : [] });
+        }
+    }
+
+    /** Gives a record without a time this one, and the row. Returns what pan_gantt_plan does. */
     async plan(id, row, start, stop) {
         const { dateStart, dateStop, resModel, context } = this.meta;
         const values = {
@@ -228,7 +270,7 @@ export class PanGanttModel extends PanGanttData {
             }
         }
         try {
-            await this.saving.exec(() =>
+            return await this.saving.exec(() =>
                 this.orm.call(resModel, "pan_gantt_plan", [[id], values, dateStart, dateStop], {
                     context: { ...context, pan_gantt_scale: this.scale },
                 })

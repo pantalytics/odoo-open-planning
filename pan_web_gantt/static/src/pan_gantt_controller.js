@@ -1,6 +1,6 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { Component, status, useRef, useState } from "@odoo/owl";
+import { Component, onWillUnmount, status, useRef, useState } from "@odoo/owl";
 import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
@@ -26,6 +26,7 @@ import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog
 
 const { DateTime } = luxon;
 
+const OFFER_DELAY = 15000; // milliseconds a question stays: longer than something to read only
 const SCALE_LABELS = { day: _t("Day"), week: _t("Week"), month: _t("Month"), year: _t("Year") };
 
 /** Puts the options of a selection field to the user, such as: only this one, or the later ones too. */
@@ -95,6 +96,7 @@ export class PanGanttController extends Component {
         this.searchBarToggler = useSearchBarToggler();
         this.titleRef = useRef("title");
         this.picker = usePopover(DateTimePickerPopover, { position: "bottom-start" });
+        onWillUnmount(() => this.closeOffer?.());
         useHotkey("alt+shift+arrowleft", () => this.move(-1), { allowRepeat: true });
         useHotkey("alt+shift+arrowright", () => this.move(1), { allowRepeat: true });
     }
@@ -108,6 +110,8 @@ export class PanGanttController extends Component {
             onCopy: this.copy.bind(this),
             onDelete: this.remove.bind(this),
             onSplit: this.split.bind(this),
+            onLink: (first, second) => this.link(first, second, true),
+            onUnlink: (first, second) => this.link(first, second, false),
         };
     }
 
@@ -202,7 +206,7 @@ export class PanGanttController extends Component {
             context: model.newContext(row),
             multiSelect: false,
             noCreate: !model.meta.canCreate,
-            onSelected: ([id]) => model.plan(id, row, start, stop),
+            onSelected: async ([id]) => this.offer(id, await model.plan(id, row, start, stop)),
             onCreateEdit: () => this.create(row, start, stop),
         });
     }
@@ -235,10 +239,37 @@ export class PanGanttController extends Component {
         const values = model.changes(record, drop);
         const extra = Object.keys(values).length && (await this.ask(record, _t("Change")));
         if (extra) {
-            return model.save(record, values, extra);
+            this.closeOffer?.();
+            return this.offer(record.id, await model.save(record, values, extra));
         }
         model.putBack(record);
         return model.load();
+    }
+
+    async link(first, second, on) {
+        this.closeOffer?.();
+        return this.offer(second.id, await this.model.link(first, second, on));
+    }
+
+    /** What the server thinks may have to follow a change, once, in a notification. Nothing moves without a click. */
+    offer(id, answer) {
+        if (!answer?.method || status(this) === "destroyed") {
+            return;
+        }
+        this.closeOffer?.();
+        this.closeOffer = this.notification.add(answer.message, {
+            type: "warning",
+            autocloseDelay: OFFER_DELAY,
+            buttons: [
+                {
+                    name: answer.button || _t("Move Along"),
+                    onClick: () => {
+                        this.closeOffer();
+                        return this.model.follow({ ids: [id], ...answer });
+                    },
+                },
+            ],
+        });
     }
 
     async copy(record, drop) {
