@@ -2,6 +2,7 @@
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { Component, status, useRef, useState } from "@odoo/owl";
 import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
 import { Dialog } from "@web/core/dialog/dialog";
 import { Dropdown } from "@web/core/dropdown/dropdown";
@@ -39,6 +40,28 @@ export class PanGanttAskDialog extends Component {
 
     choose() {
         this.props.onChoose(this.state.value);
+        this.props.close();
+    }
+}
+
+/** Where to cut a record in two, for who has no mouse. */
+export class PanGanttSplitDialog extends Component {
+    static template = "pan_web_gantt.SplitDialog";
+    static components = { DateTimeInput, Dialog };
+    static props = {
+        close: Function,
+        type: { validate: (type) => ["date", "datetime"].includes(type) },
+        at: Object,
+        canCut: Function,
+        onSplit: Function,
+    };
+
+    setup() {
+        this.state = useState({ at: this.props.at });
+    }
+
+    split() {
+        this.props.onSplit(this.state.at);
         this.props.close();
     }
 }
@@ -84,6 +107,7 @@ export class PanGanttController extends Component {
             onChange: this.change.bind(this),
             onCopy: this.copy.bind(this),
             onDelete: this.remove.bind(this),
+            onSplit: this.split.bind(this),
         };
     }
 
@@ -224,6 +248,23 @@ export class PanGanttController extends Component {
         values[dateStart] = this.model.fromMillis(dateStart, drop.start);
         values[dateStop] = this.model.fromMillis(dateStop, drop.stop);
         return this.model.copy(record, values);
+    }
+
+    /** Cuts a record in two: at this moment, or without one asks where. */
+    split(record, at) {
+        const { model } = this;
+        if (at !== undefined) {
+            return model.split(record, at);
+        }
+        const middle = (record.start + record.stop) / 2;
+        const byDay = model.scale !== "day" && model.cutAt(record, middle, true) !== null;
+        const { dateStart, dateStop, fields } = model.meta;
+        this.addDialog(PanGanttSplitDialog, {
+            type: [dateStart, dateStop].some((name) => fields[name].type === "date") ? "date" : "datetime",
+            at: DateTime.fromMillis(model.cutAt(record, middle, byDay)),
+            canCut: (date) => Boolean(date && date.toMillis() > record.start && date.toMillis() < record.stop),
+            onSplit: (date) => model.split(record, date.toMillis()),
+        });
     }
 
     async remove(record) {

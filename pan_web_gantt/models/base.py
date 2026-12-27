@@ -121,6 +121,47 @@ class Base(models.AbstractModel):
         self._pan_gantt_check_seen(seen)
         return self.write(vals)
 
+    def pan_gantt_split(self, first, second, seen):
+        """Cut a record in two, unless somebody changed it since the screen read it.
+
+        :param first: where the first part ends, ``{name of the stop field: value}``
+        :param second: where the second part starts, ``{name of the start field: value}``
+        :param seen: what the screen showed of the record, as for :meth:`pan_gantt_write`
+        :return: the ids of the new records
+        """
+        self.ensure_one()
+        self.check_access("write")
+        self._pan_gantt_check_seen(seen)
+        [date_stop], [date_start] = first, second
+        for name in (date_stop, date_start):
+            if name not in self._fields or self._fields[name].type not in (
+                "date",
+                "datetime",
+            ):
+                raise ValidationError(
+                    self.env._("%s is not a date of this model.", name)
+                )
+        stop = self._fields[date_stop].convert_to_cache(first[date_stop], self)
+        start = self._fields[date_start].convert_to_cache(second[date_start], self)
+        # Each part is shorter than the whole.
+        if not (stop and start and stop < self[date_stop] and self[date_start] < start):
+            raise UserError(self.env._("Choose a moment between start and end."))
+        second = second | {date_stop: self[date_stop]}
+        return self._pan_gantt_split(first, second).ids
+
+    def _pan_gantt_split(self, first, second):
+        """Cut this record in two, and return the new one.
+
+        Override it for a model where more has to be divided than the time, such as an amount of hours, or where the
+        parts have to know each other.
+
+        :param first: the values that shorten this record, its end
+        :param second: the values of the copy that takes over from there, its start and its end
+        """
+        # First shorter, so that the two never overlap.
+        self.write(first)
+        return self.copy(second)
+
     def pan_gantt_plan(self, vals, date_start, date_stop):
         """Give a record without dates the time and the row somebody chose for it, unless it got a time meanwhile.
 

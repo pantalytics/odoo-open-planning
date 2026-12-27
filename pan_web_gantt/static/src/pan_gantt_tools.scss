@@ -1,0 +1,25 @@
+.o_pan_gantt_tools > * {
+    pointer-events: auto;
+}
+
+// Where a click on the scissors cuts.
+.o_pan_gantt_tools .o_pan_gantt_cut {
+    position: absolute;
+    height: var(--o-pan-gantt-bar);
+    border-inline-start: 2px dashed $o-action;
+    margin-inline-start: -1px;
+    pointer-events: none;
+}
+
+// Over the lower edge of the bar: the middle stays free to click and to drag.
+.o_pan_gantt_scissors {
+    position: absolute;
+    width: 24px;
+    height: 22px;
+    margin-top: calc(var(--o-pan-gantt-bar) - 7px);
+    margin-inline-start: -12px;
+    padding: 0;
+    border: 1px solid $o-action;
+    font-size: 12px;
+    line-height: 1;
+}

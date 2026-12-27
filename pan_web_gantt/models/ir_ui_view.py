@@ -49,6 +49,7 @@ ATTRIBUTES = {
     "plan",
     "scales",
     "show_time",
+    "split",
     "string",
     "week_start",
 }

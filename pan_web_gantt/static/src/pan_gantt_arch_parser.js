@@ -54,6 +54,7 @@ export class PanGanttArchParser {
             danger: expression("danger"),
             fixedLength: expression("fixed_length"),
             dependsOn: field("depends_on"),
+            split: exprToBoolean(attr("split")),
             swap: list(attr("swap")).filter((name) => name in fields),
             plan: attr("plan"),
             readonly: expression("readonly"),

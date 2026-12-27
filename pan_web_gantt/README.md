@@ -48,6 +48,7 @@ not stored or a missing date is an error, not an empty screen.
 | `depends_on` | A field with the records of the same model that come first: a line from the end of the one to the start of the other, red when the other starts before the first ends. A line shows, it moves nothing | |
 | `swap` | Many2many fields, by comma. A drag from the row of one value to that of another swaps that one value and keeps the rest. Without it such a bar stays on its row | |
 | `plan` | A domain. An empty spot then opens the records it finds without one of the two dates, within the search and for that row (or for nobody yet), and the one chosen gets the time and the row. New is there for who may create | |
+| `split` | `1`: a bar can be cut in two. Needs the right to create, and a bar that can be made shorter: not `readonly`, not `fixed_length` | no |
 | `fixed_rows` | `1`: a bar moves in time only, never to another row, with the mouse, a finger or the keyboard | no |
 | `day_start`, `day_stop` | Hours a new record gets when it is made on whole days, `8.5` is 8:30 | `9`, `17` |
 | `ask`, `ask_if` | A selection field the user picks from before a move, resize or delete is saved, for records where `ask_if` holds. A write gets it as a value, a delete as `context[field]` | |
@@ -68,7 +69,8 @@ and `pan_gantt_domain` (the filter of the search bar).
 
 Everything on the screen comes from one call, `pan_gantt_load`, with the rights
 of the reader, a drag or resize is saved with `pan_gantt_write`, and a record chosen for
-an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile.
+an empty spot with `pan_gantt_plan`, which refuses one that got its dates meanwhile. A bar cut in two
+goes through `pan_gantt_split`.
 Methods to override on the model:
 
 - `_pan_gantt_rows(field_name, domain, start, stop)`: the rows that are there
@@ -91,6 +93,21 @@ Methods to override on the model:
   `danger` draws it red, `done` as passed.
 - `_pan_gantt_plan(vals)`: what choosing a record for an empty spot writes. The context has
   `pan_gantt_scale`: in every scale but `day` the spot stands for its whole day.
+- `_pan_gantt_split(first, second)`: cuts the record in two and returns the new one. `first` is what shortens this
+  record, `{stop field: value}`; `second` is what the copy gets, `{start field: value, stop field: value}`, both as
+  strings or dates that `write` takes. By default it writes `first` and then returns `self.copy(second)`. The rights
+  to write, the moment and what the screen showed are checked before it is called. Override it where more than the
+  time has to be divided, or where the parts have to know each other:
+
+  ```python
+  def _pan_gantt_split(self, first, second):
+      hours = self.hours
+      new = super()._pan_gantt_split(first, second)
+      new.hours = hours - self.hours
+      return new
+  ```
+
+  `ask` is not asked for a split: what it means for a series is up to this method.
 
 The first two, and what a search or a computed field does meanwhile, see
 `pan_gantt_start` and `pan_gantt_stop` in the context.
@@ -104,8 +121,13 @@ The first two, and what a search or a computed field does meanwhile, see
 | Resize | drag an end | | Shift + left or right |
 | Make | drag over empty time, or click | tap | Enter on a row |
 | Open | click | tap | Enter |
+| Split | the scissors under a bar | in the details | S |
 | Delete | in the details | in the details | Delete |
 | Give up | Escape, or drop outside | drop outside | |
+
+The scissors cut a day at a quarter of an hour, and every other scale between two
+days; there they are not on a bar within one day. The details and the key S ask
+for the moment, and take any quarter.
 
 A step is a quarter of an hour in a day; in a week a move is by days and a
 resize by hours; in a month and a year it is days. A move by days keeps the
