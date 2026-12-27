@@ -18,7 +18,9 @@ def events(text):
     """``[{name: value}]`` of a calendar, still escaped."""
     parts = unfold(text).split("BEGIN:VEVENT\r\n")[1:]
     return [
-        dict(line.split(":", 1) for line in part.split("END:VEVENT")[0].splitlines())
+        dict(
+            line.split(":", 1) for line in part.split("\r\nEND:VEVENT")[0].split("\r\n")
+        )
         for part in parts
     ]
 
@@ -96,7 +98,7 @@ class TestFeed(FeedCase):
         self.assertEqual(found, ["2029-12-10", "2030-12-20"])
 
     def test_text_is_escaped_and_folded(self):
-        note = "a;b,c\\d\r\nEND:VEVENT\nX\x00\x1f\u2028" + "é€😀" * 60
+        note = "a;b,c\\d\r\nEND:VEVENT\nX\x01\x1f\u2028" + "é€😀" * 60
         self.published(self.ann, "2030-01-07 08:00", "17:00", note=note)
         text = self.read(self.feed(self.ann))
         self.assertTrue(text.endswith("END:VCALENDAR\r\n"))
@@ -113,12 +115,13 @@ class TestFeed(FeedCase):
     def test_in_the_language_of_who_reads_it(self):
         self.env["res.lang"]._activate_lang("nl_NL")
         self.bar.with_context(lang="nl_NL").name = "Tapkast"
-        self.published(self.ann, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
-        self.ann.user_id.lang = "nl_NL"
-        if self.env["pan.planning.role"]._fields["name"].translate:
-            (event,) = events(self.read(self.feed(self.ann)))
-            self.assertEqual(event["SUMMARY"], "Tapkast")
-        self.assertEqual(self.ann._pan_get_lang(self.company), "nl_NL")
+        self.published(self.tom, "2030-01-07 08:00", "17:00", role_id=self.bar.id)
+        feed = self.feed(self.tom)
+        (event,) = events(self.read(feed))
+        self.assertEqual(event["SUMMARY"], "Bar")
+        self.tom.employee_id.lang = "nl_NL"
+        (event,) = events(self.read(feed))
+        self.assertEqual(event["SUMMARY"], "Tapkast")
 
     def test_one_address_until_it_is_renewed(self):
         feed = self.feed(self.ann)

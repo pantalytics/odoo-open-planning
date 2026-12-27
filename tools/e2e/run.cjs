@@ -503,7 +503,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await planner.call("pan.planning.publish", "action_publish", [[send]]);
         const told = (await read()).includes("For the app");
         await phone.dialog().locator("button[name=action_withdraw]").tap();
-        await phone.dialog().locator("button.btn-primary").last().tap();
+        await phone.page.getByRole("button", {name: "Ok", exact: true}).tap();
         await phone.settle(600);
         const after = (await fetch(BASE + path)).status;
         return same([before > 0, quiet, told, after, clean(phone)], [true, false, true, 404, true]);

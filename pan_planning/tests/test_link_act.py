@@ -242,9 +242,10 @@ class TestLinkForms(HttpCase, LinkCase):
         self.assertNotIn("Kitchen", page.text)
         self.assertEqual(page.headers["X-Frame-Options"], "DENY")
         self.company.write({"pan_planning_link_act": False, "pan_planning_feed": False})
-        page = self.page().text
-        self.assertNotIn("<form", page)
-        self.assertNotIn("Free one", page)
+        page = self.page()
+        self.assertEqual((page.status_code, "10 January" in page.text), (200, True))
+        self.assertNotIn("<form", page.text)
+        self.assertNotIn("Free one", page.text)
 
     def test_take(self):
         shift = self.published(None, "2030-01-07 08:00", "17:00")
@@ -287,7 +288,8 @@ class TestLinkForms(HttpCase, LinkCase):
             self.url_open(f"{path}?calendar=1&shift={shift.id * 2}", method=method)
         self.env.invalidate_all()
         self.assertFalse(shift.resource_id)
-        self.assertFalse(self.env["pan.planning.feed"].search([]))
+        feeds = self.env["pan.planning.feed"]
+        self.assertFalse(feeds.search([("resource_id", "=", self.tom.id)]))
 
     def test_not_without_the_form(self):
         shift = self.published(None, "2030-01-07 08:00", "17:00")

@@ -230,6 +230,7 @@ class TestRpc(HttpCase):
 
     def test_the_calendar_address_is_only_ones_own(self):
         feed = "pan.planning.feed"
+        self.env.company.pan_planning_feed = False
         self.assertEqual(
             self.seen("ann", "action_add_to_calendar", None, []), "UserError"
         )
