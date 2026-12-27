@@ -60,7 +60,7 @@ class PlanningPublish(models.TransientModel):
         return self.env["pan.planning.shift"].search(
             waiting
             & here
-            & Domain(self.domain or [])
+            & self.env["pan.planning.shift"]._get_timeline_domain(self.domain)
             & Domain("company_id", "in", self.env.companies.ids)
         )
 

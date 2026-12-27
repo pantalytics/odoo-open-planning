@@ -298,6 +298,17 @@ class TestProject(PlanningCase):
         for record in (self.task, self.project):
             action = record.with_user(self.planner).action_pan_shifts()
             self.assertEqual(self.Shift.search(action["domain"]), shift)
+            new = self.Shift.with_context(
+                default_start="2030-01-07 08:00:00",
+                default_stop="2030-01-07 12:00:00",
+                **action["context"],
+            )
+            new = Form(new).save()
+            self.assertEqual(new.project_id, self.project)
+            self.assertEqual(
+                new.task_id.id, record.id if record == self.task else False
+            )
+            new.unlink()
 
     def test_a_project_of_another_company(self):
         other = self.env["res.company"].create({"name": "Other"})

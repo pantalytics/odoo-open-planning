@@ -218,6 +218,38 @@ class TestSale(SaleCase):
         self.assertEqual((shift.sale_line_id, shift.role_id), (line, self.kitchen))
         self.assertEqual(shift.sale_order_id, line.order_id)
 
+    def new(self, order):
+        """Planned on the order, and then New."""
+        action = order.with_user(self.planner).action_pan_shifts()
+        return Form(
+            self.Shift.with_context(
+                default_start="2030-01-07 08:00:00",
+                default_stop="2030-01-07 12:00:00",
+                **action["context"],
+            )
+        )
+
+    def test_a_new_shift_from_the_order(self):
+        line = self.order(8)
+        shift = self.new(line.order_id).save()
+        self.assertEqual((shift.sale_line_id, shift.role_id), (line, self.kitchen))
+
+    def test_a_new_shift_from_an_order_with_more_lines(self):
+        """The form asks which one, or the shift is not on the order. The role comes along."""
+        line = self.order(8)
+        order = line.order_id
+        second = line.copy({"order_id": order.id})
+        form = self.new(order)
+        self.assertFalse(form.sale_line_id)
+        with self.assertRaisesRegex(AssertionError, "sale_line_id"):
+            form.save()
+        form.sale_line_id = second
+        form.stop = self.at("2030-01-07 17:00")
+        form.start = self.at("2030-01-07 08:00")
+        shift = form.save()
+        self.assertEqual((shift.sale_line_id, shift.role_id), (second, self.kitchen))
+        self.assertEqual(self.new(order).sale_line_id, line, "the one that is left")
+
     def test_an_order_of_another_company(self):
         line = self.order(8)
         other = self.env["res.company"].create({"name": "Other"})

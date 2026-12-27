@@ -23,7 +23,7 @@ class PlanningShift(models.Model):
 
     @api.model
     def default_get(self, field_names):
-        """A new shift on the row of an order is for what is still to be planned of it."""
+        """A new shift on an order is for what is still to be planned of it. With more than one line the form asks."""
         values = super().default_get(field_names)
         # The order follows from its line.
         values.pop("sale_order_id", None)
@@ -32,14 +32,20 @@ class PlanningShift(models.Model):
         )
         if order and "sale_line_id" in field_names and not values.get("sale_line_id"):
             lines = order.order_line.filtered("product_id.pan_is_planned")
-            line = lines.filtered("pan_to_plan_hours")[:1] or lines[:1]
+            line = lines.filtered("pan_to_plan_hours") or lines
+            line = line if len(line) == 1 else line.browse()
             role = line.product_id.pan_planning_role_id
             values["sale_line_id"] = line.id
-            if line:
-                values["company_id"] = line.company_id.id
+            if lines:
+                values["company_id"] = order.company_id.id
             if role and not values.get("role_id"):
                 values["role_id"] = role.id
         return values
+
+    @api.onchange("sale_line_id")
+    def _onchange_sale_line_id(self):
+        if self.sale_line_id and not self.role_id:
+            self.role_id = self.sale_line_id.product_id.pan_planning_role_id
 
     @api.model
     def _pan_gantt_rows(self, field_name, domain, start, stop):
@@ -68,3 +74,22 @@ class PlanningShift(models.Model):
                         "%s is of another company.", shift.sale_order_id.display_name
                     )
                 )
+
+    def _pan_get_tracks(self):
+        """The shifts of one order line, per unit that is sold for a period. One after the other is one unit, as when
+        the planner split a shift; at the same time is one more. A few minutes to take over are not."""
+
+        def is_beside(shift, other):
+            together = min(shift.stop, other.stop) - max(shift.start, other.start)
+            length = min(shift.stop - shift.start, other.stop - other.start)
+            return together * 2 >= length
+
+        tracks = []
+        for shift in self.sorted(lambda shift: (shift.start, shift.id)):
+            for index, track in enumerate(tracks):
+                if not any(is_beside(shift, other) for other in track):
+                    tracks[index] = track | shift
+                    break
+            else:
+                tracks.append(shift)
+        return tracks

@@ -8,6 +8,7 @@ from . import repeat
 from . import sending
 from . import timeline
 from . import shift
+from . import shift_filter
 from . import shift_template
 from . import shift_sent
 from . import shift_conflict

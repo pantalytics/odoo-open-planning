@@ -35,7 +35,7 @@ class PlanningShift(models.Model):
             raise UserError(self.env._("Show a week first."))
         copies = self._copy_week(
             fields.Date.to_date(context["pan_gantt_first_day"]),
-            context.get("pan_gantt_domain") or [],
+            self._get_timeline_domain(context.get("pan_gantt_domain")),
         )
         if copies:
             message = self.env._("%s shifts copied.", len(copies))
