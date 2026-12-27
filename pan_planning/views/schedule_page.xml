@@ -59,10 +59,13 @@
     </template>
 
     <template id="schedule_page">
-        <t t-call="web.frontend_layout">
+        <!-- Not the layout of the website: it needs one, and brings its menu and the code that counts visitors. -->
+        <t t-call="web.layout">
             <t t-set="title">Schedule</t>
-            <t t-set="no_header" t-value="True" />
-            <t t-set="no_footer" t-value="True" />
+            <t t-set="head">
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <t t-call-assets="web.assets_frontend" t-js="false" />
+            </t>
             <main class="container py-4" style="max-width: 640px;">
                 <h1 class="h3 mb-0" t-out="name" />
                 <p class="text-muted"><t t-out="company.name" />, <t t-out="tz" /></p>
