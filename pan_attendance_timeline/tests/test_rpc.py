@@ -75,6 +75,9 @@ class TestRpc(HttpCase):
                     login, "pan_gantt_write", self.attendance.ids, vals, {}
                 )
                 self.assertEqual(result, "AccessError", login)
+                many = [[self.attendance.id, vals, {}]]
+                result = self.call(login, "pan_gantt_write_many", many)
+                self.assertEqual(result, "AccessError", login)
 
     def test_the_end_is_not_written_past_the_checks(self):
         self.employee.attendance_manager_id = self.users["officer"]

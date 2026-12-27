@@ -114,6 +114,10 @@ class TestRpc(HttpCase):
                 ("action_create_days", [{}, ["2030-01-07"]]),
                 ("action_print_week", [[]]),
                 (
+                    "pan_gantt_write_many",
+                    [[[self.mine.id, {"start": "2030-01-07 07:00:00"}, {}]]],
+                ),
+                (
                     "pan_gantt_split",
                     [
                         self.mine.ids,

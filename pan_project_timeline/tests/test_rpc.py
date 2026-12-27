@@ -122,6 +122,10 @@ class TestRpc(HttpCase):
                     "AccessError",
                     (login, method),
                 )
+                many = [[task.id, vals, {}]]
+                self.assertEqual(
+                    self.call(login, "pan_gantt_write_many", many), "AccessError", login
+                )
         self.env.invalidate_all()
         self.assertEqual(str(self.shown.pan_planned_start), "2030-01-08 08:00:00")
         self.assertIs(
