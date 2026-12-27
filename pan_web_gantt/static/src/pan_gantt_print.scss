@@ -13,15 +13,15 @@
         max-height: none !important;
         min-height: 0 !important;
         overflow: visible !important;
+        page: pan_gantt; // from the top on: another kind of page before it would come out empty
     }
 
-    // It would have an upright page of its own.
+    // The title says what it is.
     .o_action:has(.o_pan_gantt_grid) .o_control_panel {
         display: none !important;
     }
 
     .o_pan_gantt {
-        page: pan_gantt;
         print-color-adjust: exact;
 
         .alert {

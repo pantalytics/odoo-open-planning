@@ -168,7 +168,8 @@ export class PanGanttController extends Component {
     // ---------------------------------------------------------------------------------------------- period
 
     get scales() {
-        return Object.fromEntries(this.model.meta.scales.map((scale) => [scale, { description: SCALE_LABELS[scale] }]));
+        const labels = this.ui.isSmall ? { ...SCALE_LABELS, period: _t("Custom") } : SCALE_LABELS;
+        return Object.fromEntries(this.model.meta.scales.map((scale) => [scale, { description: labels[scale] }]));
     }
 
     get title() {
@@ -188,6 +189,9 @@ export class PanGanttController extends Component {
             return `${QUARTERS[quarter].description} ${year}`;
         }
         if (scale === "period") {
+            if (this.ui.isSmall) {
+                return [start, last].map((date) => date.toLocaleString({ day: "numeric", month: "numeric" })).join(" - ");
+            }
             const day = { day: "numeric", month: "short" };
             const end = last.toLocaleString({ ...day, year: "numeric" });
             if (start.hasSame(last, "day")) {
