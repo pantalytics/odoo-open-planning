@@ -8,6 +8,8 @@
         <field name="arch" type="xml">
             <field name="role_id" position="after">
                 <field name="project_id" options="{'no_create': True}" groups="project.group_project_user" />
+                <!-- A template fills it in for who may not choose one. -->
+                <field name="project_id" invisible="1" groups="!project.group_project_user" />
                 <field name="task_id" options="{'no_create': True}" groups="project.group_project_user" invisible="not project_id" />
             </field>
         </field>
@@ -57,7 +59,8 @@
         <field name="inherit_id" ref="pan_planning.shift_form_days" />
         <field name="arch" type="xml">
             <field name="role_id" position="after">
-                <field name="project_id" options="{'no_create': True}" groups="project.group_project_user" />
+                <field name="project_id" options="{'no_create': True}" invisible="'project_id' in context.get('pan_gantt_rows', [])" groups="project.group_project_user" />
+                <field name="project_id" invisible="1" groups="!project.group_project_user" />
             </field>
         </field>
     </record>

@@ -32,7 +32,12 @@
         "views/menus.xml",
     ],
     "assets": {
-        "web.assets_backend": ["pan_planning/static/src/**/*"],
+        "web.assets_backend": [
+            "pan_planning/static/src/**/*",
+            ("remove", "pan_planning/static/src/shift_gantt.js"),
+        ],
+        # With the timeline it is made of.
+        "web.assets_backend_lazy": ["pan_planning/static/src/shift_gantt.js"],
         "web.assets_unit_tests": ["pan_planning/static/tests/**/*"],
     },
     "demo": ["data/demo.xml"],

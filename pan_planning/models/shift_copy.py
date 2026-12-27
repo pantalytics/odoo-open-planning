@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.fields import Domain
+from odoo.fields import Command, Domain
 
 from ..tools import to_local, to_utc
 
@@ -22,6 +22,15 @@ class PlanningShift(models.Model):
         ondelete="set null",
     )
     copied_weeks = fields.Integer(copy=False, readonly=True)
+    # The copies of the whole shift this one was cut from: they stand for this part too.
+    whole_copy_ids = fields.Many2many(
+        "pan.planning.shift",
+        "pan_planning_shift_whole_copy_rel",
+        "shift_id",
+        "copy_id",
+        copy=False,
+        readonly=True,
+    )
 
     _copied_once = models.Constraint(
         "UNIQUE(copied_from_id, copied_weeks)",
@@ -89,6 +98,9 @@ class PlanningShift(models.Model):
             )
             .copied_from_id
         )
+        done |= shifts.filtered(
+            lambda shift: weeks in shift.sudo().whole_copy_ids.mapped("copied_weeks")
+        )
         runs = defaultdict(bool)
         for repeat in shifts.sudo().repeat_id:
             tz = repeat.tz
@@ -144,5 +156,9 @@ class PlanningShift(models.Model):
         its own hours. Who was told about the whole keeps seeing that until the planner publishes."""
         self.ensure_one()
         values = {**self._get_copied_values(), **second}
+        values["swap_requested"] = bool(values["resource_id"]) and self.swap_requested
+        # First written, so that a copy that is made at the same moment is seen, or makes this start over.
         self.write(first)
-        return self.create(values)
+        copies = self.sudo().search([("copied_from_id", "=", self.id)])
+        copies |= self.sudo().whole_copy_ids
+        return self.create({**values, "whole_copy_ids": [Command.set(copies.ids)]})

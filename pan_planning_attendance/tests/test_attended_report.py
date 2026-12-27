@@ -41,6 +41,19 @@ class TestAttendedReport(PlanningCase):
             for each in records
         ]
 
+    def test_a_night_cut_in_two(self):
+        """One attendance over both halves: its hours stay with one of them, and nobody was absent."""
+        self.shift(self.ann, "2030-01-07 22:00", "2030-01-08 02:00")
+        self.shift(self.ann, "2030-01-08 02:00", "2030-01-08 06:00")
+        self.shift(self.ann, "2030-01-01 08:00", "17:00")
+        self.attend(self.ann, "2030-01-07 22:00", "2030-01-08 06:00")
+        rows = self.rows(self.ann)
+        self.assertEqual(
+            [(row[0], row[4]) for row in rows],
+            [("2030-01-01", "absent"), ("2030-01-07", "both"), ("2030-01-08", "both")],
+        )
+        self.assertEqual([row[2] for row in rows[1:]], [8, 0])
+
     def test_planned_next_to_attended(self):
         self.shift(self.ann, "2030-01-07 08:00", "17:00")
         self.attend(self.ann, "2030-01-07 08:00", "12:00")

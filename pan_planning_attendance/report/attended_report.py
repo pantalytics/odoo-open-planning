@@ -11,6 +11,9 @@ class PlanningAttendedReport(models.Model):
     shift it is about, which is the one it has most time in common with: who checks in at five to midnight, or at
     five past, was there for the same night. Only its first sixteen hours choose, from where Odoo calls it an error: who
     forgets to check out is not there for the shift of the next day. Without a shift it counts on the day of the check-in.
+
+    Somebody is absent only when no attendance touches a shift of that day: a night cut in two is one attendance, whose
+    hours are with one of the halves, and who worked it was there for both.
     """
 
     _name = "pan.planning.attended.report"
@@ -83,8 +86,9 @@ class PlanningAttendedReport(models.Model):
                 SELECT id, employee_id, start, stop, generate_series(start::date + 2, stop::date, '1 day')::date
                   FROM pan_planning_shift
                  WHERE employee_id IS NOT NULL AND SIGN(stop::date - start::date - 1) = 1
-            ), matches AS (
-                SELECT DISTINCT ON (attendance.id) attendance.id, shift.start
+            ), shared_time AS MATERIALIZED (
+                SELECT attendance.id, shift.id AS shift_id, shift.start,
+                       LEAST(shift.stop, attendance.until) - GREATEST(shift.start, attendance.check_in) AS shared
                   FROM attendances attendance
                   JOIN (VALUES (0), (1)) AS days (number)
                     ON attendance.check_in::date + days.number <= attendance.until::date
@@ -92,15 +96,20 @@ class PlanningAttendedReport(models.Model):
                     ON shift.employee_id = attendance.employee_id
                    AND shift.touched = attendance.check_in::date + days.number
                  WHERE shift.start < attendance.until AND shift.stop > attendance.check_in
-              ORDER BY attendance.id,
-                       LEAST(shift.stop, attendance.until) - GREATEST(shift.start, attendance.check_in) DESC,
-                       shift.start, shift.id
+            ), matches AS (
+                SELECT DISTINCT ON (id) id, start
+                  FROM shared_time
+              ORDER BY id, shared DESC, start, shift_id
+            ), attended_shifts AS (
+                SELECT DISTINCT shift_id FROM shared_time
             ), lines AS MATERIALIZED (
                 SELECT shift.employee_id, people.company_id,
                        (shift.start AT TIME ZONE 'UTC' AT TIME ZONE people.tz)::date AS day,
-                       shift.start, shift.allocated_hours AS planned, NULL::numeric AS attended, FALSE AS is_there
+                       shift.start, shift.allocated_hours AS planned, NULL::numeric AS attended,
+                       attended.shift_id IS NOT NULL AS is_there
                   FROM pan_planning_shift shift
                   JOIN people ON people.id = shift.employee_id
+             LEFT JOIN attended_shifts attended ON attended.shift_id = shift.id
              UNION ALL
                 SELECT attendance.employee_id, people.company_id,
                        (COALESCE(shift.start, attendance.check_in) AT TIME ZONE 'UTC' AT TIME ZONE people.tz)::date,

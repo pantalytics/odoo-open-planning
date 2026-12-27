@@ -58,8 +58,15 @@ class TestShift(PlanningCase):
         self.assertEqual(shift.department_id, department)
         self.assertEqual(shift.user_id, self.ann.user_id)
         self.assertEqual(shift.role_id, self.bar)
-        shift.resource_id = self.bob
-        self.assertEqual(shift.role_id, self.kitchen, "Bob does not do the bar")
+
+    def test_a_role_stays_with_who_takes_over(self):
+        """Dragged onto somebody without that role it is still the same work; without a role it gets theirs."""
+        shift = self.shift(None, "2030-01-07 08:00", "17:00", role_id=self.kitchen.id)
+        shift.pan_gantt_write({"resource_id": self.ann.id}, {"resource_id": False})
+        self.assertEqual((shift.resource_id, shift.role_id), (self.ann, self.kitchen))
+        plain = self.shift(None, "2030-01-08 08:00", "17:00")
+        plain.resource_id = self.bob
+        self.assertEqual(plain.role_id, self.kitchen)
 
     def test_a_machine_is_planned_too(self):
         machine = self.env["resource.resource"].create(
@@ -76,6 +83,12 @@ class TestShift(PlanningCase):
     def test_refuses_what_cannot_be(self):
         with self.assertRaises(IntegrityError), mute_logger("odoo.sql_db"):
             self.shift(self.ann, "2030-01-07 17:00", "08:00")
+        with self.assertRaises(ValidationError):
+            self.shift(self.ann, "2030-01-07 08:00", "2031-01-07 17:00")
+        shift = self.shift(self.ann, "2030-01-07 08:00", "17:00")
+        for hours in (-1, 81):
+            with self.assertRaisesRegex(ValidationError, "from 0 to 80 hours"):
+                shift.allocated_hours = hours
 
     def test_a_resource_of_another_company(self):
         other = self.env["res.company"].create({"name": "Other"})

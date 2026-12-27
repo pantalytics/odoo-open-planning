@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo noupdate="1">
+    <record id="rule_template_company" model="ir.rule">
+        <field name="name">Shift templates: projects of the companies of the user</field>
+        <field name="model_id" ref="pan_planning.model_pan_planning_template" />
+        <field name="domain_force">["|", ("project_id", "=", False), ("project_id.company_id", "in", [*company_ids, False])]</field>
+    </record>
+</odoo>
