@@ -1,6 +1,6 @@
 // Copyright 2026 Pantalytics B.V.
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import { Component, onWillUnmount, reactive, status, useRef, useState } from "@odoo/owl";
+import { Component, onWillStart, onWillUnmount, onWillUpdateProps, reactive, status, useRef, useState } from "@odoo/owl";
 import { ConfirmationDialog, deleteConfirmationMessage } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { DateTimePickerPopover } from "@web/core/datetime/datetime_picker_popover";
@@ -12,7 +12,6 @@ import { _t } from "@web/core/l10n/translation";
 import { usePopover } from "@web/core/popover/popover_hook";
 import { evaluateExpr } from "@web/core/py_js/py";
 import { useBus, useOwnedDialogs, useService } from "@web/core/utils/hooks";
-import { useModel } from "@web/model/model";
 import { useSetupAction } from "@web/search/action_hook";
 import { CogMenu } from "@web/search/cog_menu/cog_menu";
 import { QUARTERS } from "@web/search/utils/dates";
@@ -121,11 +120,16 @@ export class PanGanttController extends Component {
         this.addDialog = useOwnedDialogs();
         const formView = (this.env.config.views || []).find((view) => view[1] === "form");
         this.formViewId = this.props.archInfo.formViewId || (formView && formView[0]) || false;
-        this.model = useModel(this.props.Model, {
-            ...this.props.archInfo,
-            resModel: this.props.resModel,
-            fields: this.props.fields,
-            state: this.props.state,
+        const { Model, archInfo, resModel, fields, state } = this.props;
+        this.model = new Model(this.env, { ...archInfo, resModel, fields, state }, { orm: useService("orm") });
+        const search = ({ domain, context, groupBy }) => ({ domain, context, groupBy });
+        onWillStart(async () => {
+            await this.model.load(search(this.props));
+            this.model.whenReady.resolve();
+        });
+        // Not useModel: it lets the screen wait for the read, and what is shown meanwhile would not be drawn.
+        onWillUpdateProps((nextProps) => {
+            this.model.load(search(nextProps));
         });
         useBus(this.model.bus, "update", () => this.render(true));
         const { dateStart, dateStop, multiCreateView } = this.props.archInfo;
@@ -217,9 +221,9 @@ export class PanGanttController extends Component {
     }
 
     move(step) {
-        const { date, scale, range, period } = this.model;
+        const { date, scale, range } = this.model.next;
         if (scale === "period") {
-            const days = step * countDays(period.start, period.stop);
+            const days = step * countDays(range[0], range[1].plus({ days: 1 }));
             return this.loadRange(range.map((day) => day.plus({ days })));
         }
         return this.model.load({ date: date.plus({ [`${scale}s`]: step }) });
@@ -233,10 +237,10 @@ export class PanGanttController extends Component {
     }
 
     today() {
-        const { period, scale } = this.model;
+        const { range, scale } = this.model.next;
         if (scale === "period") {
             const from = DateTime.local().startOf("day");
-            return this.loadRange([from, from.plus({ days: countDays(period.start, period.stop) - 1 })]);
+            return this.loadRange([from, from.plus({ days: countDays(...range) })]);
         }
         return this.model.load({ date: DateTime.local() });
     }

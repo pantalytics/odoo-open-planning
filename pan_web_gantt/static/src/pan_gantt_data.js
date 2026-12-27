@@ -12,7 +12,7 @@ import { is24HourFormat } from "@web/core/l10n/time";
 import { _t } from "@web/core/l10n/translation";
 import { evaluate } from "@web/core/py_js/py";
 import { user } from "@web/core/user";
-import { KeepLast, Mutex } from "@web/core/utils/concurrency";
+import { Mutex } from "@web/core/utils/concurrency";
 import { Model } from "@web/model/model";
 import { getColumns, getExtent, getGrid, getPeriod, HOUR, share, stack, toPosition, weekNumber } from "./pan_gantt_scales";
 
@@ -35,7 +35,8 @@ export class PanGanttData extends Model {
         this.meta = { ...params };
         // Not the one of the component: a move that was still to be saved when somebody left would be lost with it.
         this.orm = this.env.services.orm;
-        this.keepLast = new KeepLast();
+        this.reads = 0;
+        this.asked = {};
         this.saving = new Mutex();
         this.closed = new Set();
         this.records = new Map();
@@ -58,11 +59,26 @@ export class PanGanttData extends Model {
         return `pan_gantt.scale.${this.meta.resModel}.${this.env.config?.viewId || 0}`;
     }
 
+    /** The scale, range and date the user asked for last, also while they are being read. */
+    get next() {
+        const { scale, range, date } = this;
+        return { scale, range, date, ...this.asked };
+    }
+
+    /**
+     * Reads what is asked on top of what was asked before and is not there yet. The last read is the one that is
+     * shown; one that was overtaken is done when the last one is.
+     */
+    load(params = {}) {
+        this.loading = this.read(params);
+        return this.loading;
+    }
+
     /**
      * @param {Object} params what changed: domain, context, groupBy from the search, or scale and date from the view
      * @param {number[]} [params.highlight] ids to put in the light until the next load
      */
-    async load(params = {}) {
+    async read(params) {
         for (const key of ["domain", "context", "groupBy"]) {
             if (key in params) {
                 this.meta[key] = params[key];
@@ -73,15 +89,33 @@ export class PanGanttData extends Model {
             const { initial_date } = context || {};
             this.date = initial_date ? deserializeDateTime(initial_date) : DateTime.local();
         }
-        const scale = params.scale || this.scale;
-        const range = params.range || this.range;
-        const date = params.date || this.date;
+        for (const key of ["scale", "range", "date"]) {
+            if (params[key]) {
+                this.asked[key] = params[key];
+            }
+        }
+        const { scale, range, date } = this.next;
         const asked = (this.meta.groupBy || [])
             .map((name) => name.split(":")[0])
             .filter((name) => fields[name] && !isDate(fields[name]));
         const groupBy = asked.length ? asked : this.meta.defaultGroupBy.filter((name) => fields[name]);
         const period = getPeriod(scale, date, this.meta.weekStart, range);
-        const data = await this.keepLast.add(this.fetch(period, groupBy));
+        const number = ++this.reads;
+        const isLast = () => number === this.reads;
+        let data;
+        try {
+            data = await this.fetch(period, groupBy);
+        } catch (error) {
+            if (isLast()) {
+                this.asked = {};
+                throw error;
+            }
+        }
+        if (!isLast()) {
+            // Whoever asked for the last one hears when it fails.
+            return this.loading.catch(() => {});
+        }
+        this.asked = {};
         // How it is drawn: a period from one day to another as the scale that fits.
         const grid = getGrid(scale, period);
         Object.assign(this, { scale, range, date, period, grid, groupBy, server: data });
