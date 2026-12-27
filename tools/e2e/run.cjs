@@ -176,7 +176,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await timeline();
         await next(5);
         const press = async () => {
-            await page.click(".o_control_panel button[name=action_copy_previous_week]");
+            await page.click("button[name=action_copy_previous_week]");
             const note = page.locator(".o_notification").last();
             await note.waitFor();
             const text = await note.innerText();
@@ -481,6 +481,7 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await page.waitForSelector(".o_pan_gantt_grid");
         await page.locator(".o_searchview_input").pressSequentially(`Bar ${RUN}`);
         await page.locator(".o_searchview_autocomplete .o-dropdown-item", {hasText: "Role"}).first().click();
+        await page.locator(".o_facet_value", {hasText: RUN}).waitFor();
         await next(5);
         await page.locator("button[name=action_auto_plan], .o_pan_gantt button:has-text('Auto Plan'), .o_control_panel button:has-text('Auto Plan')").first().click();
         const notification = page.locator(".o_notification", {hasText: "planned:"});
