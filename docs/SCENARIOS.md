@@ -327,3 +327,4 @@ Run on a model of the lab, not on shifts.
 | G11 | Planner | Prints the timeline | Landscape in colour, every row once, no row cut in two, the days on every page | | unit for the rows; hand: PDF of Chromium, 100 rows, week and month. Other browsers: todo |
 | G12 | Planner | Works from right to left | Days, bars, drag and arrow keys turn around | | unit; hand in Arabic, 1440 |
 | G13 | Planner | Moves a bar with the keys and leaves the screen at once | It is saved | | unit |
+| G14 | Planner in a hurry | Presses Next, a scale, a filter or a group while the one before is still loading | Both, whichever is read first; a read that fails leaves what was there | | unit, with reads held |
