@@ -108,7 +108,7 @@ test("a night of selected days ends a day later", async () => {
     expect.verifySteps([[["2026-12-22 22:00:00", "2026-12-23 06:00:00"]]]);
 });
 
-test("the part also has the bars in it; without a form, or without rights to create, only those", async () => {
+test("a part has the days and the bars in it, and Escape lets go", async () => {
     await mount(NEW);
     await dragOver([1, 0.2], [2, 1.5]);
     expect(selected()).toEqual([1, 3]);
@@ -118,13 +118,16 @@ test("the part also has the bars in it; without a form, or without rights to cre
     await press("Escape");
     await animationFrame();
     expect(box).toHaveCount(0);
-    for (const attributes of ["", `${NEW} create="0"`]) {
+});
+
+for (const [without, attributes] of [["a form", ""], ["the right to create", `${NEW} create="0"`]]) {
+    test(`without ${without} a part has only the bars in it`, async () => {
         await mount(attributes);
         await dragOver([1, 0.2], [2, 1.5], "Shift");
         expect(".o_pan_gantt_bar_selected").toHaveCount(2);
         expect(".o_pan_gantt_cell_selected, .o_pan_gantt_add").toHaveCount(0);
-    }
-});
+    });
+}
 
 test("by keyboard: Ctrl and space select, Delete deletes what is selected", async () => {
     onRpc("shift", "unlink", ({ args }) => expect.step(args));

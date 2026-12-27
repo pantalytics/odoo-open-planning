@@ -67,15 +67,15 @@ test("the scissors go away when the mouse leaves the bar", async () => {
     expect(scissors).toHaveCount(0);
 });
 
-test.tags("desktop");
-test("no scissors without the attribute, on what is readonly or on a fixed length", async () => {
-    long();
-    for (const attributes of ["", `split="1" readonly="id == 2"`, `split="1" fixed_length="1"`, `split="1" create="0"`]) {
+for (const attributes of ["", `split="1" readonly="id == 2"`, `split="1" fixed_length="1"`, `split="1" create="0"`]) {
+    test.tags("desktop");
+    test(`no scissors with ${attributes || "no attribute"}`, async () => {
+        long();
         await mount(attributes);
         await rest(2, 0.5);
         expect(scissors).toHaveCount(0);
-    }
-});
+    });
+}
 
 test("in the details: Split asks when, in the middle to begin with", async () => {
     stepSplit();

@@ -194,7 +194,7 @@ days it is in; in a month a night belongs to the day it starts on.
   the scale used last.
 - **Paper**: print from the browser. The page is landscape with the colours, all rows, the days again on every page,
   and no row cut in two, unless a row is higher than a page. A month fits the width; the text of short bars is cut
-  off as on the screen. Pictures and the lines between bars are left out. A browser that does not know `@page` names
+  off as on the screen. Pictures, the filter and the lines between bars are left out. A browser that does not know `@page` names
   prints upright until somebody chooses landscape.
 - **Right to left**: the days, the bars and the arrow keys turn around.
 - **Screen reader**: a grid with rows, days and bars by name; a move with the keyboard is said.
@@ -228,3 +228,12 @@ three times:
 Of that the server takes 0.2 to 0.3 s. Another scale on the desk takes 0.15 to
 0.5 s. Only rows on the screen are drawn: 950 bars, 4,100 elements. This is
 the view alone; what a model computes comes on top.
+
+Version 19.0.1.4.0 against 19.0.1.3.0, a like bench on another machine (4 shared CPUs at load 4 to 5), the median of
+seven times and after that of three:
+
+| | 19.0.1.3.0 | 19.0.1.4.0 |
+|---|---|---|
+| Open, desk | 0.80 s | 0.46 s |
+| Open, phone | 0.78 s | 0.46 s |
+| To the week, to the month | 0.14 s, 0.46 s | 0.12 s, 0.39 s |

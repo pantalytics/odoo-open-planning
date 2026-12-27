@@ -2,7 +2,7 @@
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 import { expect, test } from "@odoo/hoot";
 import { queryAllTexts } from "@odoo/hoot-dom";
-import { contains } from "@web/../tests/web_test_helpers";
+import { contains, getMockEnv } from "@web/../tests/web_test_helpers";
 import { bar, mount, server, setupShifts } from "./pan_gantt_helpers";
 
 setupShifts();
@@ -35,8 +35,9 @@ test("a period of one's own: chosen, moved by its length, and there again when t
     expect(".modal .o_datetime_input:eq(1)").toHaveValue("12/27/2026");
     await range("12/22/2026", "12/24/2026");
     await contains(".modal .o_pan_gantt_apply").click();
-    expect(".o_pan_gantt_title").toHaveText("Dec 22 - Dec 24, 2026");
-    expect(".scale_button_selection").toHaveText("Custom Range");
+    const { isSmall } = getMockEnv();
+    expect(".o_pan_gantt_title").toHaveText(isSmall ? "12/22 - 12/24" : "Dec 22 - Dec 24, 2026");
+    expect(".scale_button_selection").toHaveText(isSmall ? "Custom" : "Custom Range");
     expect(bar(3)).toHaveCount(1);
     expect(bar(1)).toHaveCount(0);
     await contains(".o_pan_gantt_next").click();
