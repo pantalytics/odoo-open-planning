@@ -25,7 +25,7 @@ shifts of an Odoo that comes from Enterprise.
 | `pan_web_gantt_resource` | Working hours, days off and closing days of a person or a machine on the rows of a timeline. What Planning and the timelines below share | LGPL-3 |
 | `pan_planning` | Shifts, roles, templates, repeats, publishing, own schedule, reports. Depends on `hr`, `resource`, `mail` | LGPL-3 |
 | `pan_planning_holidays`, `pan_planning_project`, `pan_planning_sale` | Install themselves: time off on the timeline; planned hours on a task and against timesheets; hours sold on an order | LGPL-3 |
-| `pan_project_timeline` | A planned start on tasks, and a timeline of them per person and per project | LGPL-3 |
+| `pan_project_timeline` | Projects on a timeline, and tasks with a planned start per person and per project | LGPL-3 |
 | `pan_mrp_timeline` | Work orders per work center, manufacturing orders per product | LGPL-3 |
 | `pan_holidays_timeline` | Who is away, per department | LGPL-3 |
 
@@ -92,11 +92,18 @@ The simplest that a small company expects. Changing one is a change to this list
 | Start and end of a task | Planned Start is ours, the end is Odoo's Deadline. A task without one of the two is not on the timeline, and is chosen for an empty spot |
 | A deadline is a promise | Choosing a task for a spot keeps its deadline, unless the spot is after it. Dragging or resizing the bar does change it |
 | What waits for what | Odoo's Blocked By, as lines between bars on the screen. Only what is still open counts |
-| Conflict of a task | It starts before the deadline of one it waits for. Red line, a sign on the bar, words on the form. Nothing moves and nothing is asked |
+| Conflict of a task | It starts before the deadline of one it waits for. Red line, a sign on the bar, words on the form. Nothing moves by itself |
+| Moving what waits along | After a drag, or a new line, one question that names the tasks. Yes moves the open tasks that wait and start too early now, and those that wait for them: to the first moment their people work after the last one they wait for, as many working hours long as they were, so over days off, and with their deadline. Without hours for it a task keeps its length on the clock. Never earlier than it was. Work orders, and tasks the user may not change, stay, and the question says so |
+| Two at once with that | The server works it out again, with the tasks locked, and refuses when the outcome is not what was offered. There is no undo: the question comes first, and nothing moves without it |
+| Drawing what waits for what | Writes Odoo's Blocked By, only in a project with Task Dependencies. Odoo refuses the circle, in its own words |
 | Late | Red: a task that is open after its deadline |
 | A deadline before the start | Refused, with the name of the task. Where the start is not on the screen it is taken away, and the task is to plan again: a customer in the portal, and a task that the calendar gives a day |
 | Deleting a task | Not from the timeline, where it reads as taking it off the plan. On the form, as ever |
 | Milestones | A flag on the end of their day: over all rows in one project, on the row of the project when there are more |
+| Deadline of a project | A flag as a milestone, named Project Deadline. Dragging a task past it is allowed: it is a sign, not a rule |
+| Projects | From Odoo's Start Date to its Expiration Date, per project manager, in the view switcher of Projects. One without dates is not a bar; its manager has a row. Who drags is up to Odoo: Project administrators |
+| Late project | Red: after its end date, unless it is Complete, in a folded stage, or all its tasks are done. The bar fills with the tasks that are done, as on Odoo's card |
+| Milestones of projects | On the row of the project's group, with the name of the project. With rows in rows they are left out: the row would not be clear |
 | A repeated task | The next one starts as much later as its deadline is |
 | Moving a work order | Odoo's own write: the length follows the work center's hours, and so does the reservation. The order then lasts from its first work order to its last, as after Odoo's Plan, and its components and product with it. One that has started stays |
 | Conflict of a work order | What Odoo says of it in the list, and a start before one it waits for is finished. Red |

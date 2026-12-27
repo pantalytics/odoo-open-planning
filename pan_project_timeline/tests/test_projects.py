@@ -213,3 +213,18 @@ class TestProjects(TransactionCase):
         self.project.allow_task_dependencies = True
         second.with_user(self.bob).pan_gantt_write(vals, {})
         self.assertEqual(second.depend_on_ids, first)
+
+    def test_assignees_in_the_details(self):
+        both = self.ann | self.bob
+        task = self.env["project.task"].create(
+            {
+                "name": "a",
+                "project_id": self.project.id,
+                "user_ids": [Command.set(both.ids)],
+            }
+        )
+        self.assertEqual(task.with_user(self.bob).pan_assignees, "Ann and Bob")
+        task.user_ids = self.bob
+        self.assertEqual(task.with_user(self.bob).pan_assignees, "Bob")
+        task.user_ids = False
+        self.assertFalse(task.with_user(self.bob).pan_assignees)

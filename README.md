@@ -29,7 +29,7 @@ These do too, and also work without Planning: install the one you want.
 
 | Module | What | Licence |
 |---|---|---|
-| `pan_project_timeline` | A planned start on tasks, and a timeline of them per person and per project | LGPL-3 |
+| `pan_project_timeline` | Projects on a timeline, and tasks with a planned start per person and per project | LGPL-3 |
 | `pan_mrp_timeline` | Work orders per work center, manufacturing orders per product | LGPL-3 |
 | `pan_holidays_timeline` | Who is away, per department | LGPL-3 |
 

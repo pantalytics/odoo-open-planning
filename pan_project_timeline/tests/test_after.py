@@ -106,8 +106,8 @@ class TestAfter(TestPeople):
 
     def test_flexible_hours_go_by_the_company(self):
         self.env.company.resource_calendar_id.tz = "Europe/Amsterdam"
-        self.of_ann.resource_id.calendar_id = False
-        self.assertTrue(self.of_ann.resource_id._is_flexible())
+        self.of_ann.calendar_id = False
+        self.assertTrue(self.of_ann._is_flexible())
         walls = self.after("07 07", "10 16")
         roof = self.after("11 07", "11 16", walls)
         self.move(walls, "11 16")
