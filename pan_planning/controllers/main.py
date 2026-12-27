@@ -1,5 +1,8 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import uuid
+from urllib.parse import urlencode
+
 from werkzeug.exceptions import Forbidden, NotFound
 
 from odoo import http
@@ -33,11 +36,18 @@ class PlanningController(http.Controller):
         user = request.env.user
         return not user._is_internal() or user == link.resource_id.user_id
 
-    def _back(self, link, is_done, text=None, shift=None):
-        """To the page, with the answer. Reading the page again does not send the form again."""
+    def _back(self, link, is_done, text=None, shift=None, **query):
+        """To the page, with the answer. Reading the page again does not send the form again.
+
+        The page only reads the answer: to take it out of the session there would lose the one to a second tap, that
+        is written at the same moment.
+        """
         if text:
-            request.session["pan_planning_answer"] = [is_done, text, shift]
-        return self._private(request.redirect(link._get_path(), 303))
+            query["answer"] = uuid.uuid4().hex
+            answer = [query["answer"], is_done, text, shift]
+            request.session["pan_planning_answer"] = answer
+        path = link._get_path() + (f"?{urlencode(query)}" if query else "")
+        return self._private(request.redirect(path, 303))
 
     def _private(self, response):
         response.headers["Cache-Control"] = "no-store"
@@ -76,6 +86,7 @@ class PlanningController(http.Controller):
                 **can.get(shift, {}),
             }
 
+        answer = request.session.get("pan_planning_answer") or [None]
         has_feed = is_own and company.pan_planning_feed
         feeds = link.env["pan.planning.feed"]
         return self._private(
@@ -88,7 +99,9 @@ class PlanningController(http.Controller):
                     "tz": tz,
                     "path": link._get_path(),
                     "csrf": request.csrf_token(),
-                    "answer": request.session.pop("pan_planning_answer", None),
+                    "answer": answer[0]
+                    and answer[0] == kwargs.get("answer")
+                    and answer[1:],
                     "shifts": [show(shift) for shift in shifts],
                     "offered": [show(shift) for shift in offered],
                     "has_feed": has_feed,
@@ -137,11 +150,8 @@ class PlanningController(http.Controller):
             feeds._get_of(*who).unlink()
             return self._back(link, True, link.env._("The address is withdrawn."))
         feeds._get_or_make(*who, renew=what == "renew")
-        response = self._back(
-            link, True, what == "renew" and link.env._("This is the new address.")
-        )
-        response.headers["Location"] += "?calendar=1"
-        return response
+        text = what == "renew" and link.env._("This is the new address.")
+        return self._back(link, True, text, calendar=1)
 
     @http.route(
         "/planning/calendar/<string:token>.ics",

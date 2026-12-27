@@ -103,6 +103,17 @@
                     <h2 class="h4 mt-5">Open Shifts</h2>
                     <t t-foreach="offered" t-as="shift" t-call="pan_planning.schedule_page_shift" />
                 </section>
+                <!-- The page works without it. A second tap while the first is on its way is not sent. -->
+                <script>
+                    let sent = -Infinity;
+                    document.addEventListener("submit", (ev) => {
+                        if (ev.timeStamp - sent &lt; 10000) {
+                            ev.preventDefault();
+                        } else {
+                            sent = ev.timeStamp;
+                        }
+                    });
+                </script>
             </main>
         </t>
     </template>

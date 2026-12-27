@@ -273,6 +273,42 @@ class TestLinkForms(HttpCase, LinkCase):
         self.assertEqual(self.answer(page), "This shift is not free any more.")
         self.assertNotIn("8 January", page.text)
 
+    def test_the_answer_waits_for_who_reads_it(self):
+        """A second tap stops the browser while it reads the page: the server gave the answer, and nobody saw it."""
+        shift = self.published(None, "2030-01-07 08:00", "17:00")
+        self.page()
+        data = {"csrf_token": self.csrf[1], "shift": shift.id * 2}
+        path = f"{self.link._get_path()}/take"
+        sent = self.url_open(path, data=data, allow_redirects=False)
+        for __ in range(2):
+            page = self.url_open(sent.headers["Location"])
+            self.assertEqual(self.answer(page), "This shift is yours now.")
+        page = self.url_open(f"{self.link._get_path()}?answer=")
+        self.assertIsNone(self.answer(page))
+
+    def test_a_second_tap_is_not_sent(self):
+        """Not to ask twice; the page works without it too."""
+        self.published(None, "2030-01-07 08:00", "17:00")
+        self.env.flush_all()
+        self.browser_js(
+            self.link._get_path(),
+            """
+            const stopped = [];
+            window.addEventListener("submit", (ev) => {
+                stopped.push(ev.defaultPrevented);
+                ev.preventDefault();
+            });
+            const form = document.querySelector("form[action$='/take']");
+            form.requestSubmit();
+            form.requestSubmit();
+            if (stopped.join() === "false,true") {
+                console.log("test successful");
+            } else {
+                console.error(`stopped: ${stopped}`);
+            }
+            """,
+        )
+
     def test_a_refusal_changes_nothing(self):
         shift = self.published(None, "2030-01-07 08:00", "17:00")
         self.shift(self.tom, "2030-01-07 08:00", "17:00")
