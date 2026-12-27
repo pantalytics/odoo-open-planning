@@ -24,12 +24,15 @@ shifts of an Odoo that comes from Enterprise.
 | `pan_web_gantt` | A Gantt view for any model: rows by group, day to year, drag, resize, make by dragging, progress and capacity, keyboard and touch. A building block for Planning, Rental, Field Service, Projects and Manufacturing. Own code: OCA `web_timeline` opened a month in 4 seconds, on a phone in 11 to 13 ([spike](spikes/timeline.md)) | LGPL-3 |
 | `pan_web_gantt_resource` | Working hours, days off and closing days of a person or a machine on the rows of a timeline. What Planning and the timelines below share | LGPL-3 |
 | `pan_planning` | Shifts, roles, templates, repeats, publishing, own schedule, reports. Depends on `hr`, `resource`, `mail` | LGPL-3 |
-| `pan_planning_holidays`, `pan_planning_project`, `pan_planning_sale` | Install themselves: time off on the timeline; planned hours on a task and against timesheets; hours sold on an order | LGPL-3 |
+| `pan_planning_holidays`, `pan_planning_project`, `pan_planning_sale`, `pan_planning_attendance` | Install themselves: time off on the timeline; planned hours on a task and against timesheets; hours sold on an order; planned hours against attendances | LGPL-3 |
 | `pan_project_timeline` | A planned start on tasks, and a timeline of them per person and per project | LGPL-3 |
 | `pan_mrp_timeline` | Work orders per work center, manufacturing orders per product | LGPL-3 |
 | `pan_holidays_timeline` | Who is away, per department | LGPL-3 |
+| `pan_attendance_timeline` | Attendances per employee, against the working hours | LGPL-3 |
+| `pan_event_track_timeline` | The tracks of an event, per location. Needs `pan_web_gantt` only: a location has no working hours | LGPL-3 |
+| `pan_maintenance_timeline` | Maintenance requests per technician, team and equipment | LGPL-3 |
 
-The last three do not need `pan_planning`. They install themselves when their app and `pan_web_gantt_resource` are there, so
+The last six do not need `pan_planning`. They install themselves when their app and `pan_web_gantt_resource` are there, so
 with Planning, and can be installed by hand without it.
 
 ## Decisions
@@ -70,6 +73,9 @@ The simplest that a small company expects. Changing one is a change to this list
 | Somebody who leaves | Archiving keeps past shifts, coming ones become open drafts, links stop; they get no mail. Who takes over a shift of a repeat with This and later gets the whole rest of it |
 | Employees and Materials | Two lists in the settings of Planning. A new person is made in Employees, and needs the right for that |
 | Language | A mail and a link are in the language of the user, else of the employee, else of the company |
+| Planned against attended | A row per person per day, by the clock of that person. A shift counts whole on the day it starts, drafts too, as in the other reports. An attendance counts whole on the day of the shift it has most time in common with, by its first 16 hours, and without a shift on the day of the check-in: a night is one night, and who forgets to check out is not there the next day |
+| Not there | No attendance for that day, once the shift has started. Who is still there is there, their hours come with the check-out. The absence that Odoo writes down itself, a second long, is nobody there |
+| Who reads planned against attended | Planners, and officers of Attendances the people they approve. An employee nothing |
 | Time off that is asked for | On the timeline, lighter; no conflict, and no fewer hours until it is approved |
 | Hours sold | A unit is an hour, days go by the ratio of the units. Only services with Plan Shifts on the product, of confirmed orders. What was delivered without a shift needs none |
 | Plan, from To Plan | Starts at the first working hour of the delivery date of the order, else of the next working day, by the working hours of the company, for as many of them as there are to plan |
@@ -103,6 +109,15 @@ The simplest that a small company expects. Changing one is a change to this list
 | Moving a manufacturing order | Odoo drops the plan of its work orders then. The timeline plans them again from the new start, by Odoo's own Plan. It moves in time only: its product is its product |
 | An order to plan | Dashed, as a draft: its work orders have no time yet, and Odoo's form has the button Plan. Planned is in the details |
 | A work order without a plan | Not on the timeline: Odoo plans the whole order with Plan |
+| Attendances | In Attendances > Overview, after the list. Red is Odoo's own error: longer than 16 hours, or no check-out for a day. The colors, the extra hours and who may change what are Odoo's |
+| Who is still there | The bar runs on to now. Dragging it changes the check-in only: nobody is checked out by a drag, that is done on the form or by themselves |
+| An attendance of somebody else | Is not dragged to another row: it is theirs. The form can change the employee, as ever |
+| Rows of attendances | Everybody whose attendances the user handles, also who was not there. With a filter on attendances, such as Errors, only who has one |
+| Event tracks | A drag writes start, end and duration together: with an end alone Odoo keeps the length and moves the start. Every location has a row for who may read locations. Not published is dashed |
+| From an event to its tracks | The timeline opens on the first day of the event, and so does Odoo's calendar |
+| Maintenance | Scheduled Start to Scheduled End. Red: open after its end. Done and Cancelled stay where they are, also for an old screen. A request without a time is chosen for an empty spot |
+| Rows of technicians | The members of the teams, also with nothing to do, for an Equipment Manager. Somebody else sees their own requests, as in the list |
+| Hours of maintenance | Not added up on a row: Odoo's duration runs through the night |
 | Time off | Odoo's own Overview, so who sees whom is up to Odoo. The type only for officers of Time Off, everybody else reads Time Off. A refused one, which the filters hide at first, is red. Nothing is changed there |
 
 **One start for a task that is done in the field.** Looked at 2026-12-26: Open Field Service plans the work orders of OCA's
@@ -160,8 +175,8 @@ For Migrate. A repeat is made from its shifts, as Enterprise keeps no first time
 | | `include_unassigned` | `include_open` |
 | | `access_token` | None, as above |
 
-Of the timelines of other apps, one column has a new place. What Manufacturing and Time Off show are columns of Community, which
-are there already:
+Of the timelines of other apps, one column has a new place. What Manufacturing, Time Off, Attendances, Events and Maintenance show
+are columns of Community, which are there already:
 
 | Table | Column | Place, or why not |
 |---|---|---|

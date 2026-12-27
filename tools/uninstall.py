@@ -69,6 +69,22 @@ def make_data(e):
                 "stop": stop,
             }
             e["pan.planning.shift"].create(shift)
+        if "hr.attendance" in e:
+            attendance = {
+                "employee_id": employee.id,
+                "check_in": start,
+                "check_out": stop,
+            }
+            kept.append(e["hr.attendance"].create(attendance))
+    if "maintenance.request" in e:
+        request = {"name": "Uninstall", "schedule_date": start}
+        kept.append(e["maintenance.request"].create(request))
+    if "event.track" in e:
+        event = e["event.event"].create(
+            {"name": "Uninstall", "date_begin": start, "date_end": stop}
+        )
+        track = {"name": "Uninstall", "event_id": event.id, "date": start}
+        kept += [event, e["event.track"].create(track)]
     return [(record._name, record.ids) for record in kept]
 
 

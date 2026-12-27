@@ -35,7 +35,7 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | Copy Previous Week | there | |
 | Ask to switch, unassignment | there | Off until the company allows it |
 | Shifts in one's own calendar app | building | |
-| Planned against worked hours | partly | By timesheets; building it by attendances |
+| Planned against worked hours | there | By timesheets and by attendances |
 | Printing the week | building | |
 | Work entries for payroll from shifts | not doing | Community has no payroll |
 | Changes of a colleague live on the screen | not doing | The documentation promises it nowhere; who drags what was changed is refused and sees the new state |
@@ -62,9 +62,9 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | Project: projects | building | |
 | Manufacturing: work orders and orders | there | |
 | Time Off | there | |
-| Attendances | building | |
-| Events: tracks | building | |
-| Maintenance | building | |
+| Attendances | there | |
+| Events: tracks | there | |
+| Maintenance | there | By technician, team and equipment |
 | PLM | not doing | Belongs with Open Quality and PLM; the view is ready for it |
 | Payroll: work entries | not doing | Community has no payroll |
 | Field Service, Rental | there | In their own repositories, on this view |

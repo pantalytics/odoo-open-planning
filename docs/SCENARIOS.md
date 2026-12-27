@@ -201,6 +201,54 @@ Lines marked `*` are a choice docs/DESIGN.md did not make; they are in its list 
 | V06 | Employee | Is away from Friday to Monday over the change of the clock | The bar and the grey days are whole days, in March and in October | must | unit |
 | V04 | Other company, portal | Asks for it | Nothing, or refused | must | unit |
 
+## Attendances on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| H01 | Officer | Opens Attendances > Overview, and the timeline there | A row for everybody they handle, worked hours against the working hours, time off grey | must | hand, 1440 and 390 wide; unit |
+| H02 | Officer | Looks who is there now | Their bar runs on to now | must | hand, unit |
+| H03 | Officer | Looks for errors | Longer than 16 hours, or no check-out for a day: red | must | hand, unit |
+| H04 | Officer | Drags an attendance, or makes one by dragging | Check In and Check Out follow, worked hours by Odoo. Over another one: Odoo refuses | must | hand, unit |
+| H05 | Officer | Drags somebody who is still there | Only the check-in changes; nobody is checked out | must | unit |
+| H06 | Officer | Drags one that was checked out meanwhile | Refused | must | unit |
+| H07 | Officer | Drags one of a person they do not approve; an employee their own | Refused | must | http, unit |
+| H08 | Employee | Asks the timeline for more | Only their own attendances, no rows | must | http, unit |
+| H09 | Officer | Opens a month of 5,000 attendances | Within two seconds | | hand: 127 people, 1.5 to 1.9 s from the click to the bars, of which the server 1.8 s in a shell. 4 shared CPUs at load 6 |
+
+## Planned against attended
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| B01 | Planner | Opens Reporting > Planned and Attended Hours | Per person and week, with the difference | must | hand, 1440 and 390 wide; unit |
+| B02 | Planner | Asks who was planned and not there, or there and not planned | A filter for each; a shift to come is neither | must | unit |
+| B03 | Planner | Has nights, and people who check in just before or after midnight | Every attendance counts once, on the day of its shift | must | unit |
+| B04 | Planner | Looks at the nights of the change of the clock, in March and in October | On the right day, with the hours Odoo counts | must | unit |
+| B05 | Planner | Has somebody who forgot to check out | There on that day, not on the next | must | unit |
+| B06 | Officer | Opens it | The people they approve, or everybody with that right | must | unit |
+| B07 | Employee, other company | Reads it | Refused, or nothing there | must | unit |
+| B08 | Planner | Opens it with a year of 100 people, 72,000 shifts and as many attendances | Within two seconds | | hand: the server 0.8 to 1.3 s |
+
+## Event tracks on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| K01 | Event user | Opens the tracks of an event, and the timeline there | The first day of the event, a row per location, also an empty one | must | hand, 1440 wide; unit |
+| K02 | Event user | Drags a track to another hour and location | The length stays | must | hand, unit |
+| K03 | Event user | Makes it longer, or start later | The duration follows, the other end stays | must | hand, unit |
+| K04 | Event user | Makes one by dragging | As long as the spot | must | unit |
+| K05 | Employee, portal | Moves a track; portal reads one that is not published | Refused; nothing there | must | http |
+
+## Maintenance on a timeline
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| G01 | Equipment manager | Opens the maintenance requests, and the timeline there | A row per technician of the teams, days off grey, late ones red | must | hand, 1440 and 390 wide; unit |
+| G02 | Equipment manager | Drags one to another day and technician | Both change, the length stays | must | hand, unit |
+| G03 | Equipment manager | Drags one that is done or cancelled, also on an old screen | Stays, or refused | must | hand, unit |
+| G04 | Equipment manager | Groups by team or equipment | Rows of those | | unit |
+| G05 | Equipment manager | Chooses a request without a time for an empty spot | Scheduled there | | unit, on the server; the screen is that of the view |
+| G06 | Employee, other company | Asks the timeline for more | Only their own requests, no rows; no technicians of another company | must | http, unit |
+
 ## The timelines and the rest
 
 | Id | Who | What | Expected | Must | How |

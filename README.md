@@ -24,6 +24,7 @@ These install themselves once both apps are there:
 | `pan_planning_holidays` | Time off that was asked for on the timeline, before it is approved | LGPL-3 |
 | `pan_planning_project` | Shifts on a project and a task, planned hours next to worked hours | LGPL-3 |
 | `pan_planning_sale` | Sold services that are still to be planned, planned hours on the order | LGPL-3 |
+| `pan_planning_attendance` | Planned hours next to the hours people were there, per person, week and day | LGPL-3 |
 
 These do too, and also work without Planning: install the one you want.
 
@@ -32,6 +33,9 @@ These do too, and also work without Planning: install the one you want.
 | `pan_project_timeline` | A planned start on tasks, and a timeline of them per person and per project | LGPL-3 |
 | `pan_mrp_timeline` | Work orders per work center, manufacturing orders per product | LGPL-3 |
 | `pan_holidays_timeline` | Who is away, per department | LGPL-3 |
+| `pan_attendance_timeline` | Attendances per employee, against the working hours | LGPL-3 |
+| `pan_event_track_timeline` | The tracks of an event, per location | LGPL-3 |
+| `pan_maintenance_timeline` | Maintenance requests per technician, team and equipment | LGPL-3 |
 
 ## What it does
 
@@ -42,7 +46,8 @@ These do too, and also work without Planning: install the one you want.
 - **Publish**: people see nothing new until then, and get one mail with what is new, changed and cancelled.
 - **Open shifts** can be taken by who has the role. Swapping and giving back only when the company allows it.
 - **Links** to a schedule for who has no login: off by default, and they end by themselves.
-- **Reports**: hours by person, role and week, and against the contract.
+- **Reports**: hours by person, role and week, and against the contract. With Attendances: who was planned and not
+  there, and who was there and not planned.
 
 With the timelines of the other apps, each beside the other views of that app:
 
@@ -50,6 +55,9 @@ With the timelines of the other apps, each beside the other views of that app:
   waits for what, and allocated hours against the week. Nothing else moves along; a conflict is red.
 - **Work orders and manufacturing orders**: Odoo keeps the plan right when you move one.
 - **Time off**: who is away. The type only for who handles time off.
+- **Attendances**: who was there and who still is, worked hours against the calendar, and Odoo's errors in red.
+- **Event tracks**: drag them to another time or location. What is not published is dashed.
+- **Maintenance**: drag a request to another day or technician. What is late is red, what is done stays.
 
 ![Tasks per person](docs/screens/project-timeline-1440.png)
 
