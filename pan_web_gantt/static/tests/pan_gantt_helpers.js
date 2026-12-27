@@ -75,7 +75,7 @@ function serve() {
         return {
             records,
             count: server.extra.count || records.length,
-            rows: groupBy.join() === "worker_id" ? rows : null,
+            rows: groupBy.join() === "worker_id" ? server.extra.rows || rows : null,
             info: groupBy.at(-1) === "worker_id" ? server.extra.info : {},
             marks: server.extra.marks || [],
             names: { team_ids: { 1: "Ann", 2: "Bob", 3: "Cas" } },

@@ -6,12 +6,14 @@ import { localization } from "@web/core/l10n/localization";
 import { _t } from "@web/core/l10n/translation";
 import { usePopover } from "@web/core/popover/popover_hook";
 import { useBus } from "@web/core/utils/hooks";
+import { uniqueId } from "@web/core/utils/functions";
 import { formatFloat } from "@web/core/utils/numbers";
 import { formatFloatTime } from "@web/views/fields/formatters";
 import { usePanGanttDrag } from "./pan_gantt_drag";
 import { BAR_HEIGHT } from "./pan_gantt_data";
 import { getCorner, getCross } from "./pan_gantt_links";
 import { PanGanttPopover } from "./pan_gantt_popover";
+import { usePrinting } from "./pan_gantt_print";
 import { HOUR, SCALES, shift, toMoment, toPosition } from "./pan_gantt_scales";
 import { PanGanttTools } from "./pan_gantt_tools";
 
@@ -40,7 +42,9 @@ export class PanGanttRenderer extends Component {
     setup() {
         this.scrollerRef = useRef("scroller");
         this.bodyRef = useRef("body");
-        this.state = useState({ from: 0, to: 1500, focus: null });
+        this.state = useState({ from: 0, to: 1500, focus: null, isPrinting: false, spoken: "" });
+        this.id = uniqueId("pan_gantt_");
+        usePrinting(this.state);
         this.popover = usePopover(PanGanttPopover, {
             position: "bottom",
             useBottomSheet: this.env.isSmall,
@@ -98,9 +102,35 @@ export class PanGanttRenderer extends Component {
         return `--o-pan-gantt-columns: ${columns.length}; --o-pan-gantt-column: ${SCALES[grid].minWidth}px;`;
     }
 
-    /** Only the rows on the screen, and some around it. */
+    get gridLabel() {
+        return this.env.config?.getDisplayName?.() || undefined;
+    }
+
+    /** What the rows are, for a screen reader. */
+    get rowsLabel() {
+        const { groupBy, meta } = this.model;
+        return groupBy.map((name) => meta.fields[name.split(":")[0]]?.string).join(", ") || undefined;
+    }
+
+    /** A column with its whole date, for a screen reader: on the screen the title above has the month. */
+    columnLabel({ date, start }) {
+        const { grid } = this.model;
+        if (grid === "day") {
+            return this.model.formatTime(start);
+        }
+        return date.toLocaleString(
+            grid === "year"
+                ? { month: "long", year: "numeric" }
+                : { weekday: grid === "quarter" ? undefined : "long", day: "numeric", month: "long" }
+        );
+    }
+
+    /** Only the rows on the screen, and some around it. On paper all of them. */
     get visibleRows() {
-        const { from, to } = this.state;
+        const { from, to, isPrinting } = this.state;
+        if (isPrinting) {
+            return this.model.rows;
+        }
         return this.model.rows.filter((row) => row.top + row.height > from && row.top < to);
     }
 
@@ -599,6 +629,8 @@ export class PanGanttRenderer extends Component {
         const values = model.changes(record, { start, stop, from: bar.row, to });
         model.preview(record, values);
         this.state.focus = `${to.key}/${record.id}`;
+        // The bar keeps the focus, so a screen reader would not say where it went.
+        this.state.spoken = `${model.formatTimes(start, stop)}, ${to.label}`;
         this.wantsFocus = true;
         browser.clearTimeout(this.nudgeTimer);
         this.nudgeTimer = browser.setTimeout(() => this.saveNudge(), KEY_DELAY);

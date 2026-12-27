@@ -24,6 +24,7 @@
                     <t t-component="searchBarToggler.component" t-props="searchBarToggler.props"/>
                 </t>
                 <div t-if="model.isReady" class="o_pan_gantt position-relative d-flex flex-column h-100 bg-view">
+                    <h4 class="d-none d-print-block"><t t-if="env.config.getDisplayName()"><t t-esc="env.config.getDisplayName()"/>, </t><t t-esc="title"/></h4>
                     <div class="o_pan_gantt_bar_top d-flex align-items-center gap-1 px-3 py-2 border-bottom d-print-none">
                         <div class="btn-group">
                             <button class="btn btn-secondary o_pan_gantt_previous" title="Previous" aria-label="Previous" t-on-click="() => this.move(-1)"><i class="oi oi-arrow-left"/></button>
@@ -57,13 +58,18 @@
     </t>
 
     <t t-name="pan_web_gantt.Renderer">
+        <div class="visually-hidden d-print-none">
+            <p t-attf-id="{{id}}_keys">Arrow keys: go to a row or a bar. Enter: open. Ctrl + arrow keys: move. Shift + left or right: change the end. Delete: delete.</p>
+            <p class="o_pan_gantt_spoken" aria-live="polite" t-esc="state.spoken"/>
+        </div>
         <div class="o_pan_gantt_scroller flex-grow-1 overflow-auto position-relative" t-ref="scroller" t-on-scroll="measure">
-            <div class="o_pan_gantt_grid" t-attf-class="o_pan_gantt_scale_{{model.grid}}" t-att-class="{ o_pan_gantt_highlighting: model.highlight.size }" role="grid" t-att-aria-rowcount="model.rows.length" t-att-style="gridStyle"
+            <div class="o_pan_gantt_grid" t-attf-class="o_pan_gantt_scale_{{model.grid}}" t-att-class="{ o_pan_gantt_highlighting: model.highlight.size }" role="grid" t-att-aria-label="gridLabel" t-attf-aria-describedby="{{id}}_keys" t-att-aria-rowcount="model.rows.length + (model.meta.capacity ? 2 : 1)" t-att-style="gridStyle"
                 t-on-click="onClick" t-on-dblclick="onDblClick" t-on-keydown="onKeydown" t-on-focusin="onFocusIn" t-on-pointermove="onPointerMove" t-on-pointerleave="() => this.hideTools()">
-                <div class="o_pan_gantt_head d-flex" role="row">
-                    <div class="o_pan_gantt_corner" role="columnheader"/>
-                    <div class="o_pan_gantt_columns d-flex">
-                        <div t-foreach="model.columns" t-as="column" t-key="column.start" class="o_pan_gantt_column" role="columnheader"
+                <div class="o_pan_gantt_head" role="row" aria-rowindex="1">
+                  <div class="o_pan_gantt_head_line d-flex flex-wrap" role="presentation">
+                    <div class="o_pan_gantt_corner" role="columnheader" t-att-aria-label="rowsLabel"/>
+                    <div class="o_pan_gantt_columns d-flex" role="presentation">
+                        <div t-foreach="model.columns" t-as="column" t-key="column.start" class="o_pan_gantt_column" role="columnheader" t-att-aria-label="columnLabel(column)"
                             t-att-class="{ o_pan_gantt_column_today: column.isToday, o_pan_gantt_column_weekend: column.isWeekend }">
                             <span t-if="column.subtitle" class="o_pan_gantt_subtitle" t-esc="column.subtitle"/>
                             <span class="o_pan_gantt_number" t-esc="column.title"/>
@@ -71,13 +77,14 @@
                     </div>
                     <t t-if="model.marks.length">
                         <div class="w-100"/>
-                        <div class="o_pan_gantt_corner"/>
-                        <div class="o_pan_gantt_columns o_pan_gantt_marks" role="note">
+                        <div class="o_pan_gantt_corner" aria-hidden="true"/>
+                        <div class="o_pan_gantt_columns o_pan_gantt_marks" role="columnheader">
                             <t t-foreach="model.marks" t-as="mark" t-key="mark.key"><t t-call="pan_web_gantt.Mark"/></t>
                         </div>
                     </t>
+                  </div>
                 </div>
-                <div class="o_pan_gantt_body position-relative" t-ref="body" t-attf-style="height: {{model.height}}px;">
+                <div class="o_pan_gantt_body position-relative" role="rowgroup" t-ref="body" t-attf-style="height: {{model.height}}px;">
                     <div class="o_pan_gantt_lines d-flex" aria-hidden="true">
                         <div t-foreach="model.columns" t-as="column" t-key="column.start" class="o_pan_gantt_line"
                             t-att-class="{ o_pan_gantt_column_today: column.isToday }"/>
@@ -94,7 +101,7 @@
                     <div class="o_pan_gantt_ghosts" aria-hidden="true"/>
                     <PanGanttTools hover="hover" count="model.columns.length" onSplit.bind="onCut" onUnlink.bind="onUnlink"/>
                 </div>
-                <div t-if="model.meta.capacity" class="o_pan_gantt_foot d-flex" role="row">
+                <div t-if="model.meta.capacity" class="o_pan_gantt_foot d-flex" role="row" t-att-aria-rowindex="model.rows.length + 2">
                     <div class="o_pan_gantt_corner" role="rowheader">Total</div>
                     <div class="o_pan_gantt_columns d-flex">
                         <div t-foreach="model.totals" t-as="total" t-key="total_index" class="o_pan_gantt_column" role="gridcell">
@@ -107,7 +114,7 @@
     </t>
 
     <t t-name="pan_web_gantt.Row">
-        <div class="o_pan_gantt_row d-flex" role="row" t-att-aria-rowindex="row.index + 1" t-att-class="{ o_pan_gantt_row_group: row.isGroup }"
+        <div class="o_pan_gantt_row d-flex" role="row" t-att-aria-rowindex="row.index + 2" t-att-class="{ o_pan_gantt_row_group: row.isGroup }"
             t-attf-style="top: {{row.top}}px; height: {{row.height}}px;">
             <div class="o_pan_gantt_label" role="rowheader" t-att-class="{ o_pan_gantt_label_group: row.isGroup }" t-att-data-key="row.key"
                 t-att-tabindex="tabKey === row.key ? 0 : -1" t-att-aria-expanded="row.isGroup ? (row.isClosed ? 'false' : 'true') : undefined"
@@ -124,7 +131,7 @@
             </div>
             <div class="o_pan_gantt_cells" role="gridcell" t-att-class="{ o_pan_gantt_cells_new: model.canFill }" t-if="!row.isGroup">
                 <div t-foreach="row.unavailable" t-as="closed" t-key="closed_index" class="o_pan_gantt_closed" t-att-class="{ o_pan_gantt_closed_reason: closed.reason, o_pan_gantt_closed_light: closed.isLight }"
-                    t-att-style="spanStyle(closed)" t-att-title="closed.reason || undefined"/>
+                    t-att-style="spanStyle(closed)" t-att-title="closed.reason || undefined" t-att-role="closed.reason ? 'img' : undefined" t-att-aria-label="closed.reason || undefined"/>
                 <div t-foreach="selectedCells(row)" t-as="cell" t-key="cell.index" class="o_pan_gantt_cell_selected" t-att-style="spanStyle({ left: cell.index, right: cell.index + 1 })"/>
                 <t t-foreach="row.marks" t-as="mark" t-key="mark.key"><t t-call="pan_web_gantt.Mark"/></t>
                 <t t-foreach="row.bars" t-as="bar" t-key="bar.key">
@@ -154,7 +161,7 @@
     </t>
 
     <t t-name="pan_web_gantt.Tools">
-        <div class="o_pan_gantt_ghosts o_pan_gantt_tools">
+        <div class="o_pan_gantt_ghosts o_pan_gantt_tools" aria-hidden="true">
             <t t-if="hover.cut">
                 <span class="o_pan_gantt_cut" t-att-style="cutStyle"/>
                 <button type="button" class="btn btn-light o_pan_gantt_scissors" tabindex="-1" t-att-style="cutStyle" t-att-title="hover.cut.title" t-att-aria-label="hover.cut.title" t-on-click.stop="() => props.onSplit()">

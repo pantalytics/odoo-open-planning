@@ -24,7 +24,6 @@
 
 .o_pan_gantt_head {
     top: 0;
-    flex-wrap: wrap;
     border-bottom: 1px solid $border-color;
 }
 
@@ -146,6 +145,10 @@
     .o_pan_gantt_amount {
         margin-inline-start: 8px !important;
         margin-inline-end: auto;
+    }
+
+    .o_rtl & .fa-caret-right {
+        transform: scaleX(-1);
     }
 }
 
