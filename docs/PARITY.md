@@ -30,8 +30,8 @@ What the public Odoo 19 documentation says Enterprise does, against what is here
 | Publish and Save on one shift | there | Publish on the form |
 | Mail to who has a login and who has not | there | |
 | Who has no login takes, swaps and gives back shifts | building | The link shows only, so far |
-| Auto Plan open shifts by role, time off, hours and contract | building | |
-| Auto Plan makes shifts for sold services | building | To Plan does it one at a time so far |
+| Auto Plan open shifts by role, time off, hours and contract | there | Says why what is left is left, and has Undo |
+| Auto Plan makes shifts for sold services | there | On the timeline, in To Plan and on the order |
 | Copy Previous Week | there | |
 | Ask to switch, unassignment | there | Off until the company allows it |
 | Shifts in one's own calendar app | building | |

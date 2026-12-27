@@ -3,3 +3,4 @@
 from . import product
 from . import shift
 from . import sale_order
+from . import auto_plan

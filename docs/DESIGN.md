@@ -62,6 +62,12 @@ The simplest that a small company expects. Changing one is a change to this list
 | Repeats | A person chooses up to 999 times; a longer one that is ended or changed ends on a day. Changing every shift of a repeat is This and later on its first one. Made 6 months ahead (1 to 24, per company). The 31st is the last day of a shorter month. One changed or deleted by itself stays so when later ones are changed |
 | Employees can | Nothing, ask to swap, or give back, until some days before (2). A swap stays theirs until a colleague takes it |
 | Taking an open shift | At once, without a planner's yes, when the role fits and the person is free. No role on either side fits everything |
+| Auto Plan, what | The open shifts that did not start yet: of the period and the filter on the screen, or those selected in the list. A draft stays a draft; a published one waits for Publish, as after any change of a planner. Of a repeat only that one shift changes |
+| Auto Plan, who | Who has the role, whose default role it is first, then who has the least of their contract hours planned, that week and then in the weeks around it. Within the working hours and the contract period, not off, not double booked, not over the hours of that week. Two halves of 50% fit, as everywhere here. Per day the shift that the fewest people can do goes first |
+| Auto Plan, a shift without a role | Stays open, and says No Role. Everybody may take it, but choosing somebody for it would be a guess, and it could be a machine |
+| Auto Plan, flexible hours | Somebody without fixed hours is left out, as in the documentation of Odoo: nothing says when they work. A material without hours is always there |
+| Auto Plan, afterwards | Says how many are planned, and how many are left with why. View shows them, Undo makes them open again, except what somebody changed, published or took since |
+| Auto Plan, orders | A draft shift per working day from the first day of Plan on, at most 90 days, of one person when somebody can do all of it. The day is around what is there already, and never less than an hour. On the timeline only what has to start in that period: by its delivery date, and without one any week will do. A planner who does not see the orders plans none |
 | Cancelled | Who had a published shift that moved to somebody else or was deleted is told at the next Publish, and sees it until then; until that Publish the row of that person says how many. What is over is no news |
 | Reset to Draft | Asks first. The shift stays on the schedule as it was sent, and the next Publish of its period sends it again: no mail when it is the same, Changed when it is not |
 | Changed | The mail says what it is and what it was. Back to what was sent is no news |
@@ -78,7 +84,7 @@ The simplest that a small company expects. Changing one is a change to this list
 | Two planners on one shift | Who drags what somebody changed meanwhile is refused, and the timeline is read again |
 | My Schedule | Opens with cards of what is coming, on a desk too: a calendar of this week is empty for who works next week |
 | Settings | Need Odoo's own Settings right, as in every app |
-| Not there | Planning by itself, a chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
+| Not there | A chatter on a shift, changes of a colleague live on the screen, a calendar feed, printing |
 
 ## The timelines of other apps
 
@@ -128,6 +134,9 @@ What `pan_planning_holidays`, `_project` and `_sale` need is here, so they overr
 | `pan.planning.shift._get_told_fields()` | A field employees see, and the `sent_` field that keeps it as it was sent. The schedule and the cancelled shift need a field with the same name |
 | `pan.planning.shift._get_mail_details(values)` | What a mail and the page of a link say of a shift, besides when and the note |
 | `pan.planning.shift._write_shifts(values)` | Writing without the question about repeats |
+| `pan.planning.shift._auto_plan_period(start, stop, domain)` | What Auto Plan does on the timeline, for a module that has more to plan there |
+| `sale.order._pan_auto_plan()`, `sale.order.line._pan_auto_plan()` | Draft shifts for the hours still to be planned of confirmed orders, with the role of the product |
+| `..._pan_auto_plan(start, stop, units=None)` | The same for exactly that period (UTC), such as a rental: one resource per unit, or `units` of them, less what the line has shifts for already. What is sold by the hour or day is one unit. A closing day does not count for a material. Both give `{"shifts": ..., "left": {line: (amount, reason)}}`: `left` is empty when everything fitted, and nothing is made for what did not. The caller needs the rights of a planner, or `sudo()` |
 | `pan.planning.sending._mail(resource, email, items, open_shifts)` | The mail of one person |
 
 ## Where the tables of an Enterprise database go

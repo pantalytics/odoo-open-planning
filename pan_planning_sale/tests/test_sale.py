@@ -5,8 +5,7 @@ from odoo.exceptions import ValidationError
 from odoo.tests import Form, tagged
 
 
-@tagged("post_install", "-at_install")
-class TestSale(PlanningCase):
+class SaleCase(PlanningCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -55,6 +54,9 @@ class TestSale(PlanningCase):
         self.env.invalidate_all()
         return self.env["sale.order.line"].with_user(self.planner).search(domain)
 
+
+@tagged("post_install", "-at_install")
+class TestSale(SaleCase):
     def test_until_everything_is_planned(self):
         line = self.order(16)
         self.order(8, confirm=False)

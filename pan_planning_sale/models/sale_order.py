@@ -45,11 +45,9 @@ class SaleOrderLine(models.Model):
                 and line.product_id.pan_is_planned
                 and line.qty_delivered < line.product_uom_qty
             )
-            line.pan_to_plan_hours = (
-                max(line.pan_sold_hours - line.pan_planned_hours, 0.0)
-                if is_open
-                else 0.0
-            )
+            left = line.pan_sold_hours - line.pan_planned_hours
+            # Less than a minute is rounding, as 2 hours and 20 minutes are 2.33.
+            line.pan_to_plan_hours = left if is_open and left > 0.02 else 0.0
 
     def _get_pan_sold_hours(self):
         """A unit is an hour, as in Odoo's own timesheets. What is not sold by time has no hours."""
@@ -99,21 +97,29 @@ class SaleOrderLine(models.Model):
             },
         }
 
+    def _get_pan_first_day(self):
+        """The delivery date of the order when that is still to come, else tomorrow; and whether it is the first."""
+        self.ensure_one()
+        tz = self.company_id.sudo().resource_calendar_id.tz or self.env.user.tz or "UTC"
+        today = to_local(fields.Datetime.now(), tz).date()
+        delivery = self.order_id.commitment_date
+        delivery = delivery and to_local(delivery, tz).date()
+        if delivery and delivery > today:
+            return delivery, True
+        return today + timedelta(days=1), False
+
     def _get_pan_times(self):
         """When to plan it, to begin with: on the delivery date of the order when that is still to come, else on the
         next working day of the company, for as many working hours as there are to plan."""
         self.ensure_one()
         calendar = self.company_id.sudo().resource_calendar_id
         tz = calendar.tz or self.env.user.tz or "UTC"
-        today = to_local(fields.Datetime.now(), tz).date()
-        delivery = self.order_id.commitment_date
-        delivery = delivery and to_local(delivery, tz).date()
-        day = delivery if delivery and delivery > today else today + timedelta(days=1)
+        day, delivery = self._get_pan_first_day()
         amount = self.pan_to_plan_hours or self.pan_sold_hours or 8
         midnight = pytz.timezone(tz).localize(datetime.combine(day, time.min))
         work = []
         if calendar and not calendar.flexible_hours:
-            days = timedelta(days=1 if day == delivery else 60)
+            days = timedelta(days=1 if delivery else 60)
             work = calendar._work_intervals_batch(midnight, midnight + days)[False]
         for first, __, __ in work:
             last = calendar.plan_hours(amount, first)

@@ -14,8 +14,7 @@ from odoo.tools import mute_logger
 from ..tools import week_start
 
 
-@tagged("post_install", "-at_install")
-class TestConcurrent(BaseCase):
+class ConcurrentCase(BaseCase):
     """Two people, two tabs or two jobs at the same moment, each in a transaction of its own that is committed, as
     a test in one transaction proves nothing about that. What is made here is removed at the end."""
 
@@ -146,6 +145,22 @@ class TestConcurrent(BaseCase):
                 .ids
             )
 
+    def give_role(self, people):
+        """The first ``people`` can be planned by Auto Plan."""
+        with self.transaction() as env:
+            role = env["pan.planning.role"].create({"name": self.name})
+            resources = env["resource.resource"].browse(self.resource_ids[:people])
+            resources.pan_role_ids = role
+            self.addCleanup(self.remove, role)
+            return role.id
+
+    def remove(self, records):
+        with self.transaction() as env:
+            records.with_env(env).unlink()
+
+
+@tagged("post_install", "-at_install")
+class TestConcurrent(ConcurrentCase):
     def test_copy_week_from_two_tabs(self):
         self.make_shifts(5)
         target = (self.monday + timedelta(days=7)).date()
@@ -223,6 +238,74 @@ class TestConcurrent(BaseCase):
         ]
         results = self.together(*((self.user_ids[0], take) for take in takes))
         self.assertEqual(sum(result is True for result in results), 1, results)
+
+    def test_auto_plan_from_two_tabs(self):
+        role_id = self.give_role(2)
+        ids = self.make_shifts(5, resource_id=False, role_id=role_id)
+
+        def auto_plan(env):
+            return len(env["pan.planning.shift"].browse(ids)._auto_plan()["given"])
+
+        results = self.together((SUPERUSER_ID, auto_plan), (SUPERUSER_ID, auto_plan))
+        self.assertEqual(sorted(results), [0, 5])
+
+    def test_auto_plan_of_two_planners_books_nobody_twice(self):
+        """Other shifts at the same time, and one person for them."""
+        role_id = self.give_role(1)
+        first, second = (
+            self.make_shifts(resource_id=False, role_id=role_id) for __ in range(2)
+        )
+
+        def auto_plan(ids):
+            return lambda env: len(
+                env["pan.planning.shift"].browse(ids)._auto_plan()["given"]
+            )
+
+        results = self.together(
+            (SUPERUSER_ID, auto_plan(first)), (SUPERUSER_ID, auto_plan(second))
+        )
+        self.assertEqual(sorted(results), [0, 1])
+
+    def test_auto_plan_while_somebody_takes_the_shift(self):
+        """Whoever is first has it, and it is never taken away again."""
+        role_id = self.give_role(1)
+        ids = self.make_shifts(resource_id=False, role_id=role_id, state="published")
+
+        def take(env):
+            return env["pan.planning.schedule"].browse(ids[0] * 2).action_take()
+
+        def auto_plan(env):
+            return len(env["pan.planning.shift"].browse(ids)._auto_plan()["given"])
+
+        # The second user has no role, which may take everything, and is not one Auto Plan would choose.
+        taken, planned = self.together(
+            (self.user_ids[1], take), (SUPERUSER_ID, auto_plan)
+        )
+        with self.transaction() as env:
+            resource = env["pan.planning.shift"].browse(ids).resource_id
+        if planned:
+            self.assertIn("not free any more", str(taken))
+            self.assertEqual(resource.id, self.resource_ids[0])
+        else:
+            self.assertIs(taken, True)
+            self.assertEqual(resource.id, self.resource_ids[1])
+
+    def test_auto_plan_while_somebody_takes_another_shift(self):
+        """Of the same time, for the only person there is."""
+        role_id = self.give_role(1)
+        values = {"resource_id": False, "role_id": role_id, "state": "published"}
+        first, second = (self.make_shifts(**values) for __ in range(2))
+
+        def take(env):
+            return env["pan.planning.schedule"].browse(first[0] * 2).action_take()
+
+        def auto_plan(env):
+            return len(env["pan.planning.shift"].browse(second)._auto_plan()["given"])
+
+        self.together((self.user_ids[0], take), (SUPERUSER_ID, auto_plan))
+        with self.transaction() as env:
+            shifts = env["pan.planning.shift"].browse(first + second)
+            self.assertEqual(len(shifts.filtered("resource_id")), 1)
 
     def test_two_runs_of_the_job(self):
         self.make_shifts(is_repeated=True, repeat_unit="day")

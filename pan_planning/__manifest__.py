@@ -3,7 +3,7 @@
 {
     "name": "Open Planning",
     "summary": "Who works when: shifts on a timeline, repeats, open shifts, publishing by mail, own schedule on a phone",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.4.0",
     "category": "Human Resources/Planning",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",
@@ -30,6 +30,10 @@
         "views/menus.xml",
     ],
     "demo": ["data/demo.xml"],
+    "assets": {
+        "web.assets_backend": ["pan_planning/static/src/auto_plan.js"],
+        "web.assets_unit_tests": ["pan_planning/static/tests/**/*"],
+    },
     "application": True,
     "installable": True,
 }

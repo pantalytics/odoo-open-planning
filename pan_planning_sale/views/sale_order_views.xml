@@ -6,6 +6,9 @@
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form" />
         <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='state']" position="before">
+                <button name="action_pan_auto_plan" type="object" string="Auto Plan" invisible="state != 'sale' or pan_to_plan_hours &lt;= 0" groups="pan_planning.group_planner" />
+            </xpath>
             <div name="button_box" position="inside">
                 <button name="action_pan_shifts" type="object" class="oe_stat_button" icon="fa-calendar-check-o" invisible="state not in ('sale', 'cancel') or not pan_sold_hours" groups="pan_planning.group_planner">
                     <div class="o_field_widget o_stat_info">
@@ -24,6 +27,9 @@
         <field name="priority">99</field>
         <field name="arch" type="xml">
             <list string="To Plan" create="0" edit="0" delete="0" default_order="order_id, sequence, id">
+                <header>
+                    <button name="action_pan_auto_plan" type="object" string="Auto Plan" />
+                </header>
                 <field name="order_id" />
                 <field name="order_partner_id" />
                 <field name="product_id" />

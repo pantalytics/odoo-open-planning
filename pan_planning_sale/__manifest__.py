@@ -3,7 +3,7 @@
 {
     "name": "Open Planning: Sales",
     "summary": "Plan the services that were sold: what is still to be planned, and planned hours on the order",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Human Resources/Planning",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",

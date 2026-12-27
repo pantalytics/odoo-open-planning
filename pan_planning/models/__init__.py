@@ -13,6 +13,7 @@ from . import shift_conflict
 from . import shift_repeat
 from . import shift_copy
 from . import shift_send
+from . import shift_auto_plan
 from . import schedule
 from . import planner
 from . import link

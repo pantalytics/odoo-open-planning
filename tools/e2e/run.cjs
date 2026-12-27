@@ -474,6 +474,55 @@ const same = (got, wanted) => JSON.stringify(got) === JSON.stringify(wanted) || 
         await shot("order-1440");
         return same([left, later, button.replace(/\s+/g, " ").trim()], [0, true, "08:00 / 08:00 Planned"]) === true ? clean() : [left, planned, button];
     });
+    await check("E42", "Auto Plan gives an open shift to who is free, says so, and Undo opens it again", async () => {
+        await admin.call("resource.resource", "write", [[people.Bram], {pan_role_ids: [[5]]}]);
+        const free = await planner.create(SHIFT, {role_id: role, note: RUN, start: at(11, 8), stop: at(11, 17)});
+        await u.go("odoo/planning");
+        await page.waitForSelector(".o_pan_gantt_grid");
+        await page.locator(".o_searchview_input").pressSequentially(`Bar ${RUN}`);
+        await page.locator(".o_searchview_autocomplete .o-dropdown-item", {hasText: "Role"}).first().click();
+        await next(5);
+        await page.locator("button[name=action_auto_plan], .o_pan_gantt button:has-text('Auto Plan'), .o_control_panel button:has-text('Auto Plan')").first().click();
+        const notification = page.locator(".o_notification", {hasText: "planned"});
+        await notification.waitFor();
+        const text = await notification.locator(".o_notification_content").innerText();
+        await shot("auto-plan-1440");
+        const given = await planner.get(SHIFT, free, "resource_id");
+        await notification.locator("button", {hasText: "Undo"}).click();
+        await page.locator(".o_notification", {hasText: "undone"}).waitFor();
+        await u.settle();
+        const back = await planner.get(SHIFT, free, "resource_id");
+        const title = await page.locator(".o_pan_gantt_grid").count();
+        await admin.call("resource.resource", "write", [[people.Bram], {pan_role_ids: [[6, 0, [role]]]}]);
+        return same([text, given && given[0], back, title], ["1 shifts planned.", people.Anna, false, 1]) === true ? clean() : [text, given, back, title];
+    });
+    await check("E43", "Auto Plan makes the shifts of an order, from the order and from To Plan", async () => {
+        const hour = await admin.ref("uom.product_uom_hour");
+        const service = await admin.create("product.product", {name: `Party ${RUN}`, type: "service", uom_id: hour, pan_is_planned: true, pan_planning_role_id: role});
+        const partner = await admin.create("res.partner", {name: `Guest ${RUN}`});
+        const orders = [];
+        for (const quantity of [12, 8]) {
+            orders.push(await admin.create("sale.order", {partner_id: partner, user_id: me, commitment_date: at(14, 12), order_line: [[0, 0, {product_id: service, product_uom_qty: quantity}]]}));
+        }
+        await admin.call("sale.order", "action_confirm", [orders]);
+        await u.go(`odoo/sales/${orders[0]}`);
+        await page.locator("button[name=action_pan_auto_plan]").click();
+        await page.locator(".o_notification", {hasText: "2 shifts planned."}).waitFor();
+        await page.locator("button[name=action_pan_auto_plan]").waitFor({state: "detached"});
+        await shot("order-auto-plan-1440");
+        await u.go(`odoo/action-${await admin.ref("pan_planning_sale.action_to_plan")}`);
+        const line = page.locator(".o_data_row", {hasText: `Party ${RUN}`});
+        await line.locator(".o_list_record_selector").click();
+        await page.locator("button[name=action_pan_auto_plan]").first().click();
+        await page.locator(".o_notification", {hasText: "1 shifts planned."}).waitFor();
+        await line.waitFor({state: "detached"});
+        await shot("to-plan-auto-plan-1440");
+        const hours = [];
+        for (const order of orders) {
+            hours.push(await planner.get("sale.order", order, "pan_planned_hours"));
+        }
+        return same(hours, [12, 8]) === true ? clean() : hours;
+    });
     await check("E26", "a shift for a task counts on the task, and she sees the task", async () => {
         const project = await admin.create("project.project", {name: `Extension ${RUN}`, privacy_visibility: "employees"});
         const task = await admin.create("project.task", {name: `Roof ${RUN}`, project_id: project});

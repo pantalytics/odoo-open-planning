@@ -7,7 +7,15 @@ from datetime import datetime, time, timedelta
 from odoo import api, fields, models
 from odoo.fields import Domain
 
-from ..tools import PLANNER, hours, naive, to_local, to_utc, week_start
+from ..tools import (
+    PLANNER,
+    hours,
+    naive,
+    to_local,
+    to_utc,
+    week_start,
+    whole_weeks,
+)
 
 FLAGS = ("is_double_booked", "is_on_leave", "is_outside_hours", "is_over_contract")
 # What is off by less than this is rounding.
@@ -84,15 +92,10 @@ class PlanningShift(models.Model):
         if not shifts:
             return {}
         resources = shifts.resource_id._origin.sudo()
-        # Whole weeks, for the hours of a week, by any clock: where it is a day earlier or later than in UTC it can be
-        # another week too.
-        day = timedelta(days=1)
-        first, last = (
-            min(shifts.mapped("start")) - day,
-            max(shifts.mapped("stop")) + day,
+        # For the hours of a week.
+        start, stop = whole_weeks(
+            min(shifts.mapped("start")), max(shifts.mapped("stop"))
         )
-        start = datetime.combine(week_start(first.date()), time.min) - day
-        stop = datetime.combine(week_start(last.date()), time.min) + 8 * day
         rows = defaultdict(list)
         for shift in shifts:
             rows[shift.resource_id._origin.id].append(

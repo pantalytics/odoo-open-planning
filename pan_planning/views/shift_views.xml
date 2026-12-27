@@ -25,6 +25,7 @@
             >
                 <header>
                     <button name="action_publish" type="object" string="Publish" class="btn-primary" />
+                    <button name="action_auto_plan" type="object" string="Auto Plan" />
                     <button name="action_copy_previous_week" type="object" string="Copy Previous Week" invisible="context.get('pan_gantt_scale') != 'week'" />
                 </header>
                 <field name="allocated_hours" widget="float_time" />
@@ -108,6 +109,7 @@
             <list string="Shifts" sample="1" decoration-warning="has_conflict">
                 <header>
                     <button name="action_publish" type="object" string="Publish" />
+                    <button name="action_auto_plan" type="object" string="Auto Plan" />
                 </header>
                 <field name="has_conflict" column_invisible="1" />
                 <field name="start" />

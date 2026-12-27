@@ -111,6 +111,19 @@ class TestRpc(HttpCase):
             self.assertEqual(
                 self.shift(login, "action_publish", self.mine.ids), "AccessError"
             )
+            period = {
+                "pan_gantt_start": "2000-01-01 00:00:00",
+                "pan_gantt_stop": "2100-01-01 00:00:00",
+            }
+            for ids, context in ((self.free.ids, {}), ([], period)):
+                self.assertEqual(
+                    self.shift(login, "action_auto_plan", ids, context=context),
+                    "AccessError",
+                )
+            undo = [{"id": self.free.id, "seen": "", "made": True}]
+            self.assertEqual(
+                self.shift(login, "action_undo_auto_plan", undo), "AccessError"
+            )
 
     def test_what_starts_with_an_underscore_is_not_there(self):
         for method in (
@@ -120,6 +133,8 @@ class TestRpc(HttpCase):
             "_copy_week",
             "_mail_taken",
             "_start_repeat",
+            "_auto_plan",
+            "_auto_plan_period",
         ):
             self.assertEqual(self.shift("ann", method, self.mine.ids), "AccessError")
         self.assertEqual(
