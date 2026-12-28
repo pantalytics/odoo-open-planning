@@ -67,6 +67,10 @@ class TestRpc(HttpCase):
                 login, "pan_gantt_load", domain, ["name"], *DATES, ["product_id"], WEEK
             )
             records = result if isinstance(result, str) else result["records"]
+            if login == "portal" and records == []:
+                # Subcontracting lets a portal user read the orders they make. This one makes none.
+                self.assertIn("subcontractor_id", self.order._fields)
+                read = []
             self.assertEqual(records, read, login)
             result = self.call(login, "pan_gantt_write", self.order.ids, vals, {})
             self.assertEqual(result, "AccessError", login)

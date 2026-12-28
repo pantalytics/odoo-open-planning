@@ -140,7 +140,9 @@ export class PanGanttController extends Component {
         this.formViewId = this.props.archInfo.formViewId || (formView && formView[0]) || false;
         const { Model, archInfo, resModel, fields } = this.props;
         const state = this.props.state || recall(this.props);
-        this.model = new Model(this.env, { ...archInfo, resModel, fields, state }, { orm: useService("orm") });
+        // As useModel does: a view on top of this one names what its model needs.
+        const services = Object.fromEntries(["orm", ...Model.services].map((name) => [name, useService(name)]));
+        this.model = new Model(this.env, { ...archInfo, resModel, fields, state }, services);
         const search = ({ domain, context, groupBy }) => ({ domain, context, groupBy });
         onWillStart(async () => {
             await this.model.load(search(this.props));

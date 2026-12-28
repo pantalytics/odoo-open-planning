@@ -14,6 +14,8 @@ import {
     toggleMenuItem,
     toggleSearchBarMenu,
 } from "@web/../tests/web_test_helpers";
+import { registry } from "@web/core/registry";
+import { panGanttView } from "@pan_web_gantt/pan_gantt_view";
 import { arch, at, bar, cells, dragTo, drop, labels, mount, server, Shift, setupShifts } from "./pan_gantt_helpers";
 
 setupShifts();
@@ -658,6 +660,20 @@ test("without a time and a name a bar still says something", async () => {
     Shift._records[1].name = false;
     await mountView({ type: "pan_gantt", resModel: "shift", searchViewId: false, arch: arch().replace(`show_time="1"`, "") });
     expect(bar(2)).toHaveText("8:00 - 16:00");
+});
+
+test("the model of a view on top of this one has the services it names", async () => {
+    let found;
+    class Model extends panGanttView.Model {
+        static services = ["notification"];
+        setup(params, services) {
+            super.setup(params, services);
+            found = Object.keys(services);
+        }
+    }
+    registry.category("views").add("shift_gantt_on_top", { ...panGanttView, Model });
+    await mount(`js_class="shift_gantt_on_top"`);
+    expect(found).toEqual(["orm", "notification"]);
 });
 
 test.tags("desktop");
