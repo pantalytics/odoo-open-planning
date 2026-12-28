@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="privilege_planning" model="res.groups.privilege">
+        <field name="name">Planning</field>
+        <field name="category_id" ref="base.module_category_human_resources" />
+    </record>
+    <record id="group_planner" model="res.groups">
+        <field name="name">Planner</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="privilege_planning" />
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]" />
+    </record>
+    <record id="group_manager" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="privilege_planning" />
+        <field name="implied_ids" eval="[Command.link(ref('group_planner'))]" />
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]" />
+    </record>
+</odoo>

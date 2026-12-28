@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="shift_form" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_form" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field
+                    name="sale_line_id"
+                    options="{'no_create': True}"
+                    groups="sales_team.group_sale_salesman"
+                    required="context.get('default_sale_order_id') and not id"
+                    domain="[('state', '=', 'sale'), ('product_id.pan_is_planned', '=', True), ('company_id', '=', company_id), ('order_id', '=?', context.get('default_sale_order_id', False))]"
+                />
+            </field>
+        </field>
+    </record>
+    <record id="shift_form_days" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_form_days" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field
+                    name="sale_line_id"
+                    options="{'no_create': True}"
+                    groups="sales_team.group_sale_salesman"
+                    invisible="not context.get('default_sale_order_id')"
+                    required="context.get('default_sale_order_id')"
+                    domain="[('state', '=', 'sale'), ('product_id.pan_is_planned', '=', True), ('company_id', '=', company_id), ('order_id', '=?', context.get('default_sale_order_id', False))]"
+                />
+            </field>
+        </field>
+    </record>
+    <record id="shift_list" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_list" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="sale_order_id" optional="hide" groups="sales_team.group_sale_salesman" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_gantt" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_gantt" />
+        <field name="arch" type="xml">
+            <field name="note" position="before">
+                <field name="sale_line_id" groups="sales_team.group_sale_salesman" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_search" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_search" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="sale_order_id" groups="sales_team.group_sale_salesman" />
+            </field>
+            <filter name="swap" position="after">
+                <filter name="order_cancelled" string="Order Cancelled" domain="[('sale_order_id.state', '=', 'cancel')]" groups="sales_team.group_sale_salesman" />
+            </filter>
+            <filter name="group_role" position="after">
+                <filter name="group_sale_order" string="Order" context="{'group_by': 'sale_order_id'}" groups="sales_team.group_sale_salesman" />
+            </filter>
+        </field>
+    </record>
+    <record id="action_shift_planner_order" model="ir.actions.act_window">
+        <field name="name">By Sales Order</field>
+        <field name="path">planning-orders</field>
+        <field name="res_model">pan.planning.shift</field>
+        <field name="view_mode">pan_gantt,calendar,list,kanban,form,pivot,graph</field>
+        <field name="mobile_view_mode">pan_gantt</field>
+        <field name="search_view_id" ref="pan_planning.shift_search" />
+        <field name="context">{"search_default_group_sale_order": 1}</field>
+    </record>
+    <menuitem id="menu_schedule_order" parent="pan_planning.menu_schedule" name="By Sales Order" action="action_shift_planner_order" sequence="24" groups="sales_team.group_sale_salesman" />
+</odoo>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <template id="mail_schedule">
+        <div style="font-family: Arial, sans-serif; font-size: 14px; color: #333; max-width: 600px;">
+            <p>Hello <t t-out="name" />,</p>
+            <p t-if="note" style="white-space: pre-line;" t-out="note" />
+            <t t-foreach="sections" t-as="section">
+                <h3 style="font-size: 15px; margin: 20px 0 6px;" t-out="section[0]" />
+                <table style="border-collapse: collapse; width: 100%;">
+                    <tr t-foreach="section[1]" t-as="line">
+                        <td style="padding: 6px 8px 6px 0; border-top: 1px solid #ddd; vertical-align: top;">
+                            <span t-out="line['times']" />
+                            <div t-if="line.get('was')" style="color: #666;">Was: <t t-out="line['was']" /></div>
+                            <div t-if="line['note']" style="color: #666; white-space: pre-line;" t-out="line['note']" />
+                        </td>
+                        <td style="padding: 6px 0; border-top: 1px solid #ddd; vertical-align: top;" t-out="line['role'] or ''" />
+                    </tr>
+                </table>
+            </t>
+            <p t-if="url" style="margin-top: 20px;">
+                <a t-att-href="url" style="background: #714B67; color: #fff; padding: 8px 14px; border-radius: 4px; text-decoration: none;">Open Schedule</a>
+            </p>
+            <p style="color: #666;" t-out="company.name" />
+        </div>
+    </template>
+</odoo>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="shift_form" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_form" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" options="{'no_create': True}" groups="project.group_project_user" />
+                <!-- A template fills it in for who may not choose one. -->
+                <field name="project_id" invisible="1" groups="!project.group_project_user" />
+                <field name="task_id" options="{'no_create': True}" groups="project.group_project_user" invisible="not project_id" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_list" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_list" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" optional="show" />
+                <field name="task_id" optional="hide" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_gantt" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_gantt" />
+        <field name="arch" type="xml">
+            <pan_gantt position="attributes">
+                <attribute name="progress">pan_progress</attribute>
+            </pan_gantt>
+            <field name="allocated_hours" position="before">
+                <field name="project_id" />
+                <field name="task_id" />
+            </field>
+            <field name="allocated_hours" position="after">
+                <field name="pan_worked_hours" widget="float_time" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_search" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_search" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" groups="project.group_project_user" />
+                <field name="task_id" groups="project.group_project_user" />
+            </field>
+            <filter name="group_role" position="after">
+                <filter name="group_project" string="Project" context="{'group_by': 'project_id'}" />
+                <filter name="group_task" string="Task" context="{'group_by': 'task_id'}" />
+            </filter>
+        </field>
+    </record>
+    <record id="shift_form_days" model="ir.ui.view">
+        <field name="model">pan.planning.shift</field>
+        <field name="inherit_id" ref="pan_planning.shift_form_days" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" options="{'no_create': True}" invisible="'project_id' in context.get('pan_gantt_rows', [])" groups="project.group_project_user" />
+                <field name="project_id" invisible="1" groups="!project.group_project_user" />
+            </field>
+        </field>
+    </record>
+
+    <record id="action_shift_planner_project" model="ir.actions.act_window">
+        <field name="name">By Project</field>
+        <field name="path">planning-projects</field>
+        <field name="res_model">pan.planning.shift</field>
+        <field name="view_mode">pan_gantt,calendar,list,kanban,form,pivot,graph</field>
+        <field name="mobile_view_mode">pan_gantt</field>
+        <field name="search_view_id" ref="pan_planning.shift_search" />
+        <field name="context">{"search_default_group_project": 1}</field>
+    </record>
+    <menuitem id="menu_schedule_project" parent="pan_planning.menu_schedule" name="By Project" action="action_shift_planner_project" sequence="22" groups="project.group_project_user" />
+</odoo>

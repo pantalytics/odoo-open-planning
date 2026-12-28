@@ -1,0 +1,12 @@
+// Not the content itself, so that it still scrolls.
+.o_pan_planning_wait .o_content {
+    button,
+    .o_kanban_record,
+    .o_data_row {
+        pointer-events: none;
+    }
+
+    button {
+        opacity: 0.5;
+    }
+}

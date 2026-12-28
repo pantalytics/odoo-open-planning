@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="res_config_settings_view" model="ir.ui.view">
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="75" />
+        <field name="inherit_id" ref="base.res_config_settings_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Planning" string="Planning" name="pan_planning" groups="pan_planning.group_manager">
+                    <block title="Schedule" name="pan_planning_schedule">
+                        <setting string="Repeated Shifts" company_dependent="1">
+                            <div class="mt-2">Made <field name="pan_planning_months_ahead" class="oe_inline o_input_2ch" /> months ahead</div>
+                        </setting>
+                        <setting string="Schedule Links" company_dependent="1" help="For somebody who has no login">
+                            <field name="pan_planning_links" />
+                            <div class="mt-2" invisible="not pan_planning_links">Ends after <field name="pan_planning_link_days" class="oe_inline o_input_3ch" /> days</div>
+                            <div class="mt-2" invisible="not pan_planning_links"><field name="pan_planning_link_act" class="oe_inline" /><label for="pan_planning_link_act" string="Can take and swap shifts there" /></div>
+                        </setting>
+                    </block>
+                    <block title="Employees" name="pan_planning_employees">
+                        <setting string="Everybody's Shifts" company_dependent="1" help="Employees see the shifts of colleagues">
+                            <field name="pan_planning_open_all" />
+                        </setting>
+                        <setting string="Employees Can" company_dependent="1">
+                            <field name="pan_planning_change" widget="radio" class="mt-2" />
+                            <div class="mt-2" invisible="pan_planning_change == 'no'">Until <field name="pan_planning_change_days" class="oe_inline o_input_2ch" /> days before</div>
+                        </setting>
+                        <setting string="Calendar Feed" company_dependent="1" help="Employees see their shifts in Google Calendar, Outlook or Apple Calendar">
+                            <field name="pan_planning_feed" />
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+    <record id="action_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+        <field name="context">{"module": "pan_planning", "bin_size": False}</field>
+    </record>
+</odoo>

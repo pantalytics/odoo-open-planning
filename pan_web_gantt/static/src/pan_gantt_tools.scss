@@ -1,0 +1,75 @@
+.o_pan_gantt_tools > * {
+    pointer-events: auto;
+}
+
+// Where a click on the scissors cuts.
+.o_pan_gantt_tools .o_pan_gantt_cut {
+    position: absolute;
+    height: var(--o-pan-gantt-bar);
+    border-inline-start: 2px dashed $o-action;
+    margin-inline-start: -1px;
+    pointer-events: none;
+}
+
+// Over the lower edge of the bar: the middle stays free to click and to drag.
+.o_pan_gantt_scissors {
+    position: absolute;
+    width: 24px;
+    height: 22px;
+    margin-top: calc(var(--o-pan-gantt-bar) - 7px);
+    margin-inline-start: -12px;
+    padding: 0;
+    border: 1px solid $o-action;
+    font-size: 12px;
+    line-height: 1;
+}
+
+// Drag it to the bar that has to wait.
+.o_pan_gantt_dot {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin-top: calc((var(--o-pan-gantt-bar) - 14px) / 2);
+    margin-inline-start: 1px;
+    border: 3px solid $o-view-background-color;
+    border-radius: 50%;
+    background: $gray-700;
+    cursor: crosshair;
+
+    &:hover {
+        background: $o-action;
+    }
+
+    // On the bar, before the part that makes it longer.
+    &_tight {
+        margin-inline-start: -22px;
+    }
+}
+
+.o_pan_gantt_cross {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    margin-top: -10px;
+    margin-inline-start: -10px;
+    padding: 0;
+    border: 1px solid $danger;
+    border-radius: 50%;
+    color: $danger;
+    font-size: 10px;
+    line-height: 1;
+}
+
+// From the dot to the mouse.
+.o_pan_gantt_thread {
+    position: absolute;
+    height: 0;
+    border-top: 2px dashed $o-action;
+    transform-origin: 0 0;
+}
+
+.o_pan_gantt_bar_target {
+    outline: 2px solid $o-action;
+    outline-offset: 1px;
+    z-index: 1;
+}

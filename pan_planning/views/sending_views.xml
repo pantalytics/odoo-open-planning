@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="sending_list" model="ir.ui.view">
+        <field name="model">pan.planning.sending</field>
+        <field name="arch" type="xml">
+            <list string="Sent" create="0">
+                <field name="create_date" />
+                <field name="create_uid" widget="many2one_avatar_user" />
+                <field name="first_day" />
+                <field name="last_day" />
+                <field name="shift_count" />
+                <field name="company_id" groups="base.group_multi_company" optional="hide" />
+            </list>
+        </field>
+    </record>
+    <record id="sending_form" model="ir.ui.view">
+        <field name="model">pan.planning.sending</field>
+        <field name="arch" type="xml">
+            <form string="Sent" create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="create_date" />
+                            <field name="create_uid" />
+                            <field name="shift_count" />
+                        </group>
+                        <group>
+                            <field name="first_day" />
+                            <field name="last_day" />
+                            <field name="include_open" />
+                        </group>
+                    </group>
+                    <field name="note" invisible="not note" />
+                    <field name="line_ids">
+                        <list decoration-danger="not is_mailed">
+                            <field name="resource_id" />
+                            <field name="email" />
+                            <field name="new_count" />
+                            <field name="changed_count" />
+                            <field name="cancelled_count" />
+                            <field name="is_mailed" />
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_sending" model="ir.actions.act_window">
+        <field name="name">Sent</field>
+        <field name="res_model">pan.planning.sending</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Nothing sent yet</p></field>
+    </record>
+</odoo>

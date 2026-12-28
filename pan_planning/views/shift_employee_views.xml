@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="shift_employee_kanban" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <kanban string="My Schedule" highlight_color="color" create="0" edit="0" delete="0" default_order="start" class="o_kanban_mobile">
+                <header>
+                    <button name="action_add_to_calendar" type="object" string="Add to My Calendar" icon="fa-calendar-plus-o" display="always" invisible="not context.get('pan_planning_mine')" />
+                </header>
+                <field name="color" />
+                <field name="can_take" />
+                <field name="can_swap" />
+                <field name="can_give_back" />
+                <field name="is_mine" />
+                <field name="swap_requested" />
+                <templates>
+                    <t t-name="card">
+                        <field name="times" class="fw-bold" />
+                        <field name="resource_id" invisible="is_mine" />
+                        <field name="role_id" />
+                        <field name="note" class="text-muted" />
+                        <footer class="p-0 align-items-center">
+                            <span t-if="record.swap_requested.raw_value and record.is_mine.raw_value" class="badge text-bg-warning">Swap Asked</span>
+                            <div class="ms-auto d-flex gap-1">
+                                <button name="action_take" type="object" string="Take" class="btn btn-primary btn-sm" invisible="not can_take" />
+                                <button name="action_ask_swap" type="object" string="Ask to Swap" class="btn btn-secondary btn-sm" invisible="not can_swap or swap_requested" />
+                                <button name="action_keep" type="object" string="Keep" class="btn btn-secondary btn-sm" invisible="not is_mine or not swap_requested" />
+                                <button name="action_give_back" type="object" string="Give Back" class="btn btn-secondary btn-sm" invisible="not can_give_back" confirm="Give back this shift?" />
+                            </div>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="shift_employee_list" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list string="My Schedule" create="0" edit="0" delete="0" default_order="start">
+                <header>
+                    <button name="action_add_to_calendar" type="object" string="Add to My Calendar" icon="fa-calendar-plus-o" display="always" invisible="not context.get('pan_planning_mine')" />
+                </header>
+                <field name="times" />
+                <field name="role_id" />
+                <field name="resource_id" optional="hide" />
+                <field name="note" />
+                <field name="allocated_hours" widget="float_time" sum="Total" />
+                <field name="can_take" column_invisible="1" />
+                <field name="can_swap" column_invisible="1" />
+                <field name="can_give_back" column_invisible="1" />
+                <field name="is_mine" column_invisible="1" />
+                <field name="swap_requested" column_invisible="1" />
+                <button name="action_take" type="object" string="Take" invisible="not can_take" />
+                <button name="action_ask_swap" type="object" string="Ask to Swap" invisible="not can_swap or swap_requested" />
+                <button name="action_keep" type="object" string="Keep" invisible="not is_mine or not swap_requested" />
+                <button name="action_give_back" type="object" string="Give Back" invisible="not can_give_back" confirm="Give back this shift?" />
+            </list>
+        </field>
+    </record>
+
+    <record id="shift_employee_form" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <form string="Shift" create="0" edit="0" delete="0">
+                <header>
+                    <field name="can_take" invisible="1" />
+                    <field name="can_swap" invisible="1" />
+                    <field name="can_give_back" invisible="1" />
+                    <field name="is_mine" invisible="1" />
+                    <field name="swap_requested" invisible="1" />
+                    <button name="action_take" type="object" string="Take" class="btn-primary" invisible="not can_take" />
+                    <button name="action_ask_swap" type="object" string="Ask to Swap" invisible="not can_swap or swap_requested" />
+                    <button name="action_keep" type="object" string="Keep" invisible="not is_mine or not swap_requested" />
+                    <button name="action_give_back" type="object" string="Give Back" invisible="not can_give_back" confirm="Give back this shift?" />
+                </header>
+                <sheet>
+                    <span class="badge text-bg-warning mb-2" invisible="not swap_requested">Swap Asked</span>
+                    <h1><field name="times" readonly="1" /></h1>
+                    <group>
+                        <field name="resource_id" readonly="1" invisible="not resource_id" />
+                        <field name="role_id" readonly="1" invisible="not role_id" />
+                        <field name="allocated_hours" widget="float_time" readonly="1" />
+                        <field name="properties" nolabel="1" columns="2" colspan="2" readonly="1" />
+                        <field name="note" readonly="1" invisible="not note" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="shift_employee_calendar" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <calendar string="My Schedule" date_start="start" date_stop="stop" color="role_id" mode="week" create="0" edit="0" delete="0" form_view_id="%(shift_employee_form)d">
+                <field name="times" />
+                <field name="role_id" />
+                <field name="note" />
+            </calendar>
+        </field>
+    </record>
+
+    <record id="shift_employee_gantt" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <pan_gantt string="Everybody" date_start="start" date_stop="stop" default_group_by="resource_id" default_scale="week" week_start="1" color="color" label_fields="resource_id,role_id" show_time="1" create="0" edit="0" delete="0" form_view_id="%(shift_employee_form)d">
+                <field name="note" />
+            </pan_gantt>
+        </field>
+    </record>
+
+    <record id="shift_employee_search" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <search string="Shifts">
+                <field name="role_id" />
+                <field name="resource_id" />
+                <filter name="from_today" string="From Today" domain="[('stop', '&gt;=', 'today')]" />
+                <filter name="start" string="Date" date="start" />
+                <separator />
+                <filter name="swap" string="Swap Asked" domain="[('swap_requested', '=', True)]" />
+                <group>
+                    <filter name="group_role" string="Role" context="{'group_by': 'role_id'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_my_schedule" model="ir.actions.act_window">
+        <field name="name">My Schedule</field>
+        <field name="path">my-schedule</field>
+        <field name="res_model">pan.planning.schedule</field>
+        <field name="view_mode">kanban,calendar,list,form</field>
+        <field name="mobile_view_mode">kanban</field>
+        <field name="domain">[("user_id", "=", uid)]</field>
+        <field name="context">{"search_default_from_today": 1, "pan_planning_mine": 1}</field>
+        <field name="search_view_id" ref="shift_employee_search" />
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'kanban', 'view_id': ref('shift_employee_kanban'), 'sequence': 1}),
+            Command.create({'view_mode': 'calendar', 'view_id': ref('shift_employee_calendar'), 'sequence': 2}),
+            Command.create({'view_mode': 'list', 'view_id': ref('shift_employee_list'), 'sequence': 3}),
+            Command.create({'view_mode': 'form', 'view_id': ref('shift_employee_form'), 'sequence': 4})]" />
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No shifts</p></field>
+    </record>
+
+    <record id="action_open_shifts" model="ir.actions.act_window">
+        <field name="name">Open Shifts</field>
+        <field name="path">open-shifts</field>
+        <field name="res_model">pan.planning.schedule</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">["|", ("resource_id", "=", False), ("swap_requested", "=", True)]</field>
+        <field name="context">{"search_default_from_today": 1}</field>
+        <field name="search_view_id" ref="shift_employee_search" />
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'kanban', 'view_id': ref('shift_employee_kanban'), 'sequence': 1}),
+            Command.create({'view_mode': 'list', 'view_id': ref('shift_employee_list'), 'sequence': 2}),
+            Command.create({'view_mode': 'form', 'view_id': ref('shift_employee_form'), 'sequence': 3})]" />
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No open shifts</p></field>
+    </record>
+
+    <record id="action_everybody" model="ir.actions.act_window">
+        <field name="name">Everybody</field>
+        <field name="path">everybody</field>
+        <field name="res_model">pan.planning.schedule</field>
+        <field name="view_mode">pan_gantt,list,form</field>
+        <field name="mobile_view_mode">pan_gantt</field>
+        <field name="search_view_id" ref="shift_employee_search" />
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'pan_gantt', 'view_id': ref('shift_employee_gantt'), 'sequence': 1}),
+            Command.create({'view_mode': 'list', 'view_id': ref('shift_employee_list'), 'sequence': 2}),
+            Command.create({'view_mode': 'form', 'view_id': ref('shift_employee_form'), 'sequence': 3})]" />
+    </record>
+</odoo>

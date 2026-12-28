@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="attended_report_pivot" model="ir.ui.view">
+        <field name="model">pan.planning.attended.report</field>
+        <field name="arch" type="xml">
+            <pivot string="Planned and Attended Hours" sample="1">
+                <field name="employee_id" type="row" />
+                <field name="week" interval="week" type="col" />
+                <field name="planned_hours" type="measure" widget="float_time" />
+                <field name="attended_hours" type="measure" widget="float_time" />
+                <field name="difference" type="measure" widget="float_time" />
+            </pivot>
+        </field>
+    </record>
+    <record id="attended_report_list" model="ir.ui.view">
+        <field name="model">pan.planning.attended.report</field>
+        <field name="arch" type="xml">
+            <list string="Planned and Attended Hours" sample="1">
+                <field name="day" />
+                <field name="employee_id" />
+                <field name="department_id" optional="show" />
+                <field name="planned_hours" widget="float_time" sum="Planned Hours" />
+                <field name="attended_hours" widget="float_time" sum="Attended Hours" />
+                <field name="difference" widget="float_time" sum="Difference" />
+                <field name="status" widget="badge" decoration-danger="status == 'absent'" decoration-warning="status == 'extra'" decoration-success="status == 'both'" />
+            </list>
+        </field>
+    </record>
+    <record id="attended_report_search" model="ir.ui.view">
+        <field name="model">pan.planning.attended.report</field>
+        <field name="arch" type="xml">
+            <search string="Planned and Attended Hours">
+                <field name="employee_id" />
+                <field name="department_id" operator="child_of" />
+                <filter name="absent" string="Planned, Not There" domain="[('status', '=', 'absent')]" />
+                <filter name="extra" string="There, Not Planned" domain="[('status', '=', 'extra')]" />
+                <separator />
+                <filter name="until_now" string="Until Today" domain="[('day', '&lt;=', 'today')]" />
+                <separator />
+                <filter name="day" string="Date" date="day" />
+                <group>
+                    <filter name="group_employee" string="Employee" context="{'group_by': 'employee_id'}" />
+                    <filter name="group_department" string="Department" context="{'group_by': 'department_id'}" />
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}" />
+                    <filter name="group_week" string="Week" context="{'group_by': 'week:week'}" />
+                    <filter name="group_day" string="Date" context="{'group_by': 'day:day'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_attended_report" model="ir.actions.act_window">
+        <field name="name">Planned and Attended Hours</field>
+        <field name="res_model">pan.planning.attended.report</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="context">{"search_default_day": 1, "search_default_until_now": 1}</field>
+    </record>
+    <menuitem id="menu_attended_report" parent="pan_planning.menu_report" action="action_attended_report" sequence="40" />
+    <menuitem id="menu_attended_report_attendance" parent="hr_attendance.menu_hr_attendance_reporting" action="action_attended_report" sequence="20" />
+</odoo>

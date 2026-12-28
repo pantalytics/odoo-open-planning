@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="hr_employee_form" model="ir.ui.view">
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_pan_planning" type="object" class="oe_stat_button" icon="fa-tasks" groups="pan_planning.group_planner">
+                    <span class="o_stat_text">Planning</span>
+                </button>
+            </xpath>
+            <xpath expr="//page[@name='hr_settings']" position="after">
+                <page name="pan_planning" string="Planning" groups="hr.group_hr_user">
+                    <group>
+                        <group>
+                            <field name="pan_role_ids" string="Roles" widget="many2many_tags" options="{'color_field': 'color', 'no_create': True}" />
+                            <field name="pan_default_role_id" string="Default Role" options="{'no_create': True}" />
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

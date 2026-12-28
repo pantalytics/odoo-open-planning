@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Pantalytics B.V.
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="shift_employee_kanban" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="inherit_id" ref="pan_planning.shift_employee_kanban" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" />
+                <field name="task_id" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_employee_list" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="inherit_id" ref="pan_planning.shift_employee_list" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" optional="show" />
+                <field name="task_id" optional="show" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_employee_form" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="inherit_id" ref="pan_planning.shift_employee_form" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" readonly="1" invisible="not project_id" options="{'no_open': True}" />
+                <field name="task_id" readonly="1" invisible="not task_id" options="{'no_open': True}" />
+            </field>
+        </field>
+    </record>
+    <record id="shift_employee_calendar" model="ir.ui.view">
+        <field name="model">pan.planning.schedule</field>
+        <field name="inherit_id" ref="pan_planning.shift_employee_calendar" />
+        <field name="arch" type="xml">
+            <field name="role_id" position="after">
+                <field name="project_id" />
+                <field name="task_id" />
+            </field>
+        </field>
+    </record>
+</odoo>
