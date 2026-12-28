@@ -33,7 +33,6 @@ Chrome. CI does not run the e2e script: run it by hand.
 
 - `pan_web_gantt` knows nothing about planning: other apps use it. What only Planning needs goes in `pan_planning`.
 - Fields we add to Odoo's models carry the `pan_` prefix.
-- Odoo Enterprise's code is confidential: never open, search, copy or quote it. The same goes for other vendors' planning apps.
 - Shifts are planned by the clock on the wall: every calculation with days goes through `pan_planning/tools.py`.
 - Copy, publish, take and the repeat job are safe with two at once. A change to one of them keeps `test_concurrent.py` green.
 - An employee gets nothing over RPC that the screen does not show. A new method without `_` gets a line in `test_rpc.py`.
@@ -45,3 +44,19 @@ Chrome. CI does not run the e2e script: run it by hand.
 - A Python file stays under 500 lines.
 - English for code, commits and docs. Short, standard Odoo words on the screen. No em-dashes in user-facing text.
   Public repository: no customer names, hosts, personal data or secrets.
+
+## Odoo Enterprise's code
+
+Odoo Enterprise's code is confidential: never open, search, copy, quote or
+summarize it, even if you can reach it. That covers `odoo/enterprise`, `+e`
+source archives, the files of an Enterprise database or container, and pieces
+of it in a chat, issue or search result. The same goes for another vendor's
+app for the same job.
+
+Work from Odoo's public documentation (note the page and the date in
+`docs/PARITY.md`), Community's code, OCA code within its licence and with
+credit, and what users say they need. Names and types of fields in a database
+that is migrated are for the migration only.
+
+If you did see some of it: stop, change nothing in this repository, and report
+what you saw. Never remove a `Claude-Session` line from a commit.
