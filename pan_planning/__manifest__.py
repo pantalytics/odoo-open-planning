@@ -7,6 +7,17 @@
     "category": "Human Resources/Planning",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-planning",
+    "description": """
+<h3>Open source and community</h3>
+<p>Open Planning is open source (LGPL-3). Discuss, report issues and contribute on GitHub:</p>
+<ul>
+<li><a href="https://github.com/pantalytics/odoo-open-planning" target="_blank">Repository</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-planning/issues" target="_blank">Issues</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-planning/discussions" target="_blank">Discussions</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-planning/pulls" target="_blank">Pull requests</a></li>
+<li><a href="https://github.com/pantalytics/odoo-open-planning/blob/main/CONTRIBUTING.md" target="_blank">CONTRIBUTING.md</a></li>
+</ul>
+""",
     "license": "LGPL-3",
     "depends": ["hr", "mail", "pan_web_gantt", "pan_web_gantt_resource", "resource"],
     "data": [
